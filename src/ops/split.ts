@@ -281,9 +281,11 @@ export function moveThinStrips(source: Raster, masks: readonly Uint8Array[]): vo
  * Move small islands out of each piece. A piece is one object, so a solid
  * region that does not touch its largest region and is under a quarter of
  * its size is a scrap of something else (the post next to a plaque). It goes
- * to the owner it borders most, or to the plate.
+ * to the owner it borders most, or to the plate. A region that holds one of
+ * the piece's `seeds` was chosen on purpose (the toe beans of a paw pad) and
+ * stays.
  */
-export function moveIslands(source: Raster, masks: readonly Uint8Array[]): void {
+export function moveIslands(source: Raster, masks: readonly Uint8Array[], seeds: readonly (readonly (readonly [number, number])[] | undefined)[] = []): void {
   const { width, height, data } = source;
   const n = width * height;
   const solid = (p: number) => (data[p * 4 + 3] ?? 0) >= ALPHA_ON;
@@ -318,8 +320,14 @@ export function moveIslands(source: Raster, masks: readonly Uint8Array[]): void 
     }
     if (regions.length < 2) continue;
     const largest = Math.max(...regions.map((r) => r.length));
-    for (const region of regions) {
-      if (region.length >= largest * 0.25) continue;
+    const seeded = new Set<number>();
+    for (const [sx, sy] of seeds[i] ?? []) {
+      const x = Math.round(sx);
+      const y = Math.round(sy);
+      if (x >= 0 && y >= 0 && x < width && y < height && label[y * width + x]! >= 0) seeded.add(label[y * width + x]!);
+    }
+    for (const [r, region] of regions.entries()) {
+      if (region.length >= largest * 0.25 || seeded.has(r)) continue;
       const touch = new Map<number, number>();
       for (const q of region) {
         const qx = q % width;

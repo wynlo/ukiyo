@@ -725,10 +725,11 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     // Thin strips and soft edge pixels go to the art they border; halo with no solid art near it is dropped.
     const halos = new Map<string, Uint8Array>();
     for (const [from, source] of sources) {
-      const own = target.pieces.filter((piece) => (piece.from ?? 'base') === from && masks.has(piece.id)).map((piece) => masks.get(piece.id)!);
+      const ownPieces = target.pieces.filter((piece) => (piece.from ?? 'base') === from && masks.has(piece.id));
+      const own = ownPieces.map((piece) => masks.get(piece.id)!);
       if (!own.length) continue;
       moveThinStrips(source, own);
-      moveIslands(source, own);
+      moveIslands(source, own, ownPieces.map((piece) => piece.seeds));
       halos.set(from, assignSoftEdges(source, own, 2));
     }
 
@@ -1096,7 +1097,8 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           target: splitName,
           compose: 'split',
           kind: target.kind,
-          game: existing?.game ?? rig.group ?? baseTarget?.game,
+          // A split shares its base's pixels and scale: `rig.group` only when it packs at the base's scale.
+          game: existing?.game ?? (rig.group && (config.atlas.groupScale[rig.group] ?? config.atlas.scale) === scaleFor(target) ? rig.group : baseTarget?.game),
           ...((existing?.aspect ?? rig.aspect) ? { aspect: existing?.aspect ?? rig.aspect } : {}),
           base: ref,
           subject: existing?.subject ?? (target.compose === 'sheet' ? asset.replace(/-/g, ' ') : target.subject),

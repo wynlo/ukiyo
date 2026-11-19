@@ -11,7 +11,8 @@
  * 3. A changed base final marks its splits stale; `pack` refuses them until
  *    the masks and lights are redone and the new outputs are approved.
  * 4. `plan` names a new split `prop-<target>-<asset>` when `prop-<asset>`
- *    belongs to another base, and writes it after its base.
+ *    belongs to another base, writes it after its base, and puts it in its
+ *    base's atlas group when the rig group packs at another scale.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -283,7 +284,10 @@ async function checkPlan() {
   const west = sheet('west');
   const config = writeConfig({
     kinds: { stall: { height: 1, anchor: 'bottom-center', aspect: '1:1' } },
+    // The rig group packs at another scale than the bases: a split must not go there.
+    atlas: { groupScale: { props: 4 } },
     rig: {
+      group: 'props',
       materials: { lantern: { describe: 'a paper lantern', pivot: 'contact-top', lag: 0 } },
       kinds: { stall: { threshold: 0, maxParts: 4 } },
       score: { regions: [0, 1, 1], protrusion: [0, 1, 1], edges: [0, 1, 1], components: [0, 1, 1] },
@@ -310,7 +314,8 @@ async function checkPlan() {
   const rows = await pipe.plan(['west']);
   const row = rows.find((r) => r.target === 'west');
   assert.ok(row && /planned prop-west-lamp/.test(row.action), `plan names the new split prop-west-lamp (${row?.action}; ${errors().join(' | ')})`);
-  const written = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as { target: string; base?: string }[];
+  const written = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as { target: string; base?: string; game?: string }[];
+  assert.equal(written.find((t) => t.target === 'prop-west-lamp')!.game, 'g', "a split packs with its base when the rig group's scale differs");
   assert.deepEqual(written.map((t) => t.target), ['east', 'prop-lamp', 'west', 'prop-west-lamp'], 'the new split comes right after its base');
   assert.equal(written.find((t) => t.target === 'prop-lamp')!.base, 'east/lamp', "another base's split is not overwritten");
   loadManifest(manifestPath);

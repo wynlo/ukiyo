@@ -12,7 +12,7 @@ import sharp from 'sharp';
 import type { RigConfig } from '../src/config.js';
 import { outline, planPieces, type Label, type PlannedPiece } from '../src/ops/plan.js';
 import { colorDistance, parseHex, readRaster, type Raster } from '../src/ops/raster.js';
-import { selectPiece } from '../src/ops/split.js';
+import { moveIslands, selectPiece } from '../src/ops/split.js';
 
 const W = 480;
 const H = 200;
@@ -196,8 +196,30 @@ function outlines(): void {
   assert.ok(poly.length < 60, `outline: ${poly.length} points, simplified`);
 }
 
+function seededIslands(): void {
+  // A paw pad (12x12) and a toe bean (4x4) that does not touch it: the toe is under a quarter of the pad.
+  const w = 30;
+  const h = 30;
+  const data = Buffer.alloc(w * h * 4, 255);
+  const source: Raster = { data, width: w, height: h, channels: 4 };
+  const piece = () => {
+    const mask = new Uint8Array(w * h);
+    for (let y = 14; y < 26; y += 1) for (let x = 9; x < 21; x += 1) mask[y * w + x] = 1;
+    for (let y = 4; y < 8; y += 1) for (let x = 13; x < 17; x += 1) mask[y * w + x] = 1;
+    return mask;
+  };
+  const toe = 5 * w + 14;
+  const loose = piece();
+  moveIslands(source, [loose]);
+  assert.equal(loose[toe], 0, 'islands: an unseeded small island leaves the piece');
+  const seeded = piece();
+  moveIslands(source, [seeded], [[[14, 5], [15, 20]]]);
+  assert.equal(seeded[toe], 1, 'islands: a seeded small island stays in the piece');
+}
+
 async function main() {
   outlines();
+  seededIslands();
   await lanternRow();
   await canopyOnTrunk();
   console.log('plan: all checks passed');
