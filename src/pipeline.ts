@@ -2057,8 +2057,8 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         continue;
       }
       if (staleSplits.length > 0 && !allowDrop) {
-        for (const line of staleSplits) emit({ type: 'error', step: 'pack', target: group, message: `stale split ${line}. Redo its masks and lights (\`ukiyo plan --relabel <base target>\`), its plate (\`ukiyo gen --force <split>\`), then \`ukiyo final\` and review its plan.` });
-        emit({ type: 'error', step: 'pack', target: group, message: `${staleSplits.length} split frame${staleSplits.length === 1 ? ' does' : 's do'} not match the base that ships. The atlas was not written.` });
+        // One error: the progress view shows only the last message of a group.
+        emit({ type: 'error', step: 'pack', target: group, message: `${staleSplits.length} split frame${staleSplits.length === 1 ? ' does' : 's do'} not match the base that ships: ${staleSplits.map((line) => `stale split ${line}`).join('; ')}. Redo the masks and lights (\`ukiyo plan --relabel <base target>\`), the plate (\`ukiyo gen --force <split>\`), then \`ukiyo final\` and review the plan. The atlas was not written.` });
         continue;
       }
       // A frame that moved to another group's atlas is not lost.
