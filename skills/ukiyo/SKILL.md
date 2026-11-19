@@ -38,6 +38,20 @@ Read `reference/style.md` before you edit `art/style.md`. Read
    stars, glints, dust, smoke or confetti around a subject: the game draws
    them over the sprite. Give a particle its own target or asset, and only
    when the user asks for one.
+9. Set `drawn` on every new target that is not a `split`. It is the largest
+   size in CSS px that any game draws the art at, on its longest side.
+   `final` exports at least `drawn` x 3 px, and `pack` refuses a smaller frame.
+   Read the drawn size from a recording of the game (if the project has one)
+   or from the game code. Do not guess it. See "Drawn size" in
+   `reference/manifest.md`.
+10. Before you generate a target with `drawn`, run `ukiyo size <target>`. One
+   image holds about 1.57 MP, so frames that share an image get fewer px.
+   `gen` refuses a target whose frames cannot reach `drawn` x 3. Do the fix
+   that the message names: fewer frames per image, one target per frame, or
+   a nine-slice or tiles for art above the provider cap. Do not pass
+   `--allow-small` to get past it.
+11. After `final`, run `ukiyo pack` for the changed groups. `ukiyo stale` lists
+   shipped frames whose final has another size.
 
 ## Procedure
 
@@ -91,8 +105,12 @@ the schema. Rules:
 ### 3. Generate
 
 ```bash
+ukiyo size --all      # px per frame from one image, against drawn x 3
 ukiyo gen --all
 ```
+
+`gen` does not generate a target whose frames cannot reach `drawn` x 3. The
+error gives the px per frame, the px needed and the fix.
 
 Every call sends reference images with the prompt. See "References" below.
 On a rate-limit pause the CLI waits and retries by itself. Do not run it again
@@ -234,6 +252,24 @@ Re-run `ukiyo final` and `ukiyo review` after any change.
 "..."` write the same fields as the page. Use them only for a decision the user
 gave you. `ukiyo redo` keeps a backup of the outputs; `ukiyo restore <target>`
 puts it back when a generation after a redo fails.
+
+Approved art is kept in `<target>/approved/` (final, cut and frame, with its
+frame fields in `meta.json` as `approved`). `raw.png`, `frames/`, `cut/` and
+`final/` hold the candidate that the gates and the review page judge.
+
+- `pack` ships the approved art while the candidate is pending or rejected.
+  It never ships rejected art, also not with `--allow-pending`. A shipped
+  frame with no approved art fails the pack and is named in the error.
+- A rejected candidate (by a gate, the review page or `ukiyo reject`) moves
+  to `rejected/`, and the approved art goes back into `cut/` and `final/`.
+- When a base final changes, each split cut from it is marked `stale` in its
+  `meta.json`. Redo its masks and lights (`ukiyo plan --relabel <base>`, or
+  approve its plan on the new base), redo its plate
+  (`ukiyo gen --force <split>`), run `ukiyo final <split>` and approve the new
+  outputs. `pack` refuses split frames cut from another base than the one
+  that ships.
+- `ukiyo plan` names a new split `<prefix><target>-<asset>` when
+  `<prefix><asset>` belongs to another target, and writes it after its base.
 
 ### 6. Pack and wire
 

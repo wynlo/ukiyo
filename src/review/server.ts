@@ -3,6 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import type { ResolvedConfig } from '../config.js';
 import { assetNames, loadManifest, slugify, type Manifest } from '../manifest.js';
+import { clearStale, fileSha, markSplitsStale, protectApproved, settleRejected, snapshotApproved } from '../approved.js';
 import { rawPath, readMeta, removeOutputs, stagePath, targetDir, writeMeta, type EffectsReview, type ReferenceRecord, type ReviewStatus } from '../meta.js';
 import { fileHash } from '../references.js';
 
@@ -225,12 +226,15 @@ export function applyPlanChange(config: ResolvedConfig, manifest: Manifest, chan
   if (!target || target.compose !== 'split') throw new Error(`${change.target} is not a split target`);
   const meta = readMeta(config, target);
   meta.plan = { status: change.status, note: change.note?.trim() || undefined, reviewedAt: new Date().toISOString() };
+  // An approved plan was checked on the current base: its masks and lights fit it. A stale plate still needs a new edit.
+  if (change.status === 'approved') clearStale(meta, ['masks', 'lights']);
   writeMeta(config, meta);
 }
 
 export function applyChange(config: ResolvedConfig, manifest: Manifest, change: ReviewChange): void {
   const target = manifest.find((t) => t.target === change.target);
   if (!target) throw new Error(`Unknown target ${change.target}`);
+  protectApproved(config, target);
   if (change.redo) {
     removeOutputs(config, target, change.asset);
   }
@@ -240,7 +244,16 @@ export function applyChange(config: ResolvedConfig, manifest: Manifest, change: 
   asset.status = change.redo ? 'rejected' : change.status;
   asset.note = change.note?.trim() || undefined;
   asset.reviewedAt = new Date().toISOString();
+  // An approved candidate becomes the approved art.
+  if (asset.status === 'approved') snapshotApproved(config, target, meta, change.asset);
   writeMeta(config, meta);
+  // A rejected candidate gives way to the approved art (not on redo: its outputs are gone and gen makes new ones).
+  if (asset.status === 'rejected' && !change.redo) {
+    for (const n of settleRejected(config, target)) {
+      const sha = fileSha(stagePath(config, target.target, 'final', n));
+      if (sha) markSplitsStale(config, manifest, `${target.target}/${n}`, sha);
+    }
+  }
 }
 
 const PAGE = `<!doctype html>

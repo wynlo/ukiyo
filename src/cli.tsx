@@ -11,6 +11,9 @@ import { exampleManifest, loadManifest, writeManifest, type Manifest } from './m
 import { createPipeline, type Emit, type Pipeline, type PipelineOptions } from './pipeline.js';
 import { createReferenceResolver, describePlan, type ReferenceRequest } from './references.js';
 import { stagePath } from './meta.js';
+import { archiveEntries, defaultArchiveDir, findPrunable, formatBytes } from './prune.js';
+import { sizeLine, sizeReport } from './size.js';
+import { staleFrames } from './stale.js';
 import { composePrompt } from './prompt/compose.js';
 import { renderStyle, starterStyle } from './style.js';
 import { BUILTIN_PROMPTS_DIR, builtinVersions } from './prompt/templates.js';
@@ -197,14 +200,16 @@ withRefFlags(
     const plan = resolver.resolve(target, { request: refRequest(opts), input, exclude: input?.id ? [input.id] : undefined });
     const block = resolver.promptBlock(target, plan);
     const text = block ? `${composePrompt(config, target)}\n\n${block}` : composePrompt(config, target);
+    const size = sizeReport(config, target);
     if (opts.json) {
-      console.log(JSON.stringify({ target: target.target, prompt: text, input: plan.input, references: plan.refs, dropped: plan.dropped }, null, 2));
+      console.log(JSON.stringify({ target: target.target, prompt: text, input: plan.input, references: plan.refs, dropped: plan.dropped, size }, null, 2));
       return;
     }
     console.log(text);
     const lines = describePlan(plan);
     console.log(`\n---\nIMAGES TO ATTACH, IN THIS ORDER${target.compose === 'layer' || target.compose === 'split' ? ' (for image 1, `ukiyo gen` sends the base on the background, in the marker colour for a layer or an add)' : ''}:`);
     console.log(lines.length ? lines.join('\n') : '(none)');
+    if (size) console.log(`\nSIZE: ${sizeLine(size)}`);
     if (opts.copy) {
       await copyToClipboard(text);
       console.error('\n(prompt copied to the clipboard; attach the images above)');
@@ -254,8 +259,31 @@ withRefFlags(
     .command('gen [targets...]')
     .description('generate raw images for targets that have none')
     .option('--all', 'every target (default when none given)')
-    .option('--force', 'regenerate even when raw.png exists'),
-).action((targets: string[], opts: RefFlags & { force?: boolean }) => runInk('gen', pipelineTask((p) => p.gen(names(targets), opts.force), { refs: refRequest(opts) })).catch(fail));
+    .option('--force', 'regenerate even when raw.png exists')
+    .option('--allow-small', 'generate also when one image cannot give each frame its drawn size (see `ukiyo size`)'),
+).action((targets: string[], opts: RefFlags & { force?: boolean; allowSmall?: boolean }) => runInk('gen', pipelineTask((p) => p.gen(names(targets), opts.force), { refs: refRequest(opts), allowSmall: opts.allowSmall })).catch(fail));
+
+program
+  .command('size [targets...]')
+  .description('estimate the px each frame gets from one image (provider.limits), and check it against drawn x 3; exit 1 when a frame is too small')
+  .option('--all', 'list every target, also the ones without drawn (default: only targets with drawn, or the ones named)')
+  .option('--json', 'machine-readable')
+  .action((targets: string[], opts: { all?: boolean; json?: boolean }) => {
+    try {
+      const { config, manifest } = ctx();
+      const picked = targets.length ? targets.map((name) => manifest.find((t) => t.target === name) ?? fail(`Unknown target "${name}"`)) : manifest.filter((t) => opts.all || t.drawn !== undefined);
+      const reports = picked.map((target) => ({ target, report: sizeReport(config, target) }));
+      if (opts.json) console.log(JSON.stringify(reports.map((r) => r.report ?? { target: r.target.target, compose: r.target.compose, base: 'base' in r.target ? r.target.base : undefined, drawn: r.target.drawn }), null, 2));
+      else
+        for (const { target, report } of reports) {
+          if (report) console.log(sizeLine(report));
+          else if (target.compose === 'layer' || target.compose === 'split') console.log(`${target.target} (${target.compose}): takes the scale of its base ${target.base}${target.drawn !== undefined ? `. drawn ${target.drawn} CSS px needs ${Math.ceil(target.drawn * 3)} px on each layer frame: final of the base raises its export for it` : ''}. Run \`ukiyo size ${target.base.split('/')[0]}\`.`);
+        }
+      if (reports.some((r) => r.report && !r.report.ok)) process.exitCode = 1;
+    } catch (error) {
+      fail(error);
+    }
+  });
 
 program
   .command('import <file>')
@@ -327,6 +355,34 @@ program
   .action((target: string) => runInk('restore', pipelineTask(async (p) => p.restore(target))).catch(fail));
 
 program
+  .command('prune')
+  .description('list output files the manifest no longer uses; --apply moves them to an archive outside the project')
+  .option('--apply', 'move the files (default: only list them)')
+  .option('--intermediates', 'also move files that sheet and final write again (sheet.png, sheet.html, plan-grid.png, registered/)')
+  .option('--to <dir>', 'archive folder (default: ~/.cache/ukiyo/archive/<project>/<time>)')
+  .action((opts: { apply?: boolean; intermediates?: boolean; to?: string }) => {
+    try {
+      const { config, manifest } = ctx();
+      const entries = findPrunable(config, manifest, { intermediates: opts.intermediates });
+      if (!entries.length) {
+        console.log('nothing to prune');
+        return;
+      }
+      for (const entry of entries) console.log(`${entry.reason.padEnd(12)} ${formatBytes(entry.bytes).padStart(9)}  ${entry.path}`);
+      const total = formatBytes(entries.reduce((sum, e) => sum + e.bytes, 0));
+      if (!opts.apply) {
+        console.log(`${entries.length} entries, ${total}. Run with --apply to move them.`);
+        return;
+      }
+      const to = opts.to ? path.resolve(opts.to) : defaultArchiveDir(config);
+      archiveEntries(config, entries, to);
+      console.log(`moved ${entries.length} entries, ${total}, to ${to}`);
+    } catch (error) {
+      fail(error);
+    }
+  });
+
+program
   .command('approve <target> [assets...]')
   .description('approve assets of a target (all of them when none are named), as the review page does')
   .option('--note <text>', 'a note on the review')
@@ -360,6 +416,26 @@ program
       });
       console.log(`review page: ${url}  (${projects.map((p) => p.config.project.name).join(', ')}; ctrl-c to stop)`);
       if (opts.open) await open(url);
+    } catch (error) {
+      fail(error);
+    }
+  });
+
+program
+  .command('stale')
+  .description('list atlas frames whose final has another size (the atlas was not packed after final); exit 1 when there is one')
+  .option('--newer', 'also list frames whose final file is newer than the atlas (a hint: a git checkout sets new file times)')
+  .option('--json', 'machine-readable')
+  .action((opts: { newer?: boolean; json?: boolean }) => {
+    try {
+      const { config, manifest } = ctx();
+      const rows = staleFrames(config, manifest).filter((row) => opts.newer || row.reason === 'size');
+      if (opts.json) console.log(JSON.stringify(rows, null, 2));
+      else if (rows.length === 0) console.log('every shipped frame matches its final');
+      else
+        for (const row of rows)
+          console.log(row.reason === 'size' ? `${row.atlas}: ${row.frame} ships ${row.shipped.w}x${row.shipped.h}, final is ${row.final.w}x${row.final.h}. Run \`ukiyo pack ${row.atlas}\`.` : `${row.atlas}: ${row.frame} final is newer than the atlas. Run \`ukiyo pack ${row.atlas}\` if it changed.`);
+      if (rows.some((row) => row.reason === 'size')) process.exitCode = 1;
     } catch (error) {
       fail(error);
     }

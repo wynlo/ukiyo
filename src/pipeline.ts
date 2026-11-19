@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import type { ResolvedConfig } from './config.js';
-import { assetNames, type Manifest, type Target } from './manifest.js';
+import { assetNames, drawnFloor, type Manifest, type Target } from './manifest.js';
 import { rawPath, readMeta, removeOutputs, resetReview, stagePath, targetDir, targetStatus, writeMeta, type AssetMeta, type Complexity, type EffectsReview, type PartMeta, type PartRig, type TargetStatus } from './meta.js';
 import { coerceCount, detectComponents, dropEdgeRegions, type Component } from './ops/autocrop.js';
 import { cutout } from './ops/cutout.js';
@@ -12,7 +12,7 @@ import { extractLayer, register, tintRaster } from './ops/register.js';
 import { neutralize } from './ops/tint.js';
 import { setStroke, supersample, supersampleFactor } from './ops/stroke.js';
 import { packAtlas, packedFrameNames, shippedFrames, type PackInput } from './ops/pack.js';
-import { aspectPad, declaredAspect, matchesAspect, padToAspect } from './ops/aspect.js';
+import { aspectPad, declaredAspect, matchesAspect, padToAspect, pngSize } from './ops/aspect.js';
 import { colorDistance, estimateBackground, parseHex, readRaster, toSharp, writePng, type Raster } from './ops/raster.js';
 import { contactSheet, framePlayer, type SheetEntry } from './ops/sheet.js';
 import { composeEditPrompt, composeLayerPrompt, composePrompt, composeSplitPrompt, defaultSize, framePoseInstruction } from './prompt/compose.js';
@@ -23,8 +23,10 @@ import { DEFAULT_LIGHT_RULES, detectLights, findLitCopies, type LightPoint, type
 import { templatesFor } from './prompt/compose.js';
 import { createProvider, RateLimitError, type ImageProvider, type LimitScope } from './providers/index.js';
 import { createReferenceResolver, referenceRecords, type ReferenceInput, type ReferenceRequest } from './references.js';
+import { approvedOf, approvedPath, clearStale, fileSha, markSplitsStale, protectApproved, settleRejected, snapshotApproved } from './approved.js';
 import { backupTarget, restoreTarget } from './backup.js';
 import { runGates } from './gates.js';
+import { layerFloors, sizeReport } from './size.js';
 import { createLimiter } from './limiter.js';
 
 export type StepName = 'gen' | 'animate' | 'edit' | 'cut' | 'final' | 'sheet' | 'pack' | 'redo' | 'restore' | 'review' | 'import' | 'plan';
@@ -47,11 +49,25 @@ export type PlanRow = { target: string; asset: string; score: number; threshold:
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * The part of a layer target's prompt for one asset. A layer prompt holds one `## <asset>` section
+ * per layer, and the whole prompt can exceed the image API's 32000-character limit. Other prompts
+ * are returned unchanged.
+ */
+function assetSection(prompt: string, asset: string): string {
+  const sections = prompt.split(/^## /m);
+  if (sections.length < 3) return prompt;
+  const own = sections.find((s) => s.startsWith(`${asset}\n`));
+  return own ? `## ${own.trimEnd()}` : prompt;
+}
+
 export type PipelineOptions = {
   /** Per-request reference overrides (`--ref`, `--no-refs`, `--refs-only`, `--max-refs`, `--pending-refs`). */
   refs?: ReferenceRequest;
   /** Skip the post-final gates (`final --no-gates`). */
   noGates?: boolean;
+  /** `gen --allow-small`: generate a target whose frames cannot reach its `drawn` size (`ukiyo size`). */
+  allowSmall?: boolean;
 };
 
 export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit: Emit, providerOverride?: ImageProvider, options: PipelineOptions = {}) {
@@ -88,6 +104,97 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
   };
 
   const anchorFor = (target: Target) => anchorFraction(config.kinds[target.kind]?.anchor ?? 'bottom-center');
+
+  /**
+   * The px the longest side of each output needs: the target's `drawn` x 3,
+   * and for a base of `layer` targets with `drawn`, what each layer needs. A
+   * layer is exported at its base's scale, so its need moves to the base by
+   * the ratio of the two current finals (base longest side over layer longest
+   * side). Before the layer has a final, the ratio is not known: `final` of
+   * the layer then reports it, and the next `final` of the base uses it.
+   */
+  const floorsFor = async (target: Target, outputs: string[]): Promise<(number | undefined)[]> => {
+    const own = target.compose === 'parts' ? undefined : drawnFloor(target);
+    const layers = layerFloors(manifest, target.target);
+    const longest = async (file: string) => {
+      const m = await sharp(file).metadata();
+      return Math.max(m.width ?? 0, m.height ?? 0);
+    };
+    return Promise.all(
+      outputs.map(async (name) => {
+        let floor = own;
+        for (const layer of layers) {
+          if (layer.asset !== name) continue;
+          const baseFile = stagePath(config, target.target, 'final', name);
+          const layerFile = stagePath(config, layer.layer, 'final', layer.id);
+          if (!fs.existsSync(baseFile) || !fs.existsSync(layerFile)) continue;
+          // One px less on the layer: its size was rounded, and the floor must not fall short by that px.
+          const ratio = (await longest(baseFile)) / Math.max(1, (await longest(layerFile)) - 1);
+          floor = Math.max(floor ?? 0, Math.ceil(layer.floor * ratio));
+        }
+        return floor;
+      }),
+    );
+  };
+
+  /**
+   * Raises the export size `px` so that the longest side of every file reaches
+   * its floor (`floorsFor`) after `fitTo`. One factor for all files, so the
+   * assets of a sheet or strip keep their relative sizes. Emits one line when
+   * a floor sets a larger export than `height` or `width`.
+   */
+  const raiseToDrawn = async (target: Target, px: { height?: number; width?: number }, files: string[], floors: (number | undefined)[]): Promise<{ height?: number; width?: number }> => {
+    let k = 1;
+    let floor = 0;
+    for (let i = 0; i < files.length; i += 1) {
+      const need = floors[i];
+      if (need === undefined) continue;
+      const m = await sharp(files[i]!).metadata();
+      const w = m.width ?? 1;
+      const h = m.height ?? 1;
+      const longest = px.width ? px.width * Math.max(1, h / w) : (px.height ?? h) * Math.max(1, w / h);
+      if (need / longest > k) [k, floor] = [need / longest, need];
+    }
+    if (k <= 1) return px;
+    const raised = px.width ? { width: Math.ceil(px.width * k) } : { height: Math.ceil((px.height ?? 1) * k) };
+    const side = px.width ? 'wide' : 'tall';
+    const why = target.drawn !== undefined && floor === drawnFloor(target) ? `drawn ${target.drawn} CSS px` : 'the drawn size of a layer on it';
+    emit({ type: 'warn', step: 'final', target: target.target, message: `${why} needs ${floor} px on the longest side: export raised from ${Math.round(px.width ?? px.height ?? 0)} to ${raised.width ?? raised.height} px ${side}.` });
+    return raised;
+  };
+
+  /**
+   * One error line for each final whose real detail (longest side x `detail`)
+   * is under its floor. For a `parts` target the floor of `drawn` is on its
+   * reference part only (it was added to `floors` there).
+   */
+  const shortOfFloor = async (target: Target, outputs: string[], floors: (number | undefined)[], meta: ReturnType<typeof readMeta>): Promise<string[]> => {
+    const lines: string[] = [];
+    for (let i = 0; i < outputs.length; i += 1) {
+      const floor = floors[i];
+      const file = stagePath(config, target.target, 'final', outputs[i]!);
+      if (floor === undefined || !fs.existsSync(file)) continue;
+      const m = await sharp(file).metadata();
+      const detail = meta.assets[outputs[i]!]?.detail ?? 1;
+      const have = Math.round(Math.max(m.width ?? 0, m.height ?? 0) * Math.min(1, detail));
+      if (have >= floor) continue;
+      const frame = target.compose === 'single' || target.compose === 'backdrop' ? target.target : `${target.target}/${outputs[i]}`;
+      const head = `${frame} has ${have} px of real detail, needs ${floor} px`;
+      if (target.compose === 'layer') {
+        const base = (target.layers.find((l) => l.id === outputs[i])?.base ?? target.base).split('/')[0]!;
+        lines.push(
+          detail < 1
+            ? `${head} (drawn ${target.drawn} CSS px x 3). The layer takes the scale of ${base}, and the source of ${base} is too small. Generate ${base} larger: run \`ukiyo size ${base}\`.`
+            : `${head} (drawn ${target.drawn} CSS px x 3). Run \`ukiyo final --force ${base}\` (it raises the base export for this layer), then \`ukiyo final --force ${target.target}\`.`,
+        );
+        continue;
+      }
+      const report = sizeReport(config, target);
+      const fix = report && !report.ok ? report.fix : `Generate it again with \`ukiyo gen --force ${target.target}\`: one image should give about ${report?.framePx ?? '?'} px per frame. Run \`ukiyo size ${target.target}\`.`;
+      lines.push(`${head}. The source is too small, so final cannot fix it. ${fix}`);
+    }
+    return lines;
+  };
 
 
   /**
@@ -419,6 +526,8 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         await copyIn(result.file, out);
         const m = readMeta(config, target);
         if (m.assets[job.id]) m.assets[job.id] = { ...m.assets[job.id]!, references: call.records };
+        // A plate drawn from the changed base is redone.
+        if (job.kind === 'plate' && m.stale && fileSha(stagePath(config, splitRef(target.base)[0], 'final', splitRef(target.base)[1])) === m.stale.sha256) clearStale(m, ['plate']);
         m.references = call.records;
         m.generatedAt = new Date().toISOString();
         m.provider = provider.name;
@@ -865,6 +974,20 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
    * same plan. A target with `plan.locked` is kept as it is, and so is every
    * piece with `locked: true`.
    */
+  /**
+   * The name of a new split of `<target>/<asset>`: `<prefix><asset>`, or
+   * `<prefix><target>-<asset>` when that name is taken by another target
+   * (the same asset name on another sheet).
+   */
+  const newSplitName = (raw: Record<string, unknown>[], updates: { entry: Record<string, unknown> }[], target: string, asset: string): string => {
+    const taken = (name: string) => raw.some((t) => t.target === name) || updates.some((u) => u.entry.target === name);
+    const prefix = config.rig!.prefix;
+    for (const name of [`${prefix}${asset}`, `${prefix}${target}-${asset}`]) if (!taken(name)) return name;
+    let n = 2;
+    while (taken(`${prefix}${target}-${asset}-${n}`)) n += 1;
+    return `${prefix}${target}-${asset}-${n}`;
+  };
+
   const plan = async (names?: string[], opts: { relabel?: boolean; dry?: boolean; scoreOnly?: boolean; ignoreLocks?: boolean; labelAll?: boolean } = {}): Promise<PlanRow[]> => {
     const rig = config.rig;
     if (!rig) throw new Error('ukiyo.json has no `rig` section; add materials, kinds and score weights first (see the manifest reference, "Multipart rules")');
@@ -916,7 +1039,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           row.pieces = (existing.pieces as { id: string }[]).map((p) => p.id);
           continue;
         }
-        const splitName = (existing?.target as string | undefined) ?? `${rig.prefix}${asset}`;
+        const splitName = (existing?.target as string | undefined) ?? newSplitName(raw, updates, target.target, asset);
         const dir = targetDir(config, splitName);
         const cacheFile = path.join(dir, 'plan-labels.json');
         const hash = createHash('sha1').update(fs.readFileSync(file)).update(JSON.stringify(rig.materials)).update('fractions-v1').digest('hex').slice(0, 12);
@@ -987,11 +1110,12 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           plan: { source: 'auto', score: complexity.score },
         };
         updates.push({ entry, after: target.target });
-        // A new plan needs a new review.
+        // A new plan needs a new review. Its masks and lights are new, measured on the current base final.
         const known = byName.get(splitName);
         if (known) {
           const splitMeta = readMeta(config, known);
           splitMeta.plan = { status: 'pending' };
+          if (splitMeta.stale && fileSha(file) === splitMeta.stale.sha256) clearStale(splitMeta, ['masks', 'lights']);
           writeMeta(config, splitMeta);
         }
       } finally {
@@ -1003,8 +1127,15 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
       const fresh = JSON.parse(fs.readFileSync(config.manifestPath, 'utf8')) as Record<string, unknown>[];
       for (const { entry, after } of updates) {
         const at = fresh.findIndex((t) => t.target === entry.target);
-        if (at >= 0) fresh[at] = entry;
-        else fresh.splice(fresh.findIndex((t) => t.target === after) + 1, 0, entry);
+        // Never replace another base's split, or a target that is not a split.
+        if (at >= 0 && (fresh[at]!.compose !== 'split' || fresh[at]!.base !== entry.base)) {
+          emit({ type: 'error', step: 'plan', target: String(entry.base), message: `not written: ${String(entry.target)} is in the manifest already for ${String(fresh[at]!.base ?? fresh[at]!.compose)}` });
+          continue;
+        }
+        if (at >= 0) fresh.splice(at, 1);
+        // A split comes after its base target: every command reads the manifest in that order.
+        const base = fresh.findIndex((t) => t.target === after);
+        fresh.splice(at >= 0 && at > base ? at : base + 1, 0, entry);
       }
       fs.writeFileSync(config.manifestPath, `${JSON.stringify(fresh, null, 2)}\n`);
     }
@@ -1017,6 +1148,8 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     const targets = pick(names);
     for (let i = 0; i < targets.length; i += 1) {
       const target = targets[i]!;
+      // Approved art goes to the approved slot before a candidate replaces it.
+      protectApproved(config, target);
       if (target.compose === 'layer') {
         await genLayers(target, force);
         continue;
@@ -1028,6 +1161,12 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
       const raw = rawPath(config, target.target);
       if (fs.existsSync(raw) && !force) {
         emit({ type: 'skip', step: 'gen', target: target.target, message: 'raw.png exists' });
+        continue;
+      }
+      // An image holds about `provider.limits.maxPixels` px: frames that cannot reach `drawn` x 3 are not generated.
+      const size = sizeReport(config, target);
+      if (size && !size.ok && !options.allowSmall) {
+        emit({ type: 'error', step: 'gen', target: target.target, message: `not generated: ${size.fix} Run \`ukiyo size ${target.target}\` for the numbers.` });
         continue;
       }
       const prompt = composePrompt(config, target);
@@ -1080,13 +1219,14 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
   const importFile = async (name: string, file: string, asset?: string) => {
     const target = byName.get(name);
     if (!target) throw new Error(`Unknown target "${name}"`);
+    protectApproved(config, target);
     if (target.compose === 'layer' || target.compose === 'split') {
       const sources = target.compose === 'split' ? [...(target.plate ? ['plate'] : []), ...target.add.map((entry) => entry.id)] : assetNames(target);
       if (!asset || !sources.includes(asset)) throw new Error(`${target.compose === 'split' ? 'Split' : 'Layer'} target "${name}" needs --asset <${sources.join('|')}>`);
       await copyIn(path.resolve(file), path.join(targetDir(config, target.target), 'frames', `${asset}.png`));
       const meta = readMeta(config, target);
       meta.prompt ??= composePrompt(config, target);
-      meta.assets[asset] = { name: asset, status: 'pending' };
+      meta.assets[asset] = { name: asset, status: 'pending', ...(meta.assets[asset]?.approved ? { approved: meta.assets[asset]!.approved } : {}) };
       writeMeta(config, meta);
       emit({ type: 'done', step: 'import', target: target.target, message: `frames/${asset}.png` });
       return;
@@ -1107,6 +1247,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
   const animate = async (names?: string[], force = false) => {
     for (const target of pick(names)) {
       if (target.compose !== 'strip') continue;
+      protectApproved(config, target);
       const base = stagePath(config, target.target, 'cut', target.frames[0]!);
       if (!fs.existsSync(base)) {
         emit({ type: 'skip', step: 'animate', target: target.target, message: `cut/${target.frames[0]}.png missing; run cut first` });
@@ -1145,16 +1286,17 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
   const edit = async (name: string, asset: string, instruction: string) => {
     const target = byName.get(name);
     if (!target) throw new Error(`Unknown target "${name}"`);
+    protectApproved(config, target);
     const source = stagePath(config, target.target, 'cut', asset);
     if (!fs.existsSync(source)) throw new Error(`cut/${asset}.png missing for ${name}; run cut first`);
     emit({ type: 'start', step: 'edit', target: target.target, message: asset });
     const meta = readMeta(config, target);
-    const call = await withReferences(target, composeEditPrompt(config, meta.prompt ?? composePrompt(config, target), instruction, target.background), { input: { file: source, id: `${target.target}/${asset}` }, editing: asset });
+    const call = await withReferences(target, composeEditPrompt(config, assetSection(meta.prompt ?? composePrompt(config, target), asset), instruction, target.background), { input: { file: source, id: `${target.target}/${asset}` }, editing: asset });
     const result = await withRetry('edit', target.target, () => provider.edit(call.prompt, source, { size: '1024x1024', refs: call.refs, log: (line) => emit({ type: 'log', message: line }) }));
     if (!result.file) throw new Error('provider returned no file');
     const out = path.join(targetDir(config, target.target), 'frames', `${asset}.png`);
     await copyIn(result.file, out);
-    meta.assets[asset] = { name: asset, status: 'pending', references: call.records };
+    meta.assets[asset] = { name: asset, status: 'pending', references: call.records, ...(meta.assets[asset]?.approved ? { approved: meta.assets[asset]!.approved } : {}) };
     writeMeta(config, meta);
     for (const stage of ['final'] as const) {
       const file = stagePath(config, target.target, stage, asset);
@@ -1192,6 +1334,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
 
   const cut = async (names?: string[], force = false) => {
     for (const target of pick(names)) {
+      protectApproved(config, target);
       const raw = rawPath(config, target.target);
       if (target.compose === 'split') {
         // Only the generated edits are cut; the pieces are cut from the base by mask in `final`.
@@ -1389,6 +1532,9 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
       width: outWidth,
       height: outHeight,
       anchor,
+      // The layer has the px density of the base cut: a base final larger than its cut enlarges the layer too.
+      detail: factor > 1.01 ? Math.round((1 / factor) * 1000) / 1000 : 1,
+      sourceScale: Math.round((1 / factor) * 1000) / 1000,
       registration: { iou: Number(transform.iou.toFixed(3)), scale: Number(transform.scale.toFixed(4)), coverage: Number(extracted.coverage.toFixed(3)) },
     };
     if (transform.iou < 0.8) return `layer ${name}: weak registration (overlap ${transform.iou.toFixed(2)}); the edit may have moved or reshaped the base.`;
@@ -1479,6 +1625,21 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     writeMeta(config, m);
     const failed = record.results.filter((r) => r.code !== 0).map((r) => r.name);
     emit({ type: failed.length ? 'warn' : 'done', step: 'final', target: target.target, message: failed.length ? `gate failed: ${failed.join(', ')}` : `gate passed (${record.results.length})` });
+    settle(target, 'final');
+  };
+
+  /**
+   * A rejected candidate never stays in `cut/` and `final/` over approved
+   * art: the approved art goes back, and the candidate moves to `rejected/`.
+   */
+  const settle = (target: Target, step: StepName): string[] => {
+    const restored = settleRejected(config, target);
+    for (const n of restored) {
+      emit({ type: 'warn', step, target: target.target, message: `${n}: candidate rejected; the approved art is back in final/ (the candidate is in rejected/)` });
+      const sha = fileSha(stagePath(config, target.target, 'final', n));
+      if (sha) for (const line of markSplitsStale(config, manifest, `${target.target}/${n}`, sha)) emit({ type: 'warn', step, target: target.target, message: line });
+    }
+    return restored;
   };
 
   const finalize = async (names?: string[], force = false) => {
@@ -1487,6 +1648,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     for (const target of [...picked.filter((t) => t.compose !== 'split'), ...picked.filter((t) => t.compose === 'split')]) {
       if (target.compose === 'split') {
         // Deterministic and quick: always rebuilt from the base and the manifest. An output whose pixels change goes back to pending.
+        protectApproved(config, target);
         const meta = readMeta(config, target);
         const before = new Map(assetNames(target).map((n) => {
           const file = stagePath(config, target.target, 'final', n);
@@ -1494,10 +1656,12 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         }));
         try {
           await finalizeSplit(target, meta);
+          const builtOn = fileSha(stagePath(config, splitRef(target.base)[0], 'final', splitRef(target.base)[1])) ?? undefined;
           let changed = 0;
           for (const n of assetNames(target)) {
             const file = stagePath(config, target.target, 'final', n);
             const old = before.get(n);
+            if (fs.existsSync(file)) meta.assets[n] = { ...meta.assets[n]!, builtOn };
             if (!fs.existsSync(file) || (old && old.equals(fs.readFileSync(file)))) continue;
             changed += 1;
             meta.assets[n] = { ...meta.assets[n]!, status: 'pending', reviewedAt: undefined };
@@ -1508,150 +1672,187 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           writeMeta(config, meta);
           const lit = meta.lights?.length ?? 0;
           emit({ type: 'done', step: 'final', target: target.target, message: `${assetNames(target).length} outputs on the base canvas${changed ? `, ${changed} changed` : ''}${lit ? `, ${lit} light${lit === 1 ? '' : 's'}` : ''}` });
+          if (meta.stale) emit({ type: 'warn', step: 'final', target: target.target, message: `stale: ${meta.stale.base} changed; redo ${meta.stale.redo.join(', ')} before pack ships these outputs` });
           await gateTarget(target);
         } catch (error) {
           emit({ type: 'error', step: 'final', target: target.target, message: error instanceof Error ? error.message : String(error) });
         }
         continue;
       }
-      const metaBefore = readMeta(config, target);
-      const outputs = assetNames(target).filter((n) => !metaBefore.assets[n]?.missing);
-      const inputs = outputs.map((n) => stagePath(config, target.target, 'cut', n));
-      const finals = outputs.map((n) => stagePath(config, target.target, 'final', n));
-      // A newer cut (a re-cut sheet, a regenerated asset) is finalised again.
-      const stale = finals.some((f, i) => fs.existsSync(f) && fs.existsSync(inputs[i]!) && fs.statSync(inputs[i]!).mtimeMs > fs.statSync(f).mtimeMs);
-      if (finals.every((f) => fs.existsSync(f)) && !force && !stale) {
-        // Finals exist: only bring them to the declared aspect ratio.
-        const declared = declaredAspect(config, target);
-        const padded = await enforceAspect(target, metaBefore, outputs);
-        const lit = await storeLights(target, metaBefore, outputs);
-        writeMeta(config, metaBefore);
-        const lights = lit ? `${lit} light${lit === 1 ? '' : 's'}` : '';
-        if (padded > 0) emit({ type: 'done', step: 'final', target: target.target, message: `padded ${padded} to ${declared?.label}${lights ? `, ${lights}` : ''}` });
-        else emit({ type: 'skip', step: 'final', target: target.target, message: `final/ complete${lights ? `; ${lights}` : ''}` });
-        continue;
-      }
-      if (outputs.length === 0 || !inputs.every((f) => fs.existsSync(f))) {
-        emit({ type: 'skip', step: 'final', target: target.target, message: 'cut/ incomplete' });
-        continue;
-      }
-      emit({ type: 'start', step: 'final', target: target.target });
-      try {
-        const meta = readMeta(config, target);
-        meta.warnings = meta.warnings.filter((w) => !w.startsWith('layer '));
-        // New finals: the old content boxes no longer apply.
-        for (const n of outputs) delete meta.assets[n]!.content;
-        const anchor = anchorFor(target);
-        fs.mkdirSync(path.dirname(finals[0]!), { recursive: true });
-        const px = pxFor(target);
-        if (target.compose === 'layer') {
-          for (let i = 0; i < outputs.length; i += 1) {
-            const warning = await finalizeLayer(target, outputs[i]!, inputs[i]!, finals[i]!, meta);
-            if (warning) {
-              meta.warnings.push(warning);
-              emit({ type: 'warn', step: 'final', target: target.target, message: warning });
-            }
-          }
-        } else if (target.compose === 'backdrop') {
-          const size = await fitTo(inputs[0]!, finals[0]!, px);
-          meta.assets[outputs[0]!] = { ...meta.assets[outputs[0]!]!, ...size, anchor };
-        } else {
-          const tmpDir = path.join(targetDir(config, target.target), '.tmp');
-          fs.mkdirSync(tmpDir, { recursive: true });
-          const aligned = outputs.map((n) => path.join(tmpDir, `${n}.png`));
-          if (target.compose === 'strip') {
-            await trimAndAlign(inputs, aligned, config.kinds[target.kind]?.anchor ?? 'bottom-center', 2);
-          } else {
-            for (let i = 0; i < inputs.length; i += 1) {
-              await trimAndAlign([inputs[i]!], [aligned[i]!], config.kinds[target.kind]?.anchor ?? 'bottom-center', 2);
-            }
-          }
-          if (target.compose === 'parts' && target.proportions && target.uniformFrom) {
-            // One factor for every part: the named part reaches its proportion,
-            // the rest keep the relative size the model drew. Strokes stay even.
-            const base = px.height ?? config.atlas.unit * scaleFor(target);
-            const anchorIndex = outputs.indexOf(target.uniformFrom);
-            const anchorMeta = anchorIndex >= 0 ? await sharp(aligned[anchorIndex]!).metadata() : null;
-            const fraction = target.proportions[target.uniformFrom] ?? 1;
-            const factor = anchorMeta?.height ? (base * fraction) / anchorMeta.height : 1;
-            if (!anchorMeta) meta.warnings.push(`uniformFrom part "${target.uniformFrom}" not found; parts left unscaled.`);
+      const finalizeOne = async (): Promise<void> => {
+        const metaBefore = readMeta(config, target);
+        const outputs = assetNames(target).filter((n) => !metaBefore.assets[n]?.missing);
+        const inputs = outputs.map((n) => stagePath(config, target.target, 'cut', n));
+        const finals = outputs.map((n) => stagePath(config, target.target, 'final', n));
+        // A newer cut (a re-cut sheet, a regenerated asset) is finalised again.
+        const stale = finals.some((f, i) => fs.existsSync(f) && fs.existsSync(inputs[i]!) && fs.statSync(inputs[i]!).mtimeMs > fs.statSync(f).mtimeMs);
+        if (finals.every((f) => fs.existsSync(f)) && !force && !stale) {
+          // Finals exist: only bring them to the declared aspect ratio.
+          const declared = declaredAspect(config, target);
+          const padded = await enforceAspect(target, metaBefore, outputs);
+          const lit = await storeLights(target, metaBefore, outputs);
+          writeMeta(config, metaBefore);
+          const lights = lit ? `${lit} light${lit === 1 ? '' : 's'}` : '';
+          if (padded > 0) emit({ type: 'done', step: 'final', target: target.target, message: `padded ${padded} to ${declared?.label}${lights ? `, ${lights}` : ''}` });
+          else emit({ type: 'skip', step: 'final', target: target.target, message: `final/ complete${lights ? `; ${lights}` : ''}` });
+          return;
+        }
+        if (outputs.length === 0 || !inputs.every((f) => fs.existsSync(f))) {
+          emit({ type: 'skip', step: 'final', target: target.target, message: 'cut/ incomplete' });
+          return;
+        }
+        emit({ type: 'start', step: 'final', target: target.target });
+        try {
+          const meta = readMeta(config, target);
+          meta.warnings = meta.warnings.filter((w) => !w.startsWith('layer '));
+          // New finals: the old content boxes no longer apply.
+          for (const n of outputs) delete meta.assets[n]!.content;
+          const anchor = anchorFor(target);
+          fs.mkdirSync(path.dirname(finals[0]!), { recursive: true });
+          let px = pxFor(target);
+          // Measured before the new finals replace the old ones: a layer floor uses the ratio of the current finals.
+          const floors = await floorsFor(target, outputs);
+          if (target.compose === 'layer') {
             for (let i = 0; i < outputs.length; i += 1) {
-              const m = await sharp(aligned[i]!).metadata();
-              const own = outputs[i] !== target.uniformFrom ? target.proportions[outputs[i]!] : undefined;
-              const height = own !== undefined ? Math.max(1, Math.round(base * own)) : Math.max(1, Math.round((m.height ?? 1) * factor));
-              await applyStroke(target, aligned[i]!, height);
-              const size = await fitTo(aligned[i]!, finals[i]!, { height });
-              meta.assets[outputs[i]!] = { ...meta.assets[outputs[i]!]!, ...size, anchor };
-            }
-          } else if (target.compose === 'parts' && target.proportions) {
-            // Fixed proportions: each part is a set fraction of the kind height,
-            // so every skin of a rig has identical part sizes.
-            const base = px.height ?? config.atlas.unit * scaleFor(target);
-            for (let i = 0; i < outputs.length; i += 1) {
-              const fraction = target.proportions[outputs[i]!];
-              if (fraction === undefined) {
-                meta.warnings.push(`No proportion for part "${outputs[i]}"; scaled by the tallest part instead.`);
+              const warning = await finalizeLayer(target, outputs[i]!, inputs[i]!, finals[i]!, meta);
+              if (warning) {
+                meta.warnings.push(warning);
+                emit({ type: 'warn', step: 'final', target: target.target, message: warning });
               }
-              const m = await sharp(aligned[i]!).metadata();
-              const height = fraction !== undefined ? Math.max(1, Math.round(base * fraction)) : Math.max(1, m.height ?? 1);
-              await applyStroke(target, aligned[i]!, height);
-              const size = await fitTo(aligned[i]!, finals[i]!, { height });
-              meta.assets[outputs[i]!] = { ...meta.assets[outputs[i]!]!, ...size, anchor };
             }
-          } else if (target.compose === 'parts') {
-            // Parts of one character scale together: the tallest part gets the
-            // kind height and every other part keeps its relative size.
-            let tallest = 1;
-            for (const file of aligned) {
-              const m = await sharp(file).metadata();
-              tallest = Math.max(tallest, m.height ?? 1);
-            }
-            const factor = (px.height ?? tallest) / tallest;
-            for (let i = 0; i < outputs.length; i += 1) {
-              const m = await sharp(aligned[i]!).metadata();
-              const height = Math.max(1, Math.round((m.height ?? 1) * factor));
-              await applyStroke(target, aligned[i]!, height);
-              const size = await fitTo(aligned[i]!, finals[i]!, { height });
-              meta.assets[outputs[i]!] = { ...meta.assets[outputs[i]!]!, ...size, anchor };
-            }
+          } else if (target.compose === 'backdrop') {
+            px = await raiseToDrawn(target, px, [inputs[0]!], floors);
+            const size = await fitTo(inputs[0]!, finals[0]!, px);
+            meta.assets[outputs[0]!] = { ...meta.assets[outputs[0]!]!, ...size, anchor };
           } else {
-            for (let i = 0; i < outputs.length; i += 1) {
-              if (target.stroke) {
-                const m = await sharp(aligned[i]!).metadata();
-                const h = m.height ?? 1;
-                const outHeight = px.height ?? Math.round(h * (px.width ?? 1) / (m.width ?? 1));
-                await applyStroke(target, aligned[i]!, outHeight);
+            const tmpDir = path.join(targetDir(config, target.target), '.tmp');
+            fs.mkdirSync(tmpDir, { recursive: true });
+            const aligned = outputs.map((n) => path.join(tmpDir, `${n}.png`));
+            if (target.compose === 'strip') {
+              await trimAndAlign(inputs, aligned, config.kinds[target.kind]?.anchor ?? 'bottom-center', 2);
+            } else {
+              for (let i = 0; i < inputs.length; i += 1) {
+                await trimAndAlign([inputs[i]!], [aligned[i]!], config.kinds[target.kind]?.anchor ?? 'bottom-center', 2);
               }
-              const size = await fitTo(aligned[i]!, finals[i]!, px);
-              meta.assets[outputs[i]!] = { ...meta.assets[outputs[i]!]!, ...size, anchor };
+            }
+            if (target.compose === 'parts') {
+              const dims = await Promise.all(aligned.map(async (file) => {
+                const m = await sharp(file).metadata();
+                return { w: m.width ?? 1, h: m.height ?? 1 };
+              }));
+              const tallest = Math.max(1, ...dims.map((d) => d.h));
+              const proportions = target.proportions;
+              const anchorIndex = target.uniformFrom ? outputs.indexOf(target.uniformFrom) : -1;
+              if (proportions && target.uniformFrom && anchorIndex < 0) meta.warnings.push(`uniformFrom part "${target.uniformFrom}" not found; parts left unscaled.`);
+              if (proportions && !target.uniformFrom) {
+                for (const name of outputs) if (proportions[name] === undefined) meta.warnings.push(`No proportion for part "${name}"; scaled by the tallest part instead.`);
+              }
+              /** Output height of each part for a base height (the kind height, or the tallest part). */
+              const heightsFor = (base: number): number[] => {
+                if (proportions && target.uniformFrom) {
+                  // One factor for every part: the named part reaches its proportion,
+                  // the rest keep the relative size the model drew. Strokes stay even.
+                  const fraction = proportions[target.uniformFrom] ?? 1;
+                  const factor = anchorIndex >= 0 ? (base * fraction) / dims[anchorIndex]!.h : 1;
+                  return outputs.map((name, i) => {
+                    const own = name !== target.uniformFrom ? proportions[name] : undefined;
+                    return own !== undefined ? Math.max(1, Math.round(base * own)) : Math.max(1, Math.round(dims[i]!.h * factor));
+                  });
+                }
+                if (proportions) {
+                  // Fixed proportions: each part is a set fraction of the kind height,
+                  // so every skin of a rig has identical part sizes.
+                  return outputs.map((name, i) => (proportions[name] !== undefined ? Math.max(1, Math.round(base * proportions[name]!)) : Math.max(1, dims[i]!.h)));
+                }
+                // Parts of one character scale together: the tallest part gets the
+                // kind height and every other part keeps its relative size.
+                return dims.map((d) => Math.max(1, Math.round((d.h * base) / tallest)));
+              };
+              let base = proportions ? (px.height ?? config.atlas.unit * scaleFor(target)) : (px.height ?? tallest);
+              let heights = heightsFor(base);
+              // `drawn` is the size of the reference part: `uniformFrom`, else the part with the longest side. A layer on a part adds its own floor.
+              const aspect = (i: number) => Math.max(1, dims[i]!.w / dims[i]!.h);
+              const floor = drawnFloor(target);
+              if (floor !== undefined) {
+                let ref = anchorIndex;
+                if (ref < 0) for (let i = 0; i < outputs.length; i += 1) if (ref < 0 || heights[i]! * aspect(i) > heights[ref]! * aspect(ref)) ref = i;
+                floors[ref] = Math.max(floors[ref] ?? 0, floor);
+              }
+              let raise = 1;
+              let at = -1;
+              for (let i = 0; i < outputs.length; i += 1) {
+                const need = floors[i];
+                if (need !== undefined && need / (heights[i]! * aspect(i)) > raise) [raise, at] = [need / (heights[i]! * aspect(i)), i];
+              }
+              if (at >= 0) {
+                const before = heights[at]!;
+                base *= raise;
+                heights = heightsFor(base);
+                for (let i = 0; i < outputs.length; i += 1) if (floors[i] !== undefined) heights[i] = Math.max(heights[i]!, Math.ceil(floors[i]! / aspect(i)));
+                const why = floor !== undefined && floors[at] === floor ? `drawn ${target.drawn} CSS px` : 'the drawn size of a layer on it';
+                emit({ type: 'warn', step: 'final', target: target.target, message: `${why} needs ${floors[at]} px on the longest side of ${outputs[at]}: export raised from ${before} to ${heights[at]} px tall, and the other parts by the same factor.` });
+              }
+              for (let i = 0; i < outputs.length; i += 1) {
+                await applyStroke(target, aligned[i]!, heights[i]!);
+                const size = await fitTo(aligned[i]!, finals[i]!, { height: heights[i]! }, dims[i]!.w);
+                meta.assets[outputs[i]!] = { ...meta.assets[outputs[i]!]!, ...size, anchor };
+              }
+            } else {
+              px = await raiseToDrawn(target, px, aligned, floors);
+              for (let i = 0; i < outputs.length; i += 1) {
+                // The width before the outline pass: its supersampled copy has more px but no more detail.
+                const real = (await sharp(aligned[i]!).metadata()).width;
+                if (target.stroke) {
+                  const m = await sharp(aligned[i]!).metadata();
+                  const h = m.height ?? 1;
+                  const outHeight = px.height ?? Math.round(h * (px.width ?? 1) / (m.width ?? 1));
+                  await applyStroke(target, aligned[i]!, outHeight);
+                }
+                const size = await fitTo(aligned[i]!, finals[i]!, px, real);
+                meta.assets[outputs[i]!] = { ...meta.assets[outputs[i]!]!, ...size, anchor };
+              }
+            }
+            fs.rmSync(tmpDir, { recursive: true, force: true });
+          }
+          if (target.tint) {
+            for (let i = 0; i < outputs.length; i += 1) {
+              if (!fs.existsSync(finals[i]!)) continue;
+              await neutralize(finals[i]!);
+              meta.assets[outputs[i]!] = { ...meta.assets[outputs[i]!]!, tint: target.tint };
             }
           }
-          fs.rmSync(tmpDir, { recursive: true, force: true });
-        }
-        if (target.tint) {
-          for (let i = 0; i < outputs.length; i += 1) {
-            if (!fs.existsSync(finals[i]!)) continue;
-            await neutralize(finals[i]!);
-            meta.assets[outputs[i]!] = { ...meta.assets[outputs[i]!]!, tint: target.tint };
+          // Enlarged art has the size of its export but not the detail: it looks soft on a 3x phone.
+          for (const name of outputs) {
+            const detail = meta.assets[name]?.detail;
+            if (detail !== undefined && detail < 0.95) emit({ type: 'warn', step: 'final', target: target.target, message: `${name}: the source fills ${Math.round(detail * 100)}% of the export size, so it is enlarged and soft. Generate it at a larger size, or lower the target's height.` });
           }
+          const padded = await enforceAspect(target, meta, outputs);
+          // After padding: bone joints are in px of the padded finals.
+          if (target.compose === 'parts' && target.rig) await assembleRig(target, meta, outputs);
+          await storeLights(target, meta, outputs);
+          meta.finalScale = scaleFor(target);
+          writeMeta(config, meta);
+          // A floor needs real detail: a frame the source cannot fill fails here, not at pack.
+          const short = await shortOfFloor(target, outputs, floors, meta);
+          if (short.length > 0) {
+            for (const line of short) emit({ type: 'error', step: 'final', target: target.target, message: line });
+            return;
+          }
+          const declared = declaredAspect(config, target);
+          const summary = target.compose === 'layer' ? `${outputs.length} layer${outputs.length === 1 ? '' : 's'} at base scale` : `${outputs.length} at ${px.height ? `${px.height}px tall` : `${px.width}px wide`}`;
+          emit({ type: 'done', step: 'final', target: target.target, message: padded > 0 ? `${summary}, ${padded} padded to ${declared?.label}` : summary });
+          await gateTarget(target);
+        } catch (error) {
+          emit({ type: 'error', step: 'final', target: target.target, message: error instanceof Error ? error.message : String(error) });
         }
-        // Enlarged art has the size of its export but not the detail: it looks soft on a 3x phone.
-        for (const name of outputs) {
-          const detail = meta.assets[name]?.detail;
-          if (detail !== undefined && detail < 0.95) emit({ type: 'warn', step: 'final', target: target.target, message: `${name}: the source fills ${Math.round(detail * 100)}% of the export size, so it is enlarged and soft. Generate it at a larger size, or lower the target's height.` });
-        }
-        const padded = await enforceAspect(target, meta, outputs);
-        // After padding: bone joints are in px of the padded finals.
-        if (target.compose === 'parts' && target.rig) await assembleRig(target, meta, outputs);
-        await storeLights(target, meta, outputs);
-        meta.finalScale = scaleFor(target);
-        writeMeta(config, meta);
-        const declared = declaredAspect(config, target);
-        const summary = target.compose === 'layer' ? `${outputs.length} layer${outputs.length === 1 ? '' : 's'} at base scale` : `${outputs.length} at ${px.height ? `${px.height}px tall` : `${px.width}px wide`}`;
-        emit({ type: 'done', step: 'final', target: target.target, message: padded > 0 ? `${summary}, ${padded} padded to ${declared?.label}` : summary });
-        await gateTarget(target);
-      } catch (error) {
-        emit({ type: 'error', step: 'final', target: target.target, message: error instanceof Error ? error.message : String(error) });
+      };
+      // Splits cut from a final that changed must redo their masks, lights and plate.
+      const beforeSha = new Map(assetNames(target).map((n) => [n, fileSha(stagePath(config, target.target, 'final', n))] as const));
+      protectApproved(config, target);
+      await finalizeOne();
+      for (const [n, old] of beforeSha) {
+        const now = fileSha(stagePath(config, target.target, 'final', n));
+        if (now && now !== old) for (const line of markSplitsStale(config, manifest, `${target.target}/${n}`, now, old)) emit({ type: 'warn', step: 'final', target: target.target, message: line });
       }
     }
   };
@@ -1693,6 +1894,46 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     return names;
   };
 
+  type ShipSource = { file: string; from: 'final' | 'approved'; fields: Omit<AssetMeta, 'name' | 'status'>; builtOn?: string };
+
+  const blockingGateOf = (meta: ReturnType<typeof readMeta>) => meta.gate?.results.find((r) => r.code !== 0 && r.blocksPack !== false);
+
+  /**
+   * The file an asset ships from: its final when it is approved (or pending
+   * with --allow-pending), else the last approved art in the approved slot.
+   * Rejected art never ships. `held` says why nothing can ship.
+   */
+  const shipSource = (target: Target, meta: ReturnType<typeof readMeta>, name: string, allowPending: boolean): ShipSource | { held: string } => {
+    const asset = meta.assets[name]!;
+    const file = stagePath(config, target.target, 'final', name);
+    const exists = fs.existsSync(file);
+    const gate = blockingGateOf(meta);
+    if (exists && !gate && (asset.status === 'approved' || (allowPending && asset.status === 'pending'))) return { file, from: 'final', fields: asset, builtOn: asset.builtOn };
+    const record = approvedOf(config, target.target, asset);
+    // The approved slot ships unless the current final is that same art: then its own review and gate decide.
+    if (record && (!exists || fileSha(file) !== record.sha256)) return { file: approvedPath(config, target.target, 'final', name), from: 'approved', fields: record, builtOn: record.builtOn };
+    return { held: !exists ? 'no final' : gate ? `gate ${gate.name} failed` : `${asset.status}, no approved art` };
+  };
+
+  /** Why a split frame must not ship with the base frame that ships, or null when they match. */
+  const splitMismatch = (target: Extract<Target, { compose: 'split' }>, meta: ReturnType<typeof readMeta>, source: ShipSource, allowPending: boolean, shaCache: Map<string, string | null>): string | null => {
+    const [baseName, baseAsset] = splitRef(target.base);
+    const baseTarget = byName.get(baseName);
+    if (!baseTarget) return null;
+    const base = shipSource(baseTarget, readMeta(config, baseTarget), baseAsset, allowPending);
+    if ('held' in base) return null;
+    if (!shaCache.has(base.file)) shaCache.set(base.file, fileSha(base.file));
+    const baseSha = shaCache.get(base.file);
+    // The masks, lights and plate were made for another base than the one that ships.
+    if (meta.stale && meta.stale.sha256 === baseSha && source.from === 'final') return `${meta.stale.base} changed after its ${meta.stale.redo.join(', ')} were made`;
+    if (source.builtOn) return source.builtOn === baseSha ? null : `cut from another ${target.base} than the one that ships`;
+    // No hash recorded (older outputs): the base size must still match.
+    const part = source.fields.part;
+    const size = pngSize(base.file);
+    if (part && size && (part.baseWidth !== size.width || part.baseHeight !== size.height)) return `cut from a ${part.baseWidth}x${part.baseHeight} ${target.base}, but it ships at ${size.width}x${size.height}`;
+    return null;
+  };
+
   const pack = async (groups?: string[], allowPending = false, allowPendingPlans = false, allowDrop = false) => {
     const grouped = new Map<string, Target[]>();
     for (const target of manifest) {
@@ -1707,12 +1948,21 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
       const skipped: string[] = [];
       const groupScale = config.atlas.groupScale[group] ?? config.atlas.scale;
       const stale: string[] = [];
+      // Frames under their target's `drawn` x 3: the group does not pack.
+      const small: string[] = [];
       // The frames the current atlas ships. A repack keeps each of them while its final exists, whatever its review status or gate, so a pack never removes art a game already draws.
       const shipped = shippedFrames(path.join(config.atlasDir, `${group}.json`));
       // A frame that ships in any atlas keeps packing, also after its target moves to this group.
       const shippedAnywhere = new Set([...shipped, ...otherAtlasFrames(group)]);
       const kept: string[] = [];
+      // Frames the atlas ships that cannot ship now, with the reason.
+      const held = new Map<string, string>();
+      const staleSplits: string[] = [];
+      const shaCache = new Map<string, string | null>();
       for (const target of targets) {
+        // Approved art is copied to its slot, and a rejected candidate gives way to it, before anything is chosen.
+        protectApproved(config, target);
+        settle(target, 'pack');
         const meta = readMeta(config, target);
         // Finals exported at another scale would ship under a false scale label: soft art marked sharp.
         const made = meta.finalScale;
@@ -1723,7 +1973,8 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         // A target whose last post-final gate failed never packs, not even with --allow-pending.
         const blockingGate = meta.gate?.results.find((r) => r.code !== 0 && r.blocksPack !== false);
         const shipsHere = (name: string) => shippedAnywhere.has(target.compose === 'single' || target.compose === 'backdrop' ? target.target : `${target.target}/${name}`);
-        if (blockingGate && !assetNames(target).some(shipsHere)) {
+        const hasApproved = assetNames(target).some((n) => approvedOf(config, target.target, meta.assets[n]));
+        if (blockingGate && !assetNames(target).some(shipsHere) && !hasApproved) {
           skipped.push(`${target.target} (gate ${blockingGate.name} failed)`);
           continue;
         }
@@ -1734,42 +1985,91 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           skipped.push(`${target.target} (plan ${meta.plan?.status ?? 'pending'})`);
           continue;
         }
+        // `drawn` is checked on every frame, but on a parts target only on the reference part: the other parts share its scale.
+        const floor = drawnFloor(target);
+        let drawnRef: string | undefined;
+        if (floor !== undefined && target.compose === 'parts') {
+          drawnRef = target.uniformFrom && assetNames(target).includes(target.uniformFrom) ? target.uniformFrom : undefined;
+          if (!drawnRef) {
+            let best = -1;
+            for (const name of assetNames(target)) {
+              const file = stagePath(config, target.target, 'final', name);
+              if (!fs.existsSync(file)) continue;
+              const m = await sharp(file).metadata();
+              const longest = Math.max(m.width ?? 0, m.height ?? 0);
+              if (longest > best) [best, drawnRef] = [longest, name];
+            }
+          }
+        }
         for (const name of assetNames(target)) {
-          const file = stagePath(config, target.target, 'final', name);
-          const asset = meta.assets[name]!;
           const frameName = target.compose === 'single' || target.compose === 'backdrop' ? target.target : `${target.target}/${name}`;
-          if (!fs.existsSync(file)) {
-            skipped.push(`${frameName} (no final)`);
+          if (meta.assets[name]?.missing) continue;
+          const source = shipSource(target, meta, name, allowPending);
+          if ('held' in source) {
+            if (shippedAnywhere.has(frameName)) held.set(frameName, source.held);
+            skipped.push(`${frameName} (${source.held})`);
             continue;
           }
-          const held = blockingGate ? `gate ${blockingGate.name} failed` : asset.status !== 'approved' && !allowPending ? asset.status : undefined;
-          if (held && !shippedAnywhere.has(frameName)) {
-            skipped.push(`${frameName} (${held})`);
-            continue;
+          if (target.compose === 'split') {
+            const why = splitMismatch(target, meta, source, allowPending, shaCache);
+            if (why) {
+              staleSplits.push(`${frameName}: ${why}`);
+              held.set(frameName, `stale split: ${why}`);
+              skipped.push(`${frameName} (stale)`);
+              continue;
+            }
           }
-          if (held) kept.push(`${frameName} (${held})`);
+          if (source.from === 'approved') kept.push(`${frameName} (current art ${meta.assets[name]!.status})`);
+          const file = source.file;
+          const asset: AssetMeta = source.from === 'final' ? meta.assets[name]! : { name, status: 'approved', ...source.fields };
           const m = await sharp(file).metadata();
           const declared = declaredAspect(config, target);
           if (declared && !matchesAspect(m.width ?? 0, m.height ?? 0, declared.ratio)) {
             emit({ type: 'warn', step: 'pack', target: group, message: `${frameName} is ${m.width}x${m.height}, not ${declared.label}; run \`ukiyo final ${target.target}\`` });
           }
+          if (floor !== undefined && (target.compose !== 'parts' || name === drawnRef)) {
+            // An enlarged frame counts only the px its source fills.
+            const detail = asset.detail !== undefined && asset.detail < 1 ? asset.detail : 1;
+            const have = Math.round(Math.max(m.width ?? 0, m.height ?? 0) * detail);
+            if (have < floor) {
+              const room = asset.sourceScale !== undefined ? Math.floor(Math.max(m.width ?? 0, m.height ?? 0) * asset.sourceScale) : undefined;
+              const report = detail < 1 || (room !== undefined && room < floor) ? sizeReport(config, target) : null;
+              const fix =
+                detail < 1 || (room !== undefined && room < floor)
+                  ? `The source is too small, so final cannot fix it. ${report && !report.ok ? report.fix : `Generate ${target.target} again: run \`ukiyo size ${target.target}\`.`}`
+                  : `Run \`ukiyo final --force ${target.target}\`.`;
+              small.push(`${frameName} has ${have} px, needs ${floor} px (drawn ${target.drawn} CSS px x 3). ${fix}`);
+              continue;
+            }
+          }
           const content = asset.content && asset.content.x + asset.content.width <= (m.width ?? 0) && asset.content.y + asset.content.height <= (m.height ?? 0) ? asset.content : undefined;
-          const lights = frameLights(target, name, meta);
-          inputs.push({ name: frameName, file, width: m.width ?? 0, height: m.height ?? 0, anchor: asset.anchor ?? anchorFor(target), tint: asset.tint, content, part: asset.part, ...(lights?.length ? { lights } : {}), ...(asset.detail !== undefined && asset.detail < 1 ? { detail: asset.detail } : {}) });
+          const lights = source.from === 'approved' && (target.compose === 'split' || target.lights?.[name]?.locked) ? source.fields.lights : frameLights(target, name, meta) ?? (source.from === 'approved' ? source.fields.lights : undefined);
+          inputs.push({ name: frameName, file, width: m.width ?? 0, height: m.height ?? 0, anchor: asset.anchor ?? anchorFor(target), tint: asset.tint, content, part: asset.part, ...(lights?.length ? { lights } : {}), ...(asset.detail !== undefined && asset.detail < 1 ? { detail: asset.detail } : {}), ...(asset.sourceScale !== undefined ? { source: Math.floor(Math.max(m.width ?? 0, m.height ?? 0) * asset.sourceScale) } : {}) });
         }
       }
       if (stale.length > 0) {
         emit({ type: 'error', step: 'pack', target: group, message: `packs at ${groupScale}x, but these finals were exported at another scale: ${stale.join(', ')}. Run \`ukiyo final --force\` on them first. The atlas was not written.` });
         continue;
       }
+      if (small.length > 0) {
+        for (const line of small) emit({ type: 'error', step: 'pack', target: group, message: line });
+        emit({ type: 'error', step: 'pack', target: group, message: `${small.length} frame${small.length === 1 ? ' is' : 's are'} under the drawn size. The atlas was not written.` });
+        continue;
+      }
+      if (staleSplits.length > 0 && !allowDrop) {
+        for (const line of staleSplits) emit({ type: 'error', step: 'pack', target: group, message: `stale split ${line}. Redo its masks and lights (\`ukiyo plan --relabel <base target>\`), its plate (\`ukiyo gen --force <split>\`), then \`ukiyo final\` and review its plan.` });
+        emit({ type: 'error', step: 'pack', target: group, message: `${staleSplits.length} split frame${staleSplits.length === 1 ? ' does' : 's do'} not match the base that ships. The atlas was not written.` });
+        continue;
+      }
       // A frame that moved to another group's atlas is not lost.
       const elsewhere = otherAtlasFrames(group);
       const lost = [...shipped].filter((name) => !inputs.some((input) => input.name === name) && !elsewhere.has(name));
       if (lost.length > 0 && !allowDrop) {
-        emit({ type: 'error', step: 'pack', target: group, message: `the current atlas ships ${lost.length} frames that this pack would remove: ${lost.slice(0, 8).join(', ')}${lost.length > 8 ? ', ...' : ''}. Restore their finals, or pass --allow-drop to remove them. The atlas was not written.` });
+        const named = lost.map((name) => `${name} (${held.get(name) ?? 'no final'})`);
+        emit({ type: 'error', step: 'pack', target: group, message: `the current atlas ships ${lost.length} frame${lost.length === 1 ? '' : 's'} that cannot ship now: ${named.slice(0, 8).join(', ')}${named.length > 8 ? ', ...' : ''}. Approve them or restore their approved finals, or pass --allow-drop to remove them. The atlas was not written.` });
         continue;
       }
-      for (const k of kept) emit({ type: 'warn', step: 'pack', target: group, message: `kept shipped frame ${k}` });
+      for (const k of kept) emit({ type: 'warn', step: 'pack', target: group, message: `shipped the last approved art of ${k}` });
       if (inputs.length === 0) {
         emit({ type: 'skip', step: 'pack', target: group, message: `nothing approved${skipped.length ? `; skipped ${skipped.length}` : ''}` });
         continue;
@@ -1815,6 +2115,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     const target = byName.get(name);
     if (!target) throw new Error(`Unknown target "${name}"`);
     // Keep a copy first: a failed gen after a redo used to lose the art for good.
+    protectApproved(config, target);
     const backup = backupTarget(config, name);
     const removed = removeOutputs(config, target, asset);
     const kept = backup ? `; backup at ${backup} (\`ukiyo restore ${name}\` puts it back)` : '';
@@ -1842,9 +2143,12 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     const now = new Date().toISOString();
     for (const a of chosen) {
       meta.assets[a] = { ...meta.assets[a]!, status, reviewedAt: status === 'pending' ? undefined : now, note: note ?? (status === 'pending' ? undefined : meta.assets[a]!.note) };
+      // An approved candidate becomes the approved art.
+      if (status === 'approved') snapshotApproved(config, target, meta, a);
     }
     writeMeta(config, meta);
     emit({ type: 'done', step: 'review', target: name, message: `${chosen.length} asset${chosen.length === 1 ? '' : 's'} ${status}` });
+    if (status === 'rejected') settle(target, 'review');
   };
 
   const all = async (names?: string[]) => {

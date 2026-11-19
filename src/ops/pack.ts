@@ -22,6 +22,8 @@ export type PackInput = {
   lights?: LightPoint[];
   /** The share of the frame's pixels its source fills, when `final` enlarged it (`fitTo`). Written to the frame as is. */
   detail?: number;
+  /** The most px the frame's longest side can have from its source without enlarging it. Written to the frame as is. */
+  source?: number;
 };
 
 export type PackOptions = {
@@ -52,6 +54,13 @@ type PhaserFrame = {
   /** The share of the frame's pixels its source fills, when `final` enlarged the source. Absent when the source covers it. */
   detail?: number;
   /**
+   * The most px the frame's longest side can have from its source without
+   * enlarging it. A game guard compares it with the px a drawn size needs:
+   * when it is enough, `ukiyo final --force` and `ukiyo pack` fix a small
+   * frame; when it is not, the art must be generated again at a larger size.
+   */
+  source?: number;
+  /**
    * A `split` output. `base` is the frame it belongs to; `x`, `y` place this
    * frame's top-left on it; `joint` is the point it turns about, in this
    * frame's px; `z` is the draw order (plate 0).
@@ -72,10 +81,10 @@ export type PackResult = { png: string; json: string; width: number; height: num
  * Phaser loads with `this.load.atlas`. `pivot` sets Phaser's custom pivot per
  * frame; `anchor` is the same value for other engines.
  */
-type PackRect = { name: string; file: string; anchor: { x: number; y: number }; tint?: string; detail?: number; content?: PackInput['content']; part?: PartMeta; lights?: LightPoint[]; width: number; height: number; x: number; y: number };
+type PackRect = { name: string; file: string; anchor: { x: number; y: number }; tint?: string; detail?: number; source?: number; content?: PackInput['content']; part?: PartMeta; lights?: LightPoint[]; width: number; height: number; x: number; y: number };
 
 function rectsOf(inputs: PackInput[]): PackRect[] {
-  return inputs.map((input) => ({ width: input.width, height: input.height, name: input.name, file: input.file, anchor: input.anchor, tint: input.tint, detail: input.detail, content: input.content, part: input.part, lights: input.lights, x: 0, y: 0 }));
+  return inputs.map((input) => ({ width: input.width, height: input.height, name: input.name, file: input.file, anchor: input.anchor, tint: input.tint, detail: input.detail, source: input.source, content: input.content, part: input.part, lights: input.lights, x: 0, y: 0 }));
 }
 
 /**
@@ -154,6 +163,7 @@ export async function packAtlas(group: string, inputs: PackInput[], outDir: stri
       content: rect.content ? { x: rect.content.x, y: rect.content.y, w: rect.content.width, h: rect.content.height } : { x: 0, y: 0, w: rect.width, h: rect.height },
       ...(rect.tint ? { tint: rect.tint } : {}),
       ...(rect.detail !== undefined && rect.detail < 1 ? { detail: rect.detail } : {}),
+      ...(rect.source !== undefined ? { source: rect.source } : {}),
       ...(rect.part ? { part: rect.part } : {}),
       ...(rect.lights?.length ? { lights: atlasLights(rect.lights, rect.content ?? { x: 0, y: 0, width: rect.width, height: rect.height }) } : {}),
     };

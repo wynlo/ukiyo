@@ -27,6 +27,16 @@ const base = {
   height: z.number().positive().optional(),
   /** Override the kind's width in board units (backdrops). */
   width: z.number().positive().optional(),
+  /**
+   * The largest size in CSS px that any game draws this art at, measured on
+   * its longest side. `final` exports at least `drawn` x 3 px on that side,
+   * and `pack` refuses a frame under it. For `parts`, the size of the
+   * reference part: `uniformFrom`, else the part with the longest side.
+   * On a `layer`, the size of each layer frame: `final` of the base raises
+   * the base export so the layer reaches it. Not allowed on `split`: it takes
+   * the scale of its base.
+   */
+  drawn: z.number().positive().optional(),
   /** Extra prompt lines for this target only. */
   notes: z.string().optional(),
   /** Override the kind's `aspect` (width:height of the final PNG), e.g. "16:9". */
@@ -382,6 +392,14 @@ export function splitOutputs(target: Extract<Target, { compose: 'split' }>): str
   return [...(fromBase || target.plate ? ['plate'] : []), ...target.add.filter((entry) => entry.rest).map((entry) => entry.id), ...target.pieces.map((piece) => piece.id)];
 }
 
+/** Frame px for each CSS px a game draws: a 3x phone. */
+export const DRAWN_RATIO = 3;
+
+/** The px the longest side of a frame needs for the target's `drawn` size, or undefined without `drawn`. */
+export function drawnFloor(target: Target): number | undefined {
+  return target.drawn === undefined ? undefined : Math.ceil(target.drawn * DRAWN_RATIO);
+}
+
 /** The output asset names a target produces, in order. */
 export function assetNames(target: Target): string[] {
   switch (target.compose) {
@@ -416,6 +434,9 @@ export function loadManifest(manifestPath: string): Manifest {
       throw new Error(`Duplicate target "${target.target}" in manifest`);
     }
     seen.add(target.target);
+    if (target.drawn !== undefined && target.compose === 'split') {
+      throw new Error(`Target "${target.target}": remove "drawn". A split target takes the scale of its base. Set "drawn" on the base target.`);
+    }
   }
   for (const target of parsed.data) {
     if (target.compose !== 'split') continue;

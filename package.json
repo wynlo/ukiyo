@@ -42,6 +42,9 @@
     "check:refs": "tsx fixtures/references.ts",
     "check:plan": "tsx fixtures/plan.ts",
     "check:safety": "tsx fixtures/safety.ts",
+    "check:prune": "tsx fixtures/prune.ts",
+    "check:drawn": "tsx fixtures/drawn.ts",
+    "check:approved": "tsx fixtures/approved.ts",
     "showcase": "tsx scripts/showcase.ts && tsx scripts/multipart.ts",
     "prepare": "npm run build"
   },

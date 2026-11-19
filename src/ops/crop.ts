@@ -92,10 +92,16 @@ export async function trimAndAlign(files: string[], outFiles: string[], anchor: 
  * `detail` is the share of the output's pixels the source can fill: 1 when the
  * source is at least as large, under 1 when the resize enlarges it. Enlarged
  * art has the pixel count of its size but not the detail, so it looks soft.
+ * `sourceScale` is the source width over the output width, not capped at 1:
+ * the output could be that many times larger before it is enlarged.
+ * `realWidth` is the width of the source before a supersampled outline pass
+ * (`setStroke`), when `file` is such a copy: the copy has more px but no more
+ * detail.
  */
-export async function fitTo(file: string, outFile: string, target: { height?: number; width?: number }): Promise<{ width: number; height: number; detail: number }> {
+export async function fitTo(file: string, outFile: string, target: { height?: number; width?: number }, realWidth?: number): Promise<{ width: number; height: number; detail: number; sourceScale: number }> {
   const meta = await sharp(file).metadata();
   const w = meta.width ?? 1;
+  const real = realWidth !== undefined && realWidth > 0 ? Math.min(realWidth, w) : w;
   const h = meta.height ?? 1;
   let width: number;
   let height: number;
@@ -107,6 +113,6 @@ export async function fitTo(file: string, outFile: string, target: { height?: nu
     width = Math.max(1, Math.round((w / h) * height));
   }
   await sharp(file).resize(width, height, { kernel: 'lanczos3', fit: 'fill' }).png().toFile(outFile);
-  const detail = Math.min(1, w / width);
-  return { width, height, detail: detail < 0.99 ? Math.round(detail * 1000) / 1000 : 1 };
+  const detail = Math.min(1, real / width);
+  return { width, height, detail: detail < 0.99 ? Math.round(detail * 1000) / 1000 : 1, sourceScale: Math.round((real / width) * 1000) / 1000 };
 }

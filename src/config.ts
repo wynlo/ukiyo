@@ -185,6 +185,22 @@ export const configSchema = z.object({
       /** Codex reasoning effort for the wrapper agent. */
       effort: z.enum(['low', 'medium', 'high']).default('low'),
       timeoutMs: z.number().int().min(10000).default(420000),
+      /**
+       * What one image from this provider can hold (`ukiyo size`). The image
+       * model returns about 1.57 MP whatever size is asked (1254x1254,
+       * 1536x1024, 1672x941, 2172x724), and no side ratio past 3:1. `fill` and
+       * `cellFill` are measured from real output: the art in one cell of the
+       * layout has a longest side of about `fill` times the square root of the
+       * cell area, and at most `cellFill` times the cell side it lies along.
+       */
+      limits: z
+        .object({
+          maxPixels: z.number().int().min(65536).default(1572864),
+          maxAspect: z.number().min(1).default(3),
+          fill: z.number().min(0.1).max(1).default(0.72),
+          cellFill: z.number().min(0.1).max(1).default(0.92),
+        })
+        .prefault({}),
     })
     .prefault({}),
   cutout: z

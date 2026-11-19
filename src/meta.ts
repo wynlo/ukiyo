@@ -53,6 +53,12 @@ export type AssetMeta = {
   tint?: string;
   /** The share of the final's pixels its source fills, when `final` enlarged the source (`fitTo`). */
   detail?: number;
+  /**
+   * The source px per final px, not capped at 1 (`fitTo`). Over 1, the final
+   * could be that many times larger and stay sharp. `pack` writes it to the
+   * frame as `source`, the most px the frame can have on its longest side.
+   */
+  sourceScale?: number;
   /** Layer targets: how well the edit lined up with its base. */
   registration?: { iou: number; scale: number; coverage: number };
   /** Split targets: where this output sits on its base and how it moves. Written to the atlas frame. */
@@ -77,6 +83,45 @@ export type AssetMeta = {
   lightReview?: { status: ReviewStatus; note?: string; reviewedAt?: string };
   /** The images sent with the call that made this asset. */
   references?: ReferenceRecord[];
+  /**
+   * The last approved art of this asset, kept in `approved/` (see
+   * `src/approved.ts`). `pack` ships it while the current art is a candidate
+   * that is pending or rejected.
+   */
+  approved?: ApprovedRecord;
+  /** Split targets: the hash of the base final this output was cut from. */
+  builtOn?: string;
+};
+
+/** The frame fields of an approved asset, copied when its art was approved. */
+export type ApprovedRecord = {
+  /** First 16 hex digits of the SHA-256 of `approved/final/<asset>.png`. */
+  sha256: string;
+  at: string;
+  width?: number;
+  height?: number;
+  content?: Box;
+  anchor?: { x: number; y: number };
+  tint?: string;
+  detail?: number;
+  sourceScale?: number;
+  part?: PartMeta;
+  lights?: LightPoint[];
+  /** Split targets: the hash of the base final the approved output was cut from. */
+  builtOn?: string;
+};
+
+/**
+ * A split target whose base final changed after its masks, light points and
+ * plate were made. `redo` lists the work left. `pack` does not ship the
+ * split's current outputs while it is set.
+ */
+export type SplitStale = {
+  base: string;
+  /** Hash of the base final the split must be redone for. */
+  sha256: string;
+  at: string;
+  redo: ('masks' | 'lights' | 'plate')[];
 };
 
 /**
@@ -177,6 +222,10 @@ export type TargetMeta = {
   references?: ReferenceRecord[];
   /** The last run of the post-final gates. `pack` refuses the target when it failed. */
   gate?: GateRecord;
+  /** Split targets: the hash of the base final the masks, lights and plate were made for. */
+  fitsBase?: string;
+  /** Split targets: the base final changed since the masks, lights and plate were made. */
+  stale?: SplitStale;
 };
 
 /** The last run of the project's post-final gates (see `src/gates.ts`). */
@@ -306,8 +355,21 @@ export function removeOutputs(config: ResolvedConfig, target: Target, asset?: st
   const dir = targetDir(config, target.target);
   if (!asset) {
     if (fs.existsSync(dir)) {
-      fs.rmSync(dir, { recursive: true, force: true });
-      removed.push(dir);
+      // The approved art stays: a redo followed by a failed gen must not lose it, and `pack` ships it meanwhile.
+      const kept = readMeta(config, target);
+      for (const entry of fs.readdirSync(dir)) {
+        if (entry === 'approved') continue;
+        fs.rmSync(path.join(dir, entry), { recursive: true, force: true });
+        removed.push(path.join(dir, entry));
+      }
+      const approved = Object.entries(kept.assets).filter(([, a]) => a.approved);
+      if (approved.length > 0) {
+        const fresh = readMeta(config, target);
+        for (const [name, a] of approved) fresh.assets[name] = { name, status: 'pending', approved: a.approved };
+        writeMeta(config, fresh);
+      } else if (fs.readdirSync(dir).length === 0) {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
     }
     return removed;
   }
@@ -325,7 +387,7 @@ export function removeOutputs(config: ResolvedConfig, target: Target, asset?: st
     removed.push(frame);
   }
   const meta = readMeta(config, target);
-  meta.assets[asset] = { name: asset, status: 'pending' };
+  meta.assets[asset] = { name: asset, status: 'pending', ...(meta.assets[asset]?.approved ? { approved: meta.assets[asset]!.approved } : {}) };
   writeMeta(config, meta);
   return removed;
 }

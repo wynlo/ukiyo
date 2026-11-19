@@ -72,20 +72,23 @@ Run `ukiyo` with no arguments for the dashboard.
 | `style` | Validate the style file. |
 | `prompt <target>` | Print the prompt and its reference images. |
 | `prompts [eject]` | List or copy the prompt templates. |
-| `gen [targets]` | Generate raw images. |
+| `gen [targets]` | Generate raw images. Refuses a target whose frames cannot reach `drawn` x 3 px from one image (`--allow-small` skips this). |
 | `import <file> --target <t>` | Bring in an image made elsewhere. |
 | `animate [targets]` | Redraw strip frames as edits of the first frame. |
 | `edit <target> <asset> "<text>"` | Change one asset. |
 | `cut [targets]` | Cut out sprites and remove the background. |
-| `final [targets]` | Trim, align and resize. |
+| `final [targets]` | Trim, align and resize. The longest side is at least `drawn` x 3 px when the target sets `drawn`. Fails a target whose source has too little detail for it. |
 | `sheet [targets]` | Contact sheet and frame player. |
 | `plan [targets]` | Plan multipart props. |
 | `review [configs]` | Serve the review page for this project, each `ukiyo.json` below it, and each config given. |
 | `status` | Status table. Exits 1 while anything is pending. |
-| `pack [groups]` | Write atlases. |
+| `pack [groups]` | Write atlases. Refuses a frame under its target's `drawn` x 3 px. |
+| `size [targets] [--all]` | Estimate the px each frame gets from one image (`provider.limits`) and check it against `drawn` x 3. Exits 1 when a frame is too small. |
+| `stale [--newer]` | List shipped atlas frames whose final has another size: `final` ran, `pack` did not. Exits 1 when there is one. |
 | `all [targets]` | Every step up to review. |
 | `redo <target> [asset]` | Delete outputs so they regenerate. A backup is kept. |
 | `restore <target>` | Put back the outputs the last `redo` removed. |
+| `prune [--apply] [--intermediates] [--to <dir>]` | List output files the manifest no longer uses: target folders with no manifest entry, and cut, final or registered files that are not outputs. `--apply` moves them to `~/.cache/ukiyo/archive/<project>/<time>/` with an `archive.json` list. `--intermediates` also moves `sheet.*`, `plan-grid.png` and `registered/`. `raw.png`, `frames/` and `meta.json` of a manifest target are never moved. |
 | `approve <target> [assets]` | Approve assets, as the review page does. |
 | `reject <target> [assets] --note <text>` | Reject assets with a note. |
 | `doctor` | Check the setup. |

@@ -13,6 +13,7 @@ targets. A target is one generated image. It yields one or more assets.
 | `game` | no | Atlas group. Default field for `atlas.groupBy`. |
 | `height` | no | Override kind height, in board units. |
 | `width` | no | Override kind width, in board units (backdrops). |
+| `drawn` | no | The largest size in CSS px that any game draws this art at, on its longest side. See "Drawn size". Not allowed on `split`. On a `layer`, it raises the base export. |
 | `aspect` | no | Override the kind's `aspect`: width:height of every final PNG of this target, e.g. `"16:9"`. For a backdrop this is also the generation aspect. |
 | `notes` | no | Extra prompt lines for this target only. |
 | `size` | no | Output size hint, `WxH`, multiples of 16. |
@@ -25,6 +26,85 @@ targets. A target is one generated image. It yields one or more assets.
 | `referencesMode` | no | `add` (default): the list is added to the project anchors and automatic picks. `replace`: only this list. `none`: no reference images. `--ref` still adds to all three. |
 | `maxReferences` | no | The most reference images per call for this target. Overrides `references.max`. |
 | `tags` | no | Free labels. Automatic picks can match on a shared tag (`references.auto.match`). |
+
+## Drawn size
+
+`drawn` is the largest size in CSS px that any game draws the art at. Measure
+it on the longest side of the frame. A phone draws 3 device px for each CSS
+px, so a frame needs `drawn` x 3 px on its longest side. The atlas scale does
+not change this floor.
+
+- `final` exports the longest side at `drawn` x 3 px or more. When `height`
+  (or `width`) gives a larger export, that export stays. When `drawn` gives the
+  larger export, `final` uses it and prints one line.
+- `final` fails the target when a frame has less real detail than `drawn` x 3
+  px: the longest side times `detail`. The source is too small, and a larger
+  export only enlarges it. The error names the fix from `ukiyo size`.
+- `pack` refuses a frame under `drawn` x 3 px. For an enlarged frame (`detail`
+  under 1), `pack` counts only the frame px times `detail`. The group is not
+  packed, and the error gives the frame, the px it has, the px it needs and the
+  fix.
+- `pack` writes `source` on each frame: the most px the frame can have on its
+  longest side from its source without enlarging it. A game guard uses it to
+  tell whether `final --force` can fix a small frame, or the art must be
+  generated again.
+- `gen` refuses a target whose frames cannot reach `drawn` x 3 px from one
+  image (see "Size per image"). `gen --allow-small` skips this check.
+
+Per compose:
+
+| Compose | What `drawn` measures |
+|---|---|
+| `single`, `backdrop` | The one frame. |
+| `sheet`, `strip` | Each frame. `final` uses one factor for all frames, so the assets keep their relative sizes. |
+| `parts` | The reference part: `uniformFrom` when set, else the part with the longest side. `final` scales every part by the same factor. `pack` checks only the reference part, because the other parts use its scale. |
+| `layer` | Each layer frame. A layer takes the scale of its base, so `final` of the base raises the base export until the layer reaches `drawn` x 3. It uses the ratio of the current base and layer finals. The first time, `final` of the layer fails and names the base: run `final --force` on the base, then on the layer. |
+| `split` | Not allowed. A split takes the scale of its base. Set `drawn` on the base target. |
+
+```json
+{ "target": "shrine-cat", "compose": "parts", "kind": "critter", "game": "critters",
+  "subject": "a lucky cat", "parts": [ { "label": "body" }, { "label": "head" } ],
+  "uniformFrom": "body", "proportions": { "body": 0.58 }, "drawn": 49 }
+```
+
+The shrine draws the body at most 49 CSS px across, so the body frame needs
+147 px on its longest side.
+
+### Size per image
+
+The image provider returns about 1.57 MP whatever size you ask for: 1254x1254,
+1536x1024, 1672x941 or 2172x724. A `size` hint only sets the side ratio, up to
+3:1. All frames of a sheet, strip or parts target share one image, so each
+frame gets a part of it:
+
+| Layout | px per frame (longest side, about) |
+|---|---|
+| 1 frame, 1254x1254 | 900 |
+| 2 frames in a row | 580 |
+| 4 frames in a row, 1536x1024 | 350 |
+| 6 assets in a grid, 1254x1254 | 370 |
+| backdrop, 2172x724 | 2172 (the whole image) |
+
+`ukiyo size [targets]` prints the estimate for each target and checks it
+against `drawn` x 3. `ukiyo prompt` prints the same line under `SIZE`. When a
+target is too small, the message names one fix:
+
+- Fewer frames per image: split the target into targets of at most N frames.
+- Above the provider cap, also with one frame per image: draw the art as a
+  nine-slice or as tiles, split it into several targets, or lower `drawn`.
+
+The limits are in `ukiyo.json` under `provider.limits`: `maxPixels` (default
+1572864), `maxAspect` (3), `fill` (0.72) and `cellFill` (0.92). `fill` and
+`cellFill` describe how much of a layout cell the model fills. Change them
+only after you measure new provider output.
+
+### Stale atlases
+
+`ukiyo stale` lists every shipped frame whose current final has another size,
+and exits 1 when there is one. It means that `final` ran but `pack` did not:
+the game still draws the old frame. Run `ukiyo pack <group>`. `--newer` also
+lists finals that are newer than their atlas. That is only a hint, because a
+git checkout sets new file times.
 
 ## Per compose
 

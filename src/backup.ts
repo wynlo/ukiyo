@@ -13,9 +13,17 @@ import { targetDir } from './meta.js';
  * target: the next redo replaces it.
  */
 export function backupRoot(config: ResolvedConfig): string {
-  const base = process.env.UKIYO_CACHE ?? path.join(os.homedir(), '.cache', 'ukiyo');
-  const project = createHash('sha256').update(config.outDir).digest('hex').slice(0, 12);
-  return path.join(base, 'prev', project);
+  return path.join(cacheBase(), 'prev', projectKey(config));
+}
+
+/** `UKIYO_CACHE`, else `~/.cache/ukiyo`. */
+export function cacheBase(): string {
+  return process.env.UKIYO_CACHE ?? path.join(os.homedir(), '.cache', 'ukiyo');
+}
+
+/** A short stable id of the project, from its output folder. */
+export function projectKey(config: ResolvedConfig): string {
+  return createHash('sha256').update(config.outDir).digest('hex').slice(0, 12);
 }
 
 export function backupPath(config: ResolvedConfig, target: string): string {
