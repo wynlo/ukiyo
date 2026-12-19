@@ -1,3 +1,5 @@
+import { limbLabel } from './ops/limbs.js';
+import { MOTION_PRESETS } from './ops/motion.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
@@ -13,7 +15,7 @@ const nameSchema = z
  */
 export const referenceEntrySchema = z.union([
   z.string().min(1),
-  z.object({ ref: z.string().min(1), role: z.enum(['style', 'proportions', 'family']).optional() }),
+  z.object({ ref: z.string().min(1), role: z.enum(['character', 'style', 'proportions', 'family']).optional() }),
 ]);
 export type ReferenceEntry = z.infer<typeof referenceEntrySchema>;
 
@@ -71,6 +73,15 @@ const base = {
       threshold: z.number().min(1).optional(),
       mergeGap: z.number().int().min(0).optional(),
       minArea: z.number().int().min(1).optional(),
+      /** Repaint solid pixels that blend the background into the art (a pink seam beside red on magenta). Off by default. */
+      unmix: z
+        .object({
+          radius: z.number().int().min(1).max(8).default(3),
+          minMix: z.number().min(0).max(1).default(0.15),
+          maxMix: z.number().min(0).max(1).default(0.85),
+          maxResidual: z.number().min(0).default(16),
+        })
+        .optional(),
     })
     .optional(),
   /**
@@ -113,6 +124,21 @@ const base = {
 const planBand = z.tuple([z.number(), z.number()]);
 const planMotion = z.object({ kind: z.string().min(1), amount: planBand, periodMs: planBand.optional(), durationMs: planBand.optional() });
 
+/** Keyframed clips of a rig, by name. */
+const rigClip = z.object({
+  durationMs: z.number().positive(),
+  loop: z.boolean().default(true),
+  keys: z.record(
+    nameSchema,
+    z.array(z.object({ t: z.number().min(0), a: z.number().optional(), dx: z.number().optional(), dy: z.number().optional(), sx: z.number().optional(), sy: z.number().optional() })).min(1),
+  ),
+});
+
+const rigAnimations = z.record(z.string().min(1), rigClip);
+
+/** A clip of a `puppet`: a preset name, or the keys of a clip. */
+const puppetAnimations = z.record(z.string().min(1), z.union([z.enum(MOTION_PRESETS), rigClip]));
+
 const assetRef = z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, 'expected <target>/<asset>');
 
 export const targetSchema = z.discriminatedUnion('compose', [
@@ -143,6 +169,12 @@ export const targetSchema = z.discriminatedUnion('compose', [
     frames: z.array(nameSchema).min(2).max(8),
     /** Pose descriptions per frame, same order. Defaults derived from frame names. */
     poses: z.array(z.string()).optional(),
+    /**
+     * The approved character this strip draws again (`<target>/<asset>`). It
+     * is sent with every call as the character reference, and `final` warns
+     * when the body of a frame differs from it.
+     */
+    character: assetRef.optional(),
   }),
   z.object({
     ...base,
@@ -227,19 +259,7 @@ export const targetSchema = z.discriminatedUnion('compose', [
          * A missing channel is the rest pose. Keys ease in and out. Written to the
          * root part's `part.animations`.
          */
-        animations: z
-          .record(
-            z.string().min(1),
-            z.object({
-              durationMs: z.number().positive(),
-              loop: z.boolean().default(true),
-              keys: z.record(
-                nameSchema,
-                z.array(z.object({ t: z.number().min(0), a: z.number().optional(), dx: z.number().optional(), dy: z.number().optional(), sx: z.number().optional(), sy: z.number().optional() })).min(1),
-              ),
-            }),
-          )
-          .optional(),
+        animations: rigAnimations.optional(),
       })
       .optional(),
     /**
@@ -260,6 +280,57 @@ export const targetSchema = z.discriminatedUnion('compose', [
       .array(z.object({ label: z.string().min(1), required: z.boolean().default(true), pivotHint: z.string().optional() }))
       .min(2),
     animations: z.array(z.string()).default(['idle']),
+  }),
+  z.object({
+    ...base,
+    compose: z.literal('puppet'),
+    /** The approved character (`<target>/<asset>`). The body and every limb are drawn on its canvas, at its scale. */
+    base: assetRef,
+    /** Short description of the character, for the prompts ("a round elf ranger in a green hood"). */
+    subject: z.string().min(1),
+    /**
+     * The parts that move. One edit removes them all from the character and
+     * gives `body`. Each limb is then cut from the approved art: it is what
+     * the edit removed. An entry can be only the id ("left-arm"), which says
+     * where the limb is. Left and right are the sides of the image.
+     * Outputs: `body`, then each limb.
+     */
+    limbs: z
+      .array(
+        z.preprocess((limb) => (typeof limb === 'string' ? { id: limb } : limb), z.object({
+          id: nameSchema,
+          /** What to remove or draw, e.g. "the front arm with its hand". Default: made from the id. */
+          label: z.string().min(1).optional(),
+          /** Draw order. The body is 0; a negative value draws behind it. Default: behind, or in front when the limb lies over the body. */
+          z: z.number().optional(),
+          /** Draw the limb in an edit of its own instead of cutting it from the approved art. For a limb that another part hides. */
+          draw: z.boolean().optional(),
+          /** The limb does not touch the body (a floating hand). */
+          floating: z.boolean().optional(),
+          /** The limb this one hangs from. Default: the body. */
+          parent: nameSchema.optional(),
+          /** Not attached to the body: it stays put when the body moves (feet on the ground). */
+          planted: z.boolean().optional(),
+          /** The joint, as fractions (0..1) of the base's final PNG. Default: the centre of the overlap with its parent. */
+          joint: z.tuple([z.number(), z.number()]).optional(),
+          /**
+           * Where the limb is, when the id does not find it: the box
+           * (x, y, width, height) that holds it, as fractions (0..1) of the
+           * base's final PNG. The limb is what the body edit removed there.
+           */
+          cut: z.tuple([z.number(), z.number(), z.number().positive(), z.number().positive()]).optional(),
+          material: z.string().optional(),
+          motion: z.object({ rest: planMotion.optional(), use: planMotion.optional(), gust: planMotion.optional() }).optional(),
+        }).refine((limb) => !(limb.draw && limb.cut), 'set "draw" or "cut", not both').transform((limb) => ({ ...limb, label: limb.label ?? limbLabel(limb.id) }))),
+      )
+      .min(1)
+      .max(8),
+    /** The colour the body is shown in for a limb edit. Default: the colour farthest from the character's own. */
+    marker: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
+    /** Colour distance from the marker above which a pixel of a limb edit is limb. */
+    diffThreshold: z.number().min(1).default(64),
+    /** Clips by name: a preset (`breathe`, `swim`, `walk`, `wave`, `hop`), or keys as in `rig.animations` of a `parts` target. The root is `body`. */
+    animations: puppetAnimations.default({ idle: 'breathe' }),
   }),
   z.object({
     ...base,
@@ -413,6 +484,8 @@ export function assetNames(target: Target): string[] {
       return target.layers.map((layer) => layer.id);
     case 'split':
       return splitOutputs(target);
+    case 'puppet':
+      return ['body', ...target.limbs.map((limb) => limb.id)];
     case 'single':
     case 'backdrop':
       return [target.target];
@@ -434,8 +507,8 @@ export function loadManifest(manifestPath: string): Manifest {
       throw new Error(`Duplicate target "${target.target}" in manifest`);
     }
     seen.add(target.target);
-    if (target.drawn !== undefined && target.compose === 'split') {
-      throw new Error(`Target "${target.target}": remove "drawn". A split target takes the scale of its base. Set "drawn" on the base target.`);
+    if (target.drawn !== undefined && (target.compose === 'split' || target.compose === 'puppet')) {
+      throw new Error(`Target "${target.target}": remove "drawn". A ${target.compose} target takes the scale of its base. Set "drawn" on the base target.`);
     }
   }
   for (const target of parsed.data) {
@@ -456,6 +529,36 @@ export function loadManifest(manifestPath: string): Manifest {
       if (piece.from && piece.from !== 'base' && !adds.has(piece.from)) throw new Error(`Split target "${target.target}": piece "${piece.id}" is cut from "${piece.from}", which is not an add id`);
       if (piece.mode === 'fill' && !target.plate) throw new Error(`Split target "${target.target}": piece "${piece.id}" is mode "fill" but the target has no plate`);
       if (piece.parent && !pieces.has(piece.parent)) throw new Error(`Split target "${target.target}": piece "${piece.id}" hangs from "${piece.parent}", which is not a piece`);
+    }
+  }
+  for (const target of parsed.data) {
+    const ref = target.compose === 'puppet' ? target.base : target.compose === 'strip' ? target.character : undefined;
+    if (!ref) continue;
+    const head = target.compose === 'puppet' ? `Puppet target "${target.target}": base` : `Strip target "${target.target}": character`;
+    const [name, asset] = ref.split('/') as [string, string];
+    const owner = parsed.data.find((t) => t.target === name);
+    if (!owner) throw new Error(`${head} target "${name}" is not in the manifest`);
+    if (!assetNames(owner).includes(asset)) throw new Error(`${head}: "${name}" has no asset "${asset}"`);
+    if (parsed.data.indexOf(owner) >= parsed.data.indexOf(target)) throw new Error(`${head} target "${name}" must come before it in the manifest`);
+    if (owner.compose === 'layer' || owner.compose === 'split' || owner.compose === 'puppet' || owner.compose === 'backdrop') throw new Error(`${head} "${ref}" is a ${owner.compose} output. Use a whole character from a single, sheet or strip target.`);
+    if (target.compose !== 'puppet') continue;
+    const ids = new Set(['body']);
+    for (const limb of target.limbs) {
+      if (ids.has(limb.id)) throw new Error(`Puppet target "${target.target}": output "${limb.id}" is named twice`);
+      ids.add(limb.id);
+    }
+    for (const limb of target.limbs) {
+      // A chain of parents must end at the body.
+      const seen = new Set<string>();
+      for (let at: string | undefined = limb.id; at; at = target.limbs.find((l) => l.id === at)?.parent) {
+        if (!ids.has(at) || at === 'body') throw new Error(`Puppet target "${target.target}": limb "${limb.id}" hangs from "${at}", which is not a limb. Leave out "parent" for the body.`);
+        if (seen.has(at)) throw new Error(`Puppet target "${target.target}": the parents of limb "${limb.id}" form a loop`);
+        seen.add(at);
+      }
+    }
+    for (const [clip, value] of Object.entries(target.animations)) {
+      if (typeof value === 'string') continue;
+      for (const id of Object.keys(value.keys)) if (!ids.has(id)) throw new Error(`Puppet target "${target.target}": animation "${clip}" moves "${id}", which is not an output`);
     }
   }
   for (const target of parsed.data) {

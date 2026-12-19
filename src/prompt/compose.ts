@@ -39,7 +39,7 @@ function baseView(config: ResolvedConfig, target: Target) {
     background: target.background ?? config.styleGuide.canvas.backgroundColor,
     tint: Boolean(target.tint),
     // Backdrops state their aspect in their own template; a layer copies its base.
-    aspect: target.compose === 'backdrop' || target.compose === 'layer' || target.compose === 'split' ? '' : (declaredAspect(config, target)?.label ?? ''),
+    aspect: target.compose === 'backdrop' || target.compose === 'layer' || target.compose === 'split' || target.compose === 'puppet' ? '' : (declaredAspect(config, target)?.label ?? ''),
   };
 }
 
@@ -52,6 +52,7 @@ export function defaultSize(target: Target): string {
     case 'parts':
     case 'layer':
     case 'split':
+    case 'puppet':
       return '1024x1024';
     case 'single':
       return '1024x1024';
@@ -101,7 +102,7 @@ export function composePrompt(config: ResolvedConfig, target: Target): string {
 
     case 'strip': {
       const poses = posesFor(templates, target);
-      return templates.render('strip', { ...view, frames: target.frames.map((name, index) => ({ n: index + 1, name, pose: poses[index] })) });
+      return templates.render('strip', { ...view, character: Boolean(target.character), frames: target.frames.map((name, index) => ({ n: index + 1, name, pose: poses[index] })) });
     }
 
     case 'backdrop':
@@ -115,6 +116,9 @@ export function composePrompt(config: ResolvedConfig, target: Target): string {
         ...(target.plate ? [`## plate\n${composeSplitPrompt(config, target, 'plate', target.plate)}`] : []),
         ...target.add.map((entry) => `## ${entry.id}\n${composeSplitPrompt(config, target, 'add', entry.label)}`),
       ].join('\n\n') || '(no generation: the pieces are cut from the base)';
+
+    case 'puppet':
+      return [`## body\n${composePuppetPrompt(config, target)}`, ...target.limbs.filter((limb) => limb.draw).map((limb) => `## ${limb.id}\n${composePuppetPrompt(config, target, limb)}`)].join('\n\n');
 
     case 'parts':
       return templates.render('parts', {
@@ -152,6 +156,20 @@ export function composeSplitPrompt(config: ResolvedConfig, target: Extract<Targe
     background: target.background ?? (config.cutout.mode === 'chroma' ? config.cutout.chroma : config.styleGuide.canvas.backgroundColor),
     label: label.trim(),
     baseTint: target.baseTint,
+  });
+}
+
+/**
+ * One edit for a `puppet` target. Without `limb`: the approved character
+ * without its limbs. With `limb`: the body in the marker colour with that
+ * limb drawn on it.
+ */
+export function composePuppetPrompt(config: ResolvedConfig, target: Extract<Target, { compose: 'puppet' }>, limb?: { label: string; floating?: boolean }, marker = target.marker ?? '(chosen by `ukiyo gen`)'): string {
+  return templatesFor(config).render(limb ? 'puppet-limb' : 'puppet-body', {
+    ...baseView(config, target),
+    background: target.background ?? (config.cutout.mode === 'chroma' ? config.cutout.chroma : config.styleGuide.canvas.backgroundColor),
+    limbs: target.limbs.map((entry) => ({ label: entry.label.trim() })),
+    ...(limb ? { label: limb.label.trim(), floating: Boolean(limb.floating), marker } : {}),
   });
 }
 

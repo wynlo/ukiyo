@@ -1,0 +1,34 @@
+{
+  "target": "axo",
+  "compose": "single",
+  "kind": "character",
+  "game": "pet",
+  "warnings": [],
+  "assets": {
+    "axo": {
+      "name": "axo",
+      "status": "pending",
+      "references": [],
+      "width": 853,
+      "height": 768,
+      "detail": 1,
+      "sourceScale": 1.37,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 853,
+        "height": 768
+      }
+    }
+  },
+  "prompt": "TASK:\nCreate one production-ready game sprite: a cute baby axolotl pet floating upright, seen straight from the front, perfectly symmetrical. Very wide soft rounded head, about twice as wide as the body, with a happy open smile and two small round dark eyes set far apart. Three short feathery coral gill stalks on each side of the head. A short narrow soft body with a cream belly. Two short stubby rounded arms, held a little out from the sides of the body and pointing down and outward, with tiny soft fingers. Two short stubby rounded legs at the hips, pointing down and outward. One short tapered tail that hangs straight down between the legs and ends in a soft round fin. Clear background gaps between each arm and the head, between each arm and leg, and between the legs and the tail.\n\nPROJECT CONTEXT:\nAxolotl Pet: A cute axolotl pet whose gills, arms, legs and tail move.\n\nSTYLE:\nSTYLE LOCK: Soft lineless art for a cute virtual pet game.\n\nPRIMARY GOAL: A plush, squishy pet with a readable face and short limbs that can move separately.\n\nEDGES: No outlines. Every form is opaque and has a clean edge.\n\nPALETTE:\nLilac #B9A2F2 (fill), Lilac Shade #9179DB (shade), Cream #FFF1DF (fill), Coral #FF8FA0 (fill), Coral Shade #E56A84 (shade), Plum #4A2C4F (fill)\n\nSHAPE LANGUAGE:\ncutesy chibi proportions, big head, small body, short stubby limbs, rounded everything, simple clean silhouettes\n\nRENDERING RULES:\n- no outlines\n- opaque solid forms with crisp clean edges\n- one gentle gradient per form\n- crisp high-resolution raster\n\nCANVAS AND LAYOUT:\nOutput size 1024x1024. Solid flat background #00FF00 with no texture, no vignette, no border. Nothing in the picture may use a colour close to the background colour.\nOne asset only, centred, filling about 80% of the canvas, fully inside the frame.\nFront-facing view. No ground line, no scene, no labels, no text.\n\nSPRITE RULES:\nStrong rounded silhouette, readable when shrunk.\nNo outlines: no outlines; forms are separated by colour and soft shading.\nSoft airbrushed shading: each form has one gentle gradient from its base colour to a slightly darker shade of the same hue at its edge. No hard highlights.\n\nNEGATIVE PROMPT:\noutlines, black outlines, line art, sticker outline, realism, 3D render, photoreal, texture, scales, transparency, glow, scene background, ground shadow, bubbles, text, labels, watermark, clutter\n\nFINAL CHECK:\nExactly one asset, complete, isolated, and crop-safe.",
+  "promptVersion": "v1",
+  "references": [],
+  "generatedAt": "2026-12-19T16:37:09.676Z",
+  "provider": "codex",
+  "finalScale": 3
+}

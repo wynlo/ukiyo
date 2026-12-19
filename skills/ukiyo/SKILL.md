@@ -88,11 +88,17 @@ the schema. Rules:
 - `sheet`: 4 to 8 assets of one `kind` per sheet. Name assets with one noun
   phrase each ("tea leaf", "round oak table with two chairs").
 - `strip`: one character, frames in order, `idle` first. Use 3 or 4 frames.
+  Set `character` to the approved character so every frame keeps its body.
 - `single`: one asset wider than 2 units, or anything that must be large.
 - `backdrop`: a background band or seamless ground texture. Set `aspect`.
 - `layer`: overlays (outfits, hats, faces) for one shared base. One target per
   slot family. The base target comes first and is finalised first. Set `tint`
   when the game colours it at runtime.
+- `puppet`: a character whose limbs move. Set `base` to the approved character,
+  list its `limbs` by id (`left-arm`, `right-leg`, `tail`), and pick presets in
+  `animations`. It uses one image. Use it for a new character rig, and keep
+  `parts` for held items and hats. Check `registered/joints.png` and
+  `preview.html` before approval.
 - `split`: moving pieces of an approved asset (a lantern on a hook, paper
   strips, a canopy), cut by mask so they keep its pixels. Set a `joint` per
   piece. Use `plate` for a piece with art behind it, `add` for a new piece.
@@ -280,7 +286,9 @@ ukiyo pack
 
 `status` exits 1 while anything is pending or rejected. `pack` writes
 `<atlas.dir>/<group>.png` and `.json` (TexturePacker JSON hash with `pivot` per
-frame). Engine notes: `reference/phaser.md`, `reference/react.md`.
+frame). With `atlas.shipScale` set, `pack` resamples the master-scale finals
+to that scale and writes it to `meta.scale` (see "Ship scale" in
+`reference/manifest.md`). Games must read `meta.scale`, not a fixed scale. Engine notes: `reference/phaser.md`, `reference/react.md`.
 
 ### 7. Report
 

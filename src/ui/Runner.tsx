@@ -34,6 +34,8 @@ export function Runner({ title, task, onFinish }: RunnerProps) {
         setLog((lines) => [...lines.slice(-7), event.message]);
         return;
       }
+      // React runs the `setRows` updater at the next render, which can be after the task ends.
+      if (event.type === 'error') failed = true;
       const key = (r: Row) => r.target === event.target && r.step === event.step;
       setRows((current) => {
         const next = [...current];
@@ -57,7 +59,6 @@ export function Runner({ title, task, onFinish }: RunnerProps) {
             row = { ...base, state: 'wait', message: event.message };
             break;
           case 'error':
-            failed = true;
             row = { ...base, state: 'error', message: event.message };
             break;
         }

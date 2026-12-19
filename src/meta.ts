@@ -9,8 +9,8 @@ export type ReviewStatus = 'pending' | 'approved' | 'rejected';
 
 export type Box = { x: number; y: number; width: number; height: number };
 
-/** What a reference image is for: `input` is the image being edited; the others are named in the prompt. */
-export type ReferenceRole = 'input' | 'style' | 'proportions' | 'family';
+/** What a reference image is for: `input` is the image being edited; `character` is the approved character to draw again; the others are named in the prompt. */
+export type ReferenceRole = 'input' | 'character' | 'style' | 'proportions' | 'family';
 /** Where a reference came from (see `src/references.ts`). */
 export type ReferenceSource = 'edit' | 'anchor' | 'request' | 'explicit' | 'first-target' | 'auto';
 
@@ -89,8 +89,12 @@ export type AssetMeta = {
    * that is pending or rejected.
    */
   approved?: ApprovedRecord;
-  /** Split targets: the hash of the base final this output was cut from. */
+  /** Split and puppet targets: the hash of the base final this output was cut from. */
   builtOn?: string;
+  /** Puppet limbs: the hash of the final body this output was placed on. */
+  builtBody?: string;
+  /** Puppet limbs: the hash of the body cut the limb was drawn on. */
+  drawnOn?: string;
 };
 
 /** The frame fields of an approved asset, copied when its art was approved. */
@@ -109,6 +113,7 @@ export type ApprovedRecord = {
   lights?: LightPoint[];
   /** Split targets: the hash of the base final the approved output was cut from. */
   builtOn?: string;
+  builtBody?: string;
 };
 
 /**
@@ -214,6 +219,10 @@ export type TargetMeta = {
   expected?: number;
   warnings: string[];
   assets: Record<string, AssetMeta>;
+  /** Puppet targets: the marker colour the limbs were drawn on. */
+  marker?: string;
+  /** Puppet targets: the hash of the base cut the body was drawn from. */
+  drawnFrom?: string;
   /** Split targets: the review of the part plan (pieces, joints, motion). A rejected plan does not pack. */
   plan?: { status: ReviewStatus; note?: string; reviewedAt?: string };
   /** Split targets: every light of the prop, in px of the base's final PNG, each with the piece that carries it. */
@@ -382,7 +391,7 @@ export function removeOutputs(config: ResolvedConfig, target: Target, asset?: st
   }
   // A layer's (or a split add's) generated image is its source; drop it so `gen` redraws it.
   const frame = path.join(targetDir(config, target.target), 'frames', `${asset}.png`);
-  if ((target.compose === 'layer' || target.compose === 'split') && fs.existsSync(frame)) {
+  if ((target.compose === 'layer' || target.compose === 'split' || target.compose === 'puppet') && fs.existsSync(frame)) {
     fs.rmSync(frame);
     removed.push(frame);
   }

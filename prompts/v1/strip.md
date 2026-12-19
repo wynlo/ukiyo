@@ -16,6 +16,10 @@ No labels, numbers, text, ground line, scene, or decorative filler.
 CHARACTER RULES:
 Identical design in every frame: same colours, same {{#if style.lineless}}edges{{else}}outline weight{{/if}}, same proportions, same accessories.
 Only the pose changes. Keep the head size constant.
+{{#if character}}
+The character is the approved character in the character reference image. Its body is the same in every frame: same shape, same width and height, same place over the feet. Only the limbs, the face and the tilt of the body change.
+Every limb grows out of the body in one smooth shape, with the thickness and length it has on the approved character. No gap, joint line or ball joint where a limb meets the body. Small limbs stay small.
+{{/if}}
 {{> outline}}
 Face the viewer or turn three-quarter.
 {{> tint}}

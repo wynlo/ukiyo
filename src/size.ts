@@ -104,11 +104,11 @@ function estimate(config: ResolvedConfig, target: Target, n: number): { request:
 }
 
 /**
- * The size report of a target, or null for a `layer` or `split` target: those
+ * The size report of a target, or null for a `layer`, `split` or `puppet` target: those
  * are edits of their base and take its scale.
  */
 export function sizeReport(config: ResolvedConfig, target: Target): SizeReport | null {
-  if (target.compose === 'layer' || target.compose === 'split') return null;
+  if (target.compose === 'layer' || target.compose === 'split' || target.compose === 'puppet') return null;
   const frames = frameCount(target);
   const now = estimate(config, target, frames);
   const floor = drawnFloor(target);

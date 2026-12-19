@@ -210,6 +210,15 @@ export const configSchema = z.object({
       threshold: z.number().min(1).default(102),
       feather: z.number().min(0).max(8).default(1.5),
       despill: z.boolean().default(true),
+      /** Repaint solid pixels that blend the background into the art. Off by default; targets override it with `cutout.unmix`. */
+      unmix: z
+        .object({
+          radius: z.number().int().min(1).max(8).default(3),
+          minMix: z.number().min(0).max(1).default(0.15),
+          maxMix: z.number().min(0).max(1).default(0.85),
+          maxResidual: z.number().min(0).default(16),
+        })
+        .optional(),
       /** Component detection. */
       detectThreshold: z.number().min(1).default(34),
       minArea: z.number().int().min(1).default(400),
@@ -228,6 +237,15 @@ export const configSchema = z.object({
        * scale in `meta.scale`, and `stroke` stays the same width on screen.
        */
       groupScale: z.record(z.string(), z.number().positive()).default({}),
+      /**
+       * Optional scale the atlas ships at, lower than `scale` (e.g. 2 when the
+       * finals are made at 3). `pack` resamples the finals of each group that
+       * packs at `scale` and writes `shipScale` to `meta.scale`. A group with
+       * its own `groupScale` other than `scale` ships at its own scale. The
+       * finals stay at `scale`, and the drawn floor and the stale check still
+       * use `scale`. Default: none, the atlas ships at the group's scale.
+       */
+      shipScale: z.number().positive().optional(),
       /** One board unit in CSS px at scale 1. */
       unit: z.number().positive().default(64),
       format: z.enum(['phaser-hash', 'folder']).default('phaser-hash'),

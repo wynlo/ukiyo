@@ -155,7 +155,7 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
     for (const owner of manifest) {
       if (owner.target === current.target) continue;
       // Overlays and split pieces are fragments of another asset, not whole art.
-      if (owner.compose === 'layer' || owner.compose === 'split') continue;
+      if (owner.compose === 'layer' || owner.compose === 'split' || owner.compose === 'puppet') continue;
       const sameKind = owner.kind === current.kind;
       const sameGroup = groupOf(owner) === groupOf(current);
       const sharedTag = (owner.tags ?? []).some((tag) => tags.has(tag));
@@ -239,8 +239,9 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
    * The reference list for one generation call of `current`.
    * `editing` is set for `ukiyo edit` and `ukiyo animate`: they may use other
    * assets of the same target (never the asset itself, which is the input).
+   * `character` is the image of the character to draw again: a path, or an id. Default: the target's `character`.
    */
-  const resolve = (current: Target, options: { request?: ReferenceRequest; input?: ReferenceInput; editing?: string; exclude?: string[] } = {}): ReferencePlan => {
+  const resolve = (current: Target, options: { request?: ReferenceRequest; input?: ReferenceInput; editing?: string; exclude?: string[]; character?: string } = {}): ReferencePlan => {
     const request = options.request ?? {};
     const mode = current.referencesMode ?? 'add';
     const dropped: ReferencePlan['dropped'] = [];
@@ -249,6 +250,9 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
       const c = parse(ref, source, role);
       queue.push(typeof c === 'string' ? { error: c, ref } : { ...c, locked });
     };
+    // The character a target draws again goes first and does not use up its cap. Only --no-refs drops it.
+    const character = options.character ?? ('character' in current ? current.character : undefined);
+    if (character && !request.none) push(character, 'explicit', 'character', true);
     // Locked anchors go first in every mode, and under --refs-only. Only --no-refs drops them.
     const locked = settings.lockAnchors && !request.none;
     if (locked) for (const e of settings.anchors.map(entryOf)) push(e.ref, 'anchor', e.role, true);
@@ -322,10 +326,12 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
     return templatesFor(config).render('references', {
       input: Boolean(plan.input),
       // Only asset references carry a size to compare with.
+      character: plan.refs.find((r) => r.role === 'character')?.n,
       own: plan.refs.some((r) => r.framing) ? ownFraming(current) : undefined,
       refs: plan.refs.map((r) => ({
         n: r.n,
         name: r.id ?? r.path,
+        character: r.role === 'character',
         style: r.role === 'style',
         proportions: r.role === 'proportions',
         family: r.role === 'family',

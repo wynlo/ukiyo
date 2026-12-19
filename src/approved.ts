@@ -90,6 +90,7 @@ export function snapshotApproved(config: ResolvedConfig, target: Target, meta: T
     ...(asset.part ? { part: asset.part } : {}),
     ...(asset.lights ? { lights: asset.lights } : {}),
     ...(asset.builtOn ? { builtOn: asset.builtOn } : {}),
+    ...(asset.builtBody ? { builtBody: asset.builtBody } : {}),
   };
   return true;
 }

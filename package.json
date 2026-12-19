@@ -45,6 +45,8 @@
     "check:prune": "tsx fixtures/prune.ts",
     "check:drawn": "tsx fixtures/drawn.ts",
     "check:approved": "tsx fixtures/approved.ts",
+    "check:puppet": "tsx fixtures/puppet.ts",
+    "check:review": "tsx fixtures/review.ts",
     "showcase": "tsx scripts/showcase.ts && tsx scripts/multipart.ts",
     "prepare": "npm run build"
   },

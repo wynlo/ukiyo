@@ -8,12 +8,12 @@ targets. A target is one generated image. It yields one or more assets.
 | Field | Required | Meaning |
 |---|---|---|
 | `target` | yes | Unique id. Lowercase letters, digits, dashes. Output folder name. |
-| `compose` | yes | `sheet`, `single`, `strip`, `backdrop`, `parts`, `layer`, `split`. |
+| `compose` | yes | `sheet`, `single`, `strip`, `backdrop`, `parts`, `puppet`, `layer`, `split`. |
 | `kind` | yes | Key in `ukiyo.json` `kinds`. Sets default height, anchor and aspect. |
 | `game` | no | Atlas group. Default field for `atlas.groupBy`. |
 | `height` | no | Override kind height, in board units. |
 | `width` | no | Override kind width, in board units (backdrops). |
-| `drawn` | no | The largest size in CSS px that any game draws this art at, on its longest side. See "Drawn size". Not allowed on `split`. On a `layer`, it raises the base export. |
+| `drawn` | no | The largest size in CSS px that any game draws this art at, on its longest side. See "Drawn size". Not allowed on `split` or `puppet`. On a `layer`, it raises the base export. |
 | `aspect` | no | Override the kind's `aspect`: width:height of every final PNG of this target, e.g. `"16:9"`. For a backdrop this is also the generation aspect. |
 | `notes` | no | Extra prompt lines for this target only. |
 | `size` | no | Output size hint, `WxH`, multiples of 16. |
@@ -22,7 +22,7 @@ targets. A target is one generated image. It yields one or more assets.
 | `strokeColor` | no | Outline colour for `stroke`, `#RRGGBB`. Default: the target's own outline colour. |
 | `view` | no | `front`. Every style is front-facing; kept for older manifests. |
 | `background` | no | Generate and cut on this solid colour instead of the style background. |
-| `references` | no | Reference images for this target: `<target>/<asset>` ids or file paths relative to `ukiyo.json`. An entry can be `{ "ref": "...", "role": "style" \| "proportions" \| "family" }` to set its role in the prompt. See "References". |
+| `references` | no | Reference images for this target: `<target>/<asset>` ids or file paths relative to `ukiyo.json`. An entry can be `{ "ref": "...", "role": "style" \| "proportions" \| "family" \| "character" }` to set its role in the prompt. See "References". |
 | `referencesMode` | no | `add` (default): the list is added to the project anchors and automatic picks. `replace`: only this list. `none`: no reference images. `--ref` still adds to all three. |
 | `maxReferences` | no | The most reference images per call for this target. Overrides `references.max`. |
 | `tags` | no | Free labels. Automatic picks can match on a shared tag (`references.auto.match`). |
@@ -145,6 +145,14 @@ do not jitter. Frame names are `<target>/<frame>`.
 Known frame names get a pose description automatically: `idle`, `step-a`,
 `step-b`, `sit`, `happy`, `sleep`, `eat`, `wave`, `talk`. Any other name is used
 as the pose text. `poses` (same length as `frames`) overrides.
+
+`character` (`<target>/<asset>`, optional) is the approved character that the
+strip shows. The target must come earlier in the manifest. `gen` and `animate`
+send it first, with the `character` role, so every frame keeps its body.
+`final` then compares the body of each frame with it and warns when the width
+for its height differs by more than 20%, or when the size differs by more than
+10% from the first frame. Arms, legs and hands are not measured. A lying
+or curled pose also gives this warning. The warning does not stop `pack`.
 
 ### backdrop
 
@@ -430,6 +438,75 @@ cuts the parts and scales them consistently.
       "body": [{ "t": 0 }, { "t": 800, "sx": 1.03, "sy": 0.96 }, { "t": 1600 }] } } } }
   ```
 
+### puppet
+
+A character whose limbs move, made from its approved art. Use it for a new
+character rig. Use `parts` for held items, hats and other separate items.
+
+```json
+{ "target": "puppet-elf", "compose": "puppet", "kind": "character", "game": "rpg",
+  "base": "hero-elf/hero-elf", "subject": "a round elf ranger in a green hood",
+  "limbs": ["left-arm", "right-arm", "left-foot", "right-foot"],
+  "animations": { "idle": "breathe", "wave": "wave" } }
+```
+
+`gen` makes one edit. It removes every limb from the approved character and
+fills the area behind them. `final` then compares the two images. The removed
+areas are the limbs, and they keep the approved pixels. The outputs are `body`
+and one asset per limb, with the same `part` data as a `parts` rig.
+
+An entry of `limbs` is an id, or an object with the fields below. The id shows
+where the limb is:
+
+- Start with `left-` or `right-` for a limb at one side. These are the sides of
+  the image, not of the character.
+- Use one of these words for the kind: `arm`, `hand`, `paw`, `leg`, `foot`,
+  `boot`, `tail`, `wing`, `fin`, `gills`, `ear`, `horn`, `hair`. Presets move a
+  limb by its kind.
+- One limb can have several separate areas, for example three gills.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `base` | required | The approved character, `<target>/<asset>`. It must come earlier in the manifest. |
+| `subject` | required | Short description of the character. |
+| `limbs[].id` | required | Asset name. `body` is reserved. |
+| `limbs[].label` | from the id | What the edit removes, for example "the front arm with its hand". |
+| `limbs[].z` | automatic | Draw order. The body is 0. The default is behind the body, or in front when most of the limb lies over the body. |
+| `limbs[].cut` | none | Box `[x, y, width, height]` around the limb, as fractions (0 to 1) of the base's final PNG. Set it when the id does not find the limb. |
+| `limbs[].draw` | `false` | Draw the limb in an edit of its own. Use it only for a limb that another part hides. |
+| `limbs[].floating` | automatic | The limb does not touch the body, for example a floating hand. |
+| `limbs[].parent` | the body | The limb that this limb is attached to. |
+| `limbs[].planted` | `false` | The limb does not move with the body, for example a foot on the ground. |
+| `limbs[].joint` | automatic | Joint position as fractions (0 to 1) of the base's final PNG. |
+| `limbs[].material`, `limbs[].motion` | none | Same as a `split` piece. |
+| `marker` | automatic | For `draw` limbs: the colour the body is shown in, `#RRGGBB`. The default is the colour farthest from the character's colours. |
+| `diffThreshold` | `64` | For `draw` limbs: colour distance from the marker above which a pixel belongs to the limb. |
+| `animations` | `{ "idle": "breathe" }` | Clips by name. A value is a preset, or keys in the format of `rig.animations`. Use `body` for the body. |
+
+| Preset | Plays | Motion |
+|---|---|---|
+| `breathe` | loop | The body stretches a little and the limbs sway. |
+| `swim` | loop | The legs kick, the arms paddle and the tail sways. |
+| `walk` | loop | Legs and arms swing in turn and the body bobs. |
+| `wave` | once | One arm waves. The right arm is used if there is one. |
+| `hop` | once | The body squashes and jumps, and the limbs spread. |
+
+- Generate the base with the limbs held away from the body and from each other.
+  Two limbs that touch are one area, so each needs a `cut` box.
+- A limb behind the body gets a round root under the body, and its joint is at
+  the centre of that root.
+- `pack` stops when a puppet frame was made from another base, or placed on
+  another body, than the one that ships. Review all outputs of a puppet together.
+- A puppet uses the scale of its base, so `drawn` is not allowed.
+- A puppet uses one image for the body and one for each `draw` limb. `gen`
+  skips the images that exist.
+- If you redo the body, also redo each `draw` limb, because it was drawn on the
+  old body. `ukiyo gen --force <target>` does both.
+- `registered/joints.png` shows the approved character, the rest pose, and the
+  limbs turned 25 degrees each way. The review page shows it too. Check it for
+  gaps before you approve.
+- `preview.html` plays the clips, and you can turn each joint by hand.
+
 ## Kinds (in `ukiyo.json`)
 
 ```json
@@ -474,6 +551,26 @@ Final pixel size = units × `atlas.unit` × `atlas.scale`. With unit 64 and
 scale 2, a 1.5-unit visitor is 192 px tall in the atlas and 96 CSS px on a
 2x phone.
 
+### Ship scale
+
+`atlas.shipScale` is optional. When it is set and lower than `atlas.scale`,
+`pack` resamples (lanczos3) the finals of each group that packs at
+`atlas.scale`, writes `shipScale` to the atlas `meta.scale` and the master
+scale to `meta.masterScale`. A game that keeps px numbers measured on the
+finals converts them with `meta.scale / meta.masterScale`. `pack` also scales
+every px field it writes: the frame size, `content`, `source`, the light
+points, and a part's `x`, `y`, `joint`, base size and clip `dx`/`dy`. `pivot`,
+`anchor` and `detail` are shares, so they do not change.
+
+- The finals stay at `atlas.scale`. They are the masters.
+- A group in `groupScale` with a scale other than `atlas.scale` (for example
+  `critters: 4`) ships at its own scale, without a resample.
+- The `drawn` floor and the stale-scale check still use `atlas.scale`.
+- `ukiyo stale` compares each frame with its final resampled to the ship scale.
+
+Example: `"scale": 3, "shipScale": 2` keeps 3x masters and ships 2x atlases,
+which use 44% of the GPU memory of 3x atlases.
+
 ## References (in `ukiyo.json`)
 
 ```json
@@ -509,8 +606,10 @@ Without a `references` section, ukiyo sends the first target's `ref.png` or
 
 Order of the images in a call, and precedence when `max` cuts the list:
 
-1. the input image of an edit (`edit`, `animate`, a `layer` or `split` edit, a
-   `parts` sheet with `reference`);
+1. the input image of an edit (`edit`, `animate`, a `layer`, `split` or
+   `puppet` edit, a `parts` sheet with `reference`), then the `character` of a
+   strip or a puppet limb. The character does not count against `max`, and only
+   `--no-refs` removes it;
 2. `anchors`;
 3. `--ref` on the command line;
 4. the target's `references`;
@@ -521,7 +620,7 @@ Rules:
 
 - Automatic picks are finals (`final/<asset>.png`) of `sheet`, `single`,
   `strip`, `backdrop` and `parts` targets. Overlays of `layer` targets and
-  pieces of `split` targets are never picked. They are sorted by same kind,
+  pieces of `split` and `puppet` targets are never picked. They are sorted by same kind,
   then same group, then shared tag, then same declared aspect, then the most
   recent approval (`reviewedAt`), then id. The same project state gives the
   same list.
@@ -543,6 +642,7 @@ The role in the prompt:
 | `style` | files, the first target, assets of another kind and group | "is a style reference" |
 | `proportions` | assets of the same kind | "match the proportions and framing of this asset", with its frame and size |
 | `family` | assets of the same group or tag | "draw the new art in the same family as this asset" |
+| `character` | the `character` of a strip, the base of a puppet limb | the approved character: keep its body shape, size and colours |
 
 Per request, on `gen`, `all`, `edit`, `animate` and `prompt`:
 
@@ -572,6 +672,8 @@ art/generated/<target>/
   cut/<name>.png     cut out, background removed
   final/<name>.png   trimmed, aligned, resized, padded to the declared aspect
   meta.json          prompt, references, boxes, sizes, anchors, content boxes, review status, notes
+  registered/joints.png  joint check of a puppet
+  preview.html       clips and joints of a puppet
   sheet.png          contact sheet
   sheet.html         frame player
 ```

@@ -1,22 +1,28 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import type { ResolvedConfig } from './config.js';
 import { assetNames, drawnFloor, type Manifest, type Target } from './manifest.js';
 import { rawPath, readMeta, removeOutputs, resetReview, stagePath, targetDir, targetStatus, writeMeta, type AssetMeta, type Complexity, type EffectsReview, type PartMeta, type PartRig, type TargetStatus } from './meta.js';
 import { coerceCount, detectComponents, dropEdgeRegions, type Component } from './ops/autocrop.js';
-import { cutout } from './ops/cutout.js';
+import { cutout, type UnmixOptions } from './ops/cutout.js';
 import { alphaBounds, anchorFraction, fitTo, trimAndAlign } from './ops/crop.js';
 import { extractLayer, register, tintRaster } from './ops/register.js';
 import { neutralize } from './ops/tint.js';
 import { setStroke, supersample, supersampleFactor } from './ops/stroke.js';
-import { packAtlas, packedFrameNames, shippedFrames, type PackInput } from './ops/pack.js';
+import { packAtlas, packedFrameNames, resampleInputs, shippedFrames, shipScaleOf, type PackInput } from './ops/pack.js';
 import { aspectPad, declaredAspect, matchesAspect, padToAspect, pngSize } from './ops/aspect.js';
 import { colorDistance, estimateBackground, parseHex, readRaster, toSharp, writePng, type Raster } from './ops/raster.js';
 import { contactSheet, framePlayer, type SheetEntry } from './ops/sheet.js';
-import { composeEditPrompt, composeLayerPrompt, composePrompt, composeSplitPrompt, defaultSize, framePoseInstruction } from './prompt/compose.js';
+import { composeEditPrompt, composeLayerPrompt, composePrompt, composePuppetPrompt, composeSplitPrompt, defaultSize, framePoseInstruction } from './prompt/compose.js';
 import { assignSoftEdges, band, jointCap, moveIslands, moveThinStrips, blendFill, clear, cutToFinal, dilate, emptyRaster, masked, newPixels, opaqueOutside, rebuildError, resampleEdit, selectPiece } from './ops/split.js';
+import { bodyCore, bodyDrift } from './ops/body.js';
+import { limbTraits, matchLimbs } from './ops/limbs.js';
+import { presetClip } from './ops/motion.js';
+import { puppetPage } from './review/puppetPage.js';
+import { contactWith, cutLimb, estimateJoint, limbPixels, lockBody, markBody, pickMarker, posePuppet, registerBody, removedArt, shareOverBody, type LimbRegion, type RemovedArt, type PuppetPart } from './ops/puppet.js';
 import { measureComplexity } from './ops/complexity.js';
 import { planPieces, type KeptPiece, type Label } from './ops/plan.js';
 import { DEFAULT_LIGHT_RULES, detectLights, findLitCopies, type LightPoint, type LightRules } from './ops/lights.js';
@@ -202,7 +208,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
    * its REFERENCE IMAGES block, the files for the provider, and the records
    * for meta.json.
    */
-  const withReferences = async (target: Target, prompt: string, extra: { input?: ReferenceInput; editing?: string; exclude?: string[] } = {}) => {
+  const withReferences = async (target: Target, prompt: string, extra: { input?: ReferenceInput; editing?: string; exclude?: string[]; character?: string } = {}) => {
     const plan = references.resolve(target, { request: options.refs, ...extra });
     for (const d of plan.dropped) emit({ type: 'log', message: `${target.target}: reference ${d.ref} not used (${d.reason})` });
     if (plan.refs.length) emit({ type: 'log', message: `${target.target}: references ${plan.refs.map((r) => r.id ?? r.path).join(', ')}` });
@@ -309,7 +315,8 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     const size = 1024;
     const height = Math.round(size * 0.58);
     const width = Math.max(1, Math.round((box.width / box.height) * height));
-    const scaled = await sharp(tinted).resize(Math.min(width, Math.round(size * 0.8)), undefined, { fit: 'inside' }).resize(undefined, height, { fit: 'inside' }).png().toBuffer();
+    // One resize call: sharp keeps only the last of two chained calls, and a wide base then came out wider than the canvas.
+    const scaled = await sharp(tinted).resize(Math.min(width, Math.round(size * 0.8)), height, { fit: 'inside' }).png().toBuffer();
     const sm = await sharp(scaled).metadata();
     fs.mkdirSync(path.dirname(out), { recursive: true });
     await sharp({ create: { width: size, height: size, channels: 4, background: backgroundFor(target) } })
@@ -320,20 +327,21 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     return out;
   };
 
-  const genLayers = async (target: LayerTarget, force: boolean) => {
+  /** Returns true when a rate limit stopped it. So do `genSplit` and `genPuppet`. */
+  const genLayers = async (target: LayerTarget, force: boolean): Promise<boolean> => {
     const meta = readMeta(config, target);
     meta.prompt = composePrompt(config, target);
     meta.promptVersion = config.prompts.version;
     writeMeta(config, meta);
     if (provider.name === 'manual') {
       emit({ type: 'skip', step: 'gen', target: target.target, message: 'manual provider: import each layer with `ukiyo import <file> --target <target> --asset <id>`' });
-      return;
+      return false;
     }
     try {
       await copyIn(await layerRef(target, target.base), rawPath(config, target.target));
     } catch (error) {
       emit({ type: 'error', step: 'gen', target: target.target, message: error instanceof Error ? error.message : String(error) });
-      return;
+      return false;
     }
     for (const layer of target.layers) {
       const out = path.join(targetDir(config, target.target), 'frames', `${layer.id}.png`);
@@ -358,10 +366,11 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         emit({ type: 'done', step: 'gen', target: target.target, message: `frames/${layer.id}.png` });
       } catch (error) {
         emit({ type: 'error', step: 'gen', target: target.target, message: failure(error) });
-        if (error instanceof RateLimitError) return;
+        if (error instanceof RateLimitError) return true;
       }
       if (config.provider.gapMs > 0) await sleep(config.provider.gapMs);
     }
+    return false;
   };
 
   // ---- split -----------------------------------------------------------------------
@@ -494,7 +503,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
   };
 
   /** The generated sources of a split target: `plate` (if set) and each `add`. Written to frames/. */
-  const genSplit = async (target: SplitTarget, force: boolean) => {
+  const genSplit = async (target: SplitTarget, force: boolean): Promise<boolean> => {
     const meta = readMeta(config, target);
     meta.prompt = composePrompt(config, target);
     meta.promptVersion = config.prompts.version;
@@ -505,11 +514,11 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     ];
     if (jobs.length === 0) {
       emit({ type: 'skip', step: 'gen', target: target.target, message: 'nothing to generate: every piece is cut from the base' });
-      return;
+      return false;
     }
     if (provider.name === 'manual') {
       emit({ type: 'skip', step: 'gen', target: target.target, message: 'manual provider: import each edit with `ukiyo import <file> --target <target> --asset <id>`' });
-      return;
+      return false;
     }
     for (const job of jobs) {
       const out = path.join(targetDir(config, target.target), 'frames', `${job.id}.png`);
@@ -535,10 +544,11 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         emit({ type: 'done', step: 'gen', target: target.target, message: `frames/${job.id}.png` });
       } catch (error) {
         emit({ type: 'error', step: 'gen', target: target.target, message: failure(error) });
-        if (error instanceof RateLimitError) return;
+        if (error instanceof RateLimitError) return true;
       }
       if (config.provider.gapMs > 0) await sleep(config.provider.gapMs);
     }
+    return false;
   };
 
   /**
@@ -923,6 +933,374 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     for (const warning of warnings) emit({ type: 'warn', step: 'final', target: target.target, message: warning });
   };
 
+  // ---- puppet ----------------------------------------------------------------------
+
+  type PuppetTarget = Extract<Target, { compose: 'puppet' }>;
+
+  const PUPPET_CANVAS = 1024;
+  const IDENTITY = { factor: 1, cutX: 0, cutY: 0, finalX: 0, finalY: 0 };
+
+  /** A raster on the target's background, for the model. */
+  const writeOnBackground = async (target: Target, raster: Raster, file: string): Promise<void> => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    await toSharp(raster).flatten({ background: backgroundFor(target) }).png().toFile(file);
+  };
+
+  /**
+   * The approved character on the canvas every edit of a puppet uses. The body
+   * and the limbs are drawn on this one canvas, so each limb edit shows the
+   * body and the finished character in the same place and at the same size.
+   */
+  const puppetCanvas = async (target: PuppetTarget): Promise<Raster> => {
+    const [name, asset] = splitRef(target.base);
+    const cutFile = stagePath(config, name, 'cut', asset);
+    if (!fs.existsSync(cutFile)) throw new Error(`base ${target.base} is not cut yet; run \`ukiyo cut ${name}\``);
+    const raster = await readRaster(cutFile);
+    const box = alphaBounds(raster);
+    if (!box) throw new Error(`base ${target.base} is empty`);
+    const crop = await toSharp(raster).extract({ left: box.x, top: box.y, width: box.width, height: box.height }).png().toBuffer();
+    const size = PUPPET_CANVAS;
+    const scaled = await sharp(crop).resize(Math.round(size * 0.8), Math.round(size * 0.72), { fit: 'inside' }).png().toBuffer();
+    const m = await sharp(scaled).metadata();
+    const canvas = await sharp({ create: { width: size, height: size, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+      .composite([{ input: scaled, left: Math.round((size - (m.width ?? size)) / 2), top: Math.round((size - (m.height ?? size)) / 2) }])
+      .png()
+      .toBuffer();
+    return readRaster(canvas);
+  };
+
+  /** The body edit registered to the character on the puppet canvas, and the body there. */
+  const puppetBody = async (target: PuppetTarget, character: Raster) => {
+    const file = stagePath(config, target.target, 'cut', 'body');
+    if (!fs.existsSync(file)) throw new Error(`no cut body; run \`ukiyo gen ${target.target}\` and \`ukiyo cut ${target.target}\` first`);
+    const edit = await readRaster(file);
+    const transform = registerBody(character, edit);
+    const locked = lockBody(character, resampleEdit(edit, transform, IDENTITY, character.width, character.height));
+    return { edit, transform, locked };
+  };
+
+  /** The marker colour of a puppet. Once limbs are drawn on one, `meta` keeps it. */
+  const puppetMarker = (target: PuppetTarget, meta: ReturnType<typeof readMeta>, character: Raster): string => {
+    const marker = target.marker ?? meta.marker;
+    if (marker) return marker;
+    const picked = pickMarker(character, backgroundFor(target));
+    if (picked.distance < target.diffThreshold) {
+      emit({ type: 'warn', step: 'gen', target: target.target, message: `the character has colours close to every marker colour (closest: ${Math.round(picked.distance)}, needs ${target.diffThreshold}). Limb pixels of that colour can be lost. Check registered/joints.png, or set "marker".` });
+    }
+    return picked.hex;
+  };
+
+  /**
+   * Generates a puppet: the body (the approved character without its limbs),
+   * then each limb with `draw` on that body. Written to frames/. `final` cuts
+   * the other limbs from the approved art.
+   */
+  const genPuppet = async (target: PuppetTarget, force: boolean): Promise<boolean> => {
+    const dir = targetDir(config, target.target);
+    const frameOf = (id: string) => path.join(dir, 'frames', `${id}.png`);
+    const characterFile = path.join(dir, 'base-character.png');
+    const markerFile = path.join(dir, 'base-marker.png');
+    const manual = provider.name === 'manual';
+    const [baseName, baseAsset] = splitRef(target.base);
+    const bodyCut = stagePath(config, target.target, 'cut', 'body');
+    let character: Raster;
+    try {
+      const status = byName.has(baseName) ? readMeta(config, byName.get(baseName)!).assets[baseAsset]?.status : undefined;
+      if (status === 'rejected') throw new Error(`base ${target.base} is rejected; the limbs need an approved character`);
+      if (status !== 'approved') emit({ type: 'warn', step: 'gen', target: target.target, message: `base ${target.base} is not approved yet. The puppet must be drawn again if the base changes.` });
+      character = await puppetCanvas(target);
+      await writeOnBackground(target, character, characterFile);
+      await copyIn(characterFile, rawPath(config, target.target));
+    } catch (error) {
+      emit({ type: 'error', step: 'gen', target: target.target, message: error instanceof Error ? error.message : String(error) });
+      return false;
+    }
+    const baseSha = fileSha(stagePath(config, baseName, 'cut', baseAsset)) ?? undefined;
+    const start = readMeta(config, target);
+    if (force && !manual) delete start.marker;
+    // Only a limb that is drawn needs the body in the marker colour.
+    const drawn = target.limbs.filter((limb) => limb.draw);
+    const marker = drawn.length > 0 ? puppetMarker(target, start, character) : undefined;
+    if (marker) start.marker = marker;
+    start.prompt = composePrompt(config, marker ? { ...target, marker } : target);
+    start.promptVersion = config.prompts.version;
+    writeMeta(config, start);
+    if (!force && start.drawnFrom && baseSha && start.drawnFrom !== baseSha) {
+      emit({ type: 'warn', step: 'gen', target: target.target, message: `${target.base} changed after the body was drawn. Run \`ukiyo gen --force ${target.target}\` to draw the body and the limbs again.` });
+    }
+
+    let limited = false;
+    /** One edit. Returns false when the run must stop. */
+    const draw = async (id: string, prompt: string, input: string, character?: string): Promise<boolean> => {
+      emit({ type: 'start', step: 'gen', target: target.target, message: id === 'body' ? 'body' : `limb ${id}` });
+      try {
+        const call = await withReferences(target, prompt, { input: { file: input, id: target.base }, exclude: [target.base], character });
+        const result = await withRetry('gen', target.target, () => provider.edit(call.prompt, input, { size: defaultSize(target), refs: call.refs, log: (line) => emit({ type: 'log', message: line }) }));
+        if (!result.file) throw new Error('provider returned no file');
+        await copyIn(result.file, frameOf(id));
+        const m = readMeta(config, target);
+        const approved = m.assets[id]?.approved;
+        m.assets[id] = { name: id, status: 'pending', references: call.records, ...(approved ? { approved } : {}), ...(id === 'body' ? {} : { drawnOn: fileSha(bodyCut) ?? undefined }) };
+        if (id === 'body') m.drawnFrom = baseSha;
+        m.gate = undefined;
+        m.references = call.records;
+        m.generatedAt = new Date().toISOString();
+        m.provider = provider.name;
+        writeMeta(config, m);
+        emit({ type: 'done', step: 'gen', target: target.target, message: `frames/${id}.png` });
+      } catch (error) {
+        emit({ type: 'error', step: 'gen', target: target.target, message: failure(error) });
+        limited = error instanceof RateLimitError;
+        return false;
+      }
+      if (config.provider.gapMs > 0) await sleep(config.provider.gapMs);
+      return true;
+    };
+
+    const bodyFrame = frameOf('body');
+    if (fs.existsSync(bodyFrame) && !force) emit({ type: 'skip', step: 'gen', target: target.target, message: 'frames/body.png exists' });
+    else if (manual) {
+      if (!fs.existsSync(bodyFrame)) {
+        emit({ type: 'skip', step: 'gen', target: target.target, message: `manual provider: edit ${path.relative(config.root, characterFile)} with the "body" prompt, then \`ukiyo import <file> --target ${target.target} --asset body\`, then run gen again for the limbs` });
+        return false;
+      }
+    } else if (!(await draw('body', composePuppetPrompt(config, target), characterFile))) return limited;
+
+    // The limbs are drawn on the cut body, so the body is cut here and not in `cut`.
+    try {
+      await cutEdits(target, ['body'], false);
+      const { locked } = await puppetBody(target, character);
+      if (marker) await writeOnBackground(target, markBody(locked.raster, marker), markerFile);
+    } catch (error) {
+      emit({ type: 'error', step: 'gen', target: target.target, message: `body: ${error instanceof Error ? error.message : String(error)}` });
+      return false;
+    }
+    if (!marker) return false;
+    if (manual) {
+      emit({ type: 'skip', step: 'gen', target: target.target, message: `manual provider: for each limb with "draw", edit ${path.relative(config.root, markerFile)} with the limb's prompt and attach ${path.relative(config.root, characterFile)} as the character, then \`ukiyo import <file> --target ${target.target} --asset <limb>\`` });
+      return false;
+    }
+    const bodySha = fileSha(bodyCut);
+    for (const limb of drawn) {
+      if (fs.existsSync(frameOf(limb.id)) && !force) {
+        const drawnOn = readMeta(config, target).assets[limb.id]?.drawnOn;
+        if (drawnOn && drawnOn !== bodySha) emit({ type: 'warn', step: 'gen', target: target.target, message: `${limb.id} was drawn on an older body. Run \`ukiyo redo ${target.target} ${limb.id}\` and gen again.` });
+        else emit({ type: 'skip', step: 'gen', target: target.target, message: `frames/${limb.id}.png exists` });
+        continue;
+      }
+      if (!(await draw(limb.id, composePuppetPrompt(config, target, limb, marker), markerFile, path.relative(config.root, characterFile)))) return limited;
+    }
+    return false;
+  };
+
+  /**
+   * Builds a puppet on the base's final canvas: the body, and each limb at its
+   * place with its joint. Writes `part` like a rigged `parts` target, so
+   * `pack` and the game read both the same way.
+   */
+  const finalizePuppet = async (target: PuppetTarget, meta: ReturnType<typeof readMeta>): Promise<void> => {
+    const [baseName, baseAsset] = splitRef(target.base);
+    const baseFinalFile = stagePath(config, baseName, 'final', baseAsset);
+    if (!fs.existsSync(baseFinalFile)) throw new Error(`base ${target.base} has no final yet; run \`ukiyo final ${baseName}\` first`);
+    const cutFromArt = new Set(target.limbs.filter((limb) => !limb.draw).map((limb) => limb.id));
+    const missing = assetNames(target).filter((id) => !cutFromArt.has(id) && !fs.existsSync(stagePath(config, target.target, 'cut', id)));
+    if (missing.length > 0) throw new Error(`no cut edit for ${missing.join(', ')}. The existing finals are kept. Run \`ukiyo gen ${target.target}\` and \`ukiyo cut ${target.target}\` first.`);
+    const warnings: string[] = [];
+    const base = await readRaster(baseFinalFile);
+    const character = await puppetCanvas(target);
+    const marker = cutFromArt.size < target.limbs.length ? puppetMarker(target, meta, character) : undefined;
+    const { edit: bodyEdit, transform, locked: canvasBody } = await puppetBody(target, character);
+
+    // The final canvas, with room on every side for a limb that reaches past the approved art.
+    const margin = Math.round(Math.max(base.width, base.height) * 0.25);
+    const width = base.width + margin * 2;
+    const height = base.height + margin * 2;
+    const approved = await readRaster(await toSharp(base).extend({ top: margin, bottom: margin, left: margin, right: margin, background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer());
+    const map = cutToFinal(character, approved);
+
+    // The choice between the approved pixels and the whole edit was made on the canvas the limbs were drawn on.
+    const { changed, outside, redrawn } = canvasBody;
+    const body = lockBody(approved, resampleEdit(bodyEdit, transform, map, width, height), { redrawn }).raster;
+    meta.assets.body = { ...meta.assets.body!, registration: { iou: Number(transform.iou.toFixed(3)), scale: Number(transform.scale.toFixed(4)), coverage: Number(changed.toFixed(3)) } };
+    // The limbs are the difference to the body, so a new drawing of the body gives wrong limbs.
+    if (redrawn && cutFromArt.size > 0) throw new Error(`body: the edit drew the body again (${Math.round(changed * 100)}% of the character changed, ${Math.round(outside * 100)}% is outside it), so the limbs cannot be cut from the approved art. The existing finals are kept. Run \`ukiyo gen --force ${target.target}\`.`);
+    if (redrawn) warnings.push(`body: the edit drew the body again (${Math.round(changed * 100)}% of the character changed, ${Math.round(outside * 100)}% is outside it), so the body is the edit and not the approved pixels. Compare them in registered/joints.png, and redo the body if its shape is wrong.`);
+    else if (changed < 0.002) warnings.push('body: the edit removed nothing. The limbs are still on the body: redo it.');
+
+    const rasters = new Map<string, Raster>([['body', body]]);
+    const marked = marker ? markBody(canvasBody.raster, marker) : null;
+    const cutJoints = new Map<string, [number, number]>();
+    const order = new Map<string, number>();
+    const floats = new Set(target.limbs.filter((limb) => limb.floating).map((limb) => limb.id));
+
+    // The limbs are the art the body edit removed. A `cut` box gives the place of a limb; the id gives it otherwise.
+    const limbArt = new Map<string, { art: RemovedArt; regions: LimbRegion[] }>();
+    const inBox = (cut: readonly number[], x: number, y: number) => {
+      const u = (x - margin) / base.width;
+      const v = (y - margin) / base.height;
+      return u >= cut[0]! && v >= cut[1]! && u < cut[0]! + cut[2]! && v < cut[1]! + cut[3]!;
+    };
+    const boxes = target.limbs.flatMap((limb) => (limb.cut ? [limb.cut] : []));
+    for (const limb of target.limbs) {
+      if (!limb.cut) continue;
+      const art = removedArt(approved, body, (x, y) => inBox(limb.cut!, x, y));
+      if (art.regions.length === 0) throw new Error(`${limb.id}: the body edit removed nothing inside its "cut" box. The existing finals are kept. Check the box, or redo the body.`);
+      limbArt.set(limb.id, { art, regions: art.regions });
+    }
+    const named = target.limbs.filter((limb) => !limb.draw && !limb.cut).map((limb) => limb.id);
+    if (named.length > 0) {
+      const art = removedArt(approved, body, (x, y) => !boxes.some((box) => inBox(box, x, y)));
+      const match = matchLimbs(approved, body, art, named);
+      if (match.missing.length > 0) throw new Error(`${match.missing.join(', ')}: not found. The body edit removed ${art.regions.length} separate ${art.regions.length === 1 ? 'area' : 'areas'} for ${named.length} limbs. The existing finals are kept. If two limbs touch in the approved art, set "cut" boxes. If another part hides the limb, set "draw": true. If the limb is still on the body, redo the body.`);
+      if (match.spare > 0) warnings.push(`the body edit removed ${match.spare} ${match.spare === 1 ? 'area that fits' : 'areas that fit'} no limb, so that art is in no part. Add the limb, or redo the body.`);
+      for (const [a, b] of match.unsure) warnings.push(`${a}, ${b}: the names do not show which limb is which, so they may be swapped. Check them, or set "cut".`);
+      for (const [id, regions] of match.regions) limbArt.set(id, { art, regions });
+    }
+    // A limb that hangs from another limb is cut after it, and its joint and root are on that limb.
+    const limbOf = new Map(target.limbs.map((limb) => [limb.id, limb]));
+    const depth = (id: string): number => (limbOf.get(id)!.parent ? 1 + depth(limbOf.get(id)!.parent!) : 0);
+    for (const limb of [...target.limbs].sort((a, b) => depth(a.id) - depth(b.id))) {
+      const own = limbArt.get(limb.id);
+      if (own) {
+        const hub = rasters.get(limb.parent ?? 'body')!;
+        const hubZ = limb.parent ? order.get(limb.parent)! : 0;
+        const regions = limb.parent ? own.regions.map(({ pixels }) => ({ pixels, contact: contactWith(pixels, own.art.mask, hub) })) : own.regions;
+        if (regions.every((region) => region.contact.length === 0)) floats.add(limb.id);
+        const z = limb.z ?? (limb.parent ? hubZ + (floats.has(limb.id) ? 0.5 : -0.5) : floats.has(limb.id) || shareOverBody(regions, body) > 0.5 ? 1 : limbTraits(limb.id).kind === 'tail' ? -2 : -1);
+        order.set(limb.id, z);
+        const piece = cutLimb(approved, hub, own.art.mask, regions, z < hubZ);
+        rasters.set(limb.id, piece.raster);
+        if (piece.joint) cutJoints.set(limb.id, piece.joint);
+        const { registration: _registration, drawnOn: _drawnOn, ...kept } = meta.assets[limb.id] ?? { name: limb.id, status: 'pending' as const };
+        meta.assets[limb.id] = kept;
+        continue;
+      }
+      order.set(limb.id, limb.z ?? 1);
+      const edit = await readRaster(stagePath(config, target.target, 'cut', limb.id));
+      let fit: ReturnType<typeof register>;
+      try {
+        fit = register(marked!, edit);
+      } catch {
+        throw new Error(`${limb.id}: the edit does not show the body in the marker colour. The existing finals are kept. Redo it, or remove "draw" to take the limb from the approved art.`);
+      }
+      if (fit.iou < 0.8) warnings.push(`${limb.id}: the body in this edit does not match the approved body (overlap ${fit.iou.toFixed(2)}). The limb may have the wrong size or place: redo it.`);
+      const raster = limbPixels(resampleEdit(edit, fit, map, width, height), marker!, body, target.diffThreshold);
+      rasters.set(limb.id, raster);
+      meta.assets[limb.id] = { ...meta.assets[limb.id]!, registration: { iou: Number(fit.iou.toFixed(3)), scale: Number(fit.scale.toFixed(4)), coverage: 0 } };
+      if (meta.assets[limb.id]!.drawnOn && meta.assets[limb.id]!.drawnOn !== fileSha(stagePath(config, target.target, 'cut', 'body'))) warnings.push(`${limb.id}: drawn on an older body; redo it.`);
+    }
+    const blank = target.limbs.filter((limb) => !alphaBounds(rasters.get(limb.id)!, 0));
+    if (blank.length > 0) throw new Error(`the edit of ${blank.map((limb) => limb.id).join(', ')} shows no new part. The existing finals are kept. Run \`ukiyo redo ${target.target} ${blank[0]!.id}\` and gen again.`);
+    const baseSha = fileSha(stagePath(config, baseName, 'cut', baseAsset));
+    if (meta.drawnFrom && baseSha && meta.drawnFrom !== baseSha) warnings.push(`${target.base} changed after the body was drawn; run \`ukiyo gen --force ${target.target}\`.`);
+
+    // Joints, on the final canvas.
+    const bodyBox = alphaBounds(body)!;
+    const parts: PuppetPart[] = [{ id: 'body', raster: body, z: 0, joint: [bodyBox.x + bodyBox.width / 2, bodyBox.y + bodyBox.height] }];
+    for (const limb of target.limbs) {
+      const raster = rasters.get(limb.id)!;
+      const found = estimateJoint(raster, rasters.get(limb.parent ?? 'body')!)!;
+      // A limb in front of its parent has no root. When it lies over the parent, it turns about the middle of that overlap.
+      const front = order.get(limb.id)! >= (limb.parent ? order.get(limb.parent)! : 0);
+      const contactJoint = front && found.overlap >= 0.05 ? undefined : cutJoints.get(limb.id);
+      const joint: [number, number] = limb.joint ? [limb.joint[0] * base.width + margin, limb.joint[1] * base.height + margin] : (contactJoint ?? found.joint);
+      const on = limb.parent ?? 'the body';
+      if (!floats.has(limb.id) && found.overlap < 0.05) warnings.push(`${limb.id}: ${found.overlap === 0 ? 'does not touch' : 'hardly overlaps'} ${on}, so a gap can show at the joint. Redo it, or set "floating": true.`);
+      if (!floats.has(limb.id) && !limb.joint && limb.draw && found.overlap > 0.85) warnings.push(`${limb.id}: lies almost fully over ${on}, so its joint is a guess. Set "joint".`);
+      parts.push({ id: limb.id, raster, z: order.get(limb.id)!, joint, ...(limb.parent ? { parent: limb.parent } : {}) });
+    }
+
+    const registeredDir = path.join(targetDir(config, target.target), 'registered');
+    fs.mkdirSync(registeredDir, { recursive: true });
+    // Approved, rest pose, and every limb turned 25 degrees each way.
+    const panels = [approved, posePuppet(parts, 0), posePuppet(parts, -25), posePuppet(parts, 25)];
+    await sharp({ create: { width: width * panels.length, height, channels: 4, background: '#8a8f98' } })
+      .composite(await Promise.all(panels.map(async (panel, i) => ({ input: await toSharp(panel).png().toBuffer(), left: i * width, top: 0 }))))
+      .png()
+      .toFile(path.join(registeredDir, 'joints.png'));
+
+    // Every output is cropped to its art and padded to the declared aspect.
+    const declared = declaredAspect(config, target);
+    const bodyFrame = frameNameOf(`${target.target}/body`);
+    const kindAnchor = config.kinds[target.kind]?.anchor ?? 'bottom-center';
+    const anchorPoint = anchorFraction(kindAnchor);
+    const placed = { x: 0, y: 0, width: 0, height: 0 };
+    const limbIds = target.limbs.map((limb) => limb.id);
+    const animations = Object.fromEntries(Object.entries(target.animations).map(([name, clip]) => [name, typeof clip === 'string' ? presetClip(clip, limbIds, bodyBox.height) : clip]));
+    for (const part of parts) {
+      const isBody = part.id === 'body';
+      const bounds = alphaBounds(part.raster, 0)!;
+      const left = Math.max(0, bounds.x - 2);
+      const top = Math.max(0, bounds.y - 2);
+      const w = Math.min(width, bounds.x + bounds.width + 2) - left;
+      const h = Math.min(height, bounds.y + bounds.height + 2) - top;
+      const pad = declared ? aspectPad(w, h, declared.ratio, isBody ? kindAnchor : 'center') : { width: w, height: h, dx: 0, dy: 0 };
+      const file = stagePath(config, target.target, 'final', part.id);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      await sharp({ create: { width: pad.width, height: pad.height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+        .composite([{ input: await toSharp(part.raster).extract({ left, top, width: w, height: h }).png().toBuffer(), left: pad.dx, top: pad.dy }])
+        .png()
+        .toFile(file);
+      const x = left - pad.dx;
+      const y = top - pad.dy;
+      if (isBody) Object.assign(placed, { x, y, width: pad.width, height: pad.height });
+      const limb = target.limbs.find((l) => l.id === part.id);
+      if (limb?.material && !config.rig?.materials[limb.material]) warnings.push(`${limb.id}: material "${limb.material}" is not in rig.materials`);
+      const motion = partRig(limb?.material, limb?.motion);
+      meta.assets[part.id] = {
+        ...meta.assets[part.id]!,
+        width: pad.width,
+        height: pad.height,
+        content: { x: pad.dx, y: pad.dy, width: w, height: h },
+        // Every pivot is the body's anchor point, so tools that stack frames by pivot line them up.
+        anchor: { x: (placed.x + anchorPoint.x * placed.width - x) / pad.width, y: (placed.y + anchorPoint.y * placed.height - y) / pad.height },
+        part: {
+          base: bodyFrame,
+          baseWidth: placed.width,
+          baseHeight: placed.height,
+          x: x - placed.x,
+          y: y - placed.y,
+          joint: { x: part.joint[0] - x, y: part.joint[1] - y },
+          z: part.z,
+          role: isBody ? 'plate' : 'piece',
+          ...(isBody ? { animations } : limb?.planted ? {} : { parent: limb?.parent ?? 'body' }),
+          ...(motion ? { rig: motion } : {}),
+        },
+      };
+    }
+    if (marker) meta.marker = marker;
+    const source = (id: string) => `data:image/png;base64,${fs.readFileSync(stagePath(config, target.target, 'final', id)).toString('base64')}`;
+    fs.writeFileSync(path.join(targetDir(config, target.target), 'preview.html'), puppetPage(target.target, parts.map(({ id }) => ({ ...meta.assets[id]!.part!, id, src: source(id) }))));
+    meta.warnings = [...meta.warnings.filter((w) => !w.startsWith('puppet ')), ...warnings.map((w) => `puppet ${w}`)];
+    for (const warning of warnings) emit({ type: 'warn', step: 'final', target: target.target, message: warning });
+  };
+
+  /**
+   * Compares the body of each strip frame with the approved character (shape)
+   * and with the first frame (shape and size). Limbs and large hands are not
+   * part of the body, so they do not count. Warns; it never blocks.
+   */
+  const checkStripBody = async (target: Target, meta: ReturnType<typeof readMeta>, outputs: string[]): Promise<void> => {
+    if (target.compose !== 'strip' || !target.character) return;
+    const [name, asset] = splitRef(target.character);
+    const file = (['final', 'cut'] as const).map((stage) => stagePath(config, name, stage, asset)).find((f) => fs.existsSync(f));
+    const character = file ? bodyCore(await readRaster(file)) : null;
+    const percent = (v: number) => `${v > 0 ? '+' : ''}${Math.round(v * 100)}%`;
+    const warnings: string[] = [];
+    let first: ReturnType<typeof bodyCore> = null;
+    for (const frame of outputs) {
+      const core = bodyCore(await readRaster(stagePath(config, target.target, 'final', frame)));
+      if (!core) continue;
+      const shape = character ? bodyDrift(character, core).shape : 0;
+      const size = first ? bodyDrift(first, core).size : 0;
+      first ??= core;
+      if (Math.abs(shape) > 0.2) warnings.push(`${frame}: the body is ${percent(shape)} wider for its height than ${target.character}`);
+      if (Math.abs(size) > 0.1) warnings.push(`${frame}: the body is ${percent(size)} larger than in ${outputs[0]}`);
+    }
+    meta.warnings = [...meta.warnings.filter((w) => !w.startsWith('body ')), ...warnings.map((w) => `body ${w}`)];
+    for (const warning of warnings) emit({ type: 'warn', step: 'final', target: target.target, message: warning });
+  };
+
   // ---- plan ------------------------------------------------------------------------
 
   /**
@@ -1146,6 +1524,14 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
 
   // ---- gen -------------------------------------------------------------------------
 
+  /** A strip with a `character` is not drawn without it: the frames would show another body. */
+  const requireCharacter = (target: Extract<Target, { compose: 'strip' }>): void => {
+    if (!target.character || options.refs?.none) return;
+    const [name, asset] = splitRef(target.character);
+    if (readMeta(config, byName.get(name)!).assets[asset]?.status === 'rejected') throw new Error(`character ${target.character} is rejected`);
+    if (!(['final', 'cut'] as const).some((stage) => fs.existsSync(stagePath(config, name, stage, asset)))) throw new Error(`character ${target.character} is not cut yet; run \`ukiyo cut ${name}\``);
+  };
+
   const gen = async (names?: string[], force = false) => {
     const targets = pick(names);
     for (let i = 0; i < targets.length; i += 1) {
@@ -1153,11 +1539,15 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
       // Approved art goes to the approved slot before a candidate replaces it.
       protectApproved(config, target);
       if (target.compose === 'layer') {
-        await genLayers(target, force);
+        if (await genLayers(target, force)) break;
         continue;
       }
       if (target.compose === 'split') {
-        await genSplit(target, force);
+        if (await genSplit(target, force)) break;
+        continue;
+      }
+      if (target.compose === 'puppet') {
+        if (await genPuppet(target, force)) break;
         continue;
       }
       const raw = rawPath(config, target.target);
@@ -1191,6 +1581,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           throw new Error(`reference is missing; generate and cut it first (${path.relative(config.root, referenceFile)})`);
         }
         const log = (line: string) => emit({ type: 'log', message: line });
+        if (target.compose === 'strip') requireCharacter(target);
         const partsRef = target.compose === 'parts' ? target.reference : undefined;
         const call = await withReferences(target, prompt, referenceFile && partsRef ? { input: { file: referenceFile, id: partsRef }, exclude: [partsRef] } : {});
         const result = await withRetry('gen', target.target, () =>
@@ -1222,13 +1613,15 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     const target = byName.get(name);
     if (!target) throw new Error(`Unknown target "${name}"`);
     protectApproved(config, target);
-    if (target.compose === 'layer' || target.compose === 'split') {
+    if (target.compose === 'layer' || target.compose === 'split' || target.compose === 'puppet') {
       const sources = target.compose === 'split' ? [...(target.plate ? ['plate'] : []), ...target.add.map((entry) => entry.id)] : assetNames(target);
-      if (!asset || !sources.includes(asset)) throw new Error(`${target.compose === 'split' ? 'Split' : 'Layer'} target "${name}" needs --asset <${sources.join('|')}>`);
+      if (!asset || !sources.includes(asset)) throw new Error(`${target.compose === 'split' ? 'Split' : target.compose === 'puppet' ? 'Puppet' : 'Layer'} target "${name}" needs --asset <${sources.join('|')}>`);
       await copyIn(path.resolve(file), path.join(targetDir(config, target.target), 'frames', `${asset}.png`));
       const meta = readMeta(config, target);
       meta.prompt ??= composePrompt(config, target);
-      meta.assets[asset] = { name: asset, status: 'pending', ...(meta.assets[asset]?.approved ? { approved: meta.assets[asset]!.approved } : {}) };
+      const drawnOn = target.compose === 'puppet' && asset !== 'body' ? fileSha(stagePath(config, target.target, 'cut', 'body')) : null;
+      if (target.compose === 'puppet' && asset === 'body') meta.drawnFrom = fileSha(stagePath(config, splitRef(target.base)[0], 'cut', splitRef(target.base)[1])) ?? undefined;
+      meta.assets[asset] = { name: asset, status: 'pending', ...(meta.assets[asset]?.approved ? { approved: meta.assets[asset]!.approved } : {}), ...(drawnOn ? { drawnOn } : {}) };
       writeMeta(config, meta);
       emit({ type: 'done', step: 'import', target: target.target, message: `frames/${asset}.png` });
       return;
@@ -1263,6 +1656,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         }
         emit({ type: 'start', step: 'animate', target: target.target, message: frame });
         try {
+          requireCharacter(target);
           const instruction = framePoseInstruction(config, target, frame);
           const meta = readMeta(config, target);
           const call = await withReferences(target, composeEditPrompt(config, meta.prompt ?? composePrompt(config, target), instruction, target.background), { input: { file: base, id: `${target.target}/${target.frames[0]}` }, editing: frame });
@@ -1298,7 +1692,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     if (!result.file) throw new Error('provider returned no file');
     const out = path.join(targetDir(config, target.target), 'frames', `${asset}.png`);
     await copyIn(result.file, out);
-    meta.assets[asset] = { name: asset, status: 'pending', references: call.records, ...(meta.assets[asset]?.approved ? { approved: meta.assets[asset]!.approved } : {}) };
+    meta.assets[asset] = { name: asset, status: 'pending', references: call.records, ...(meta.assets[asset]?.approved ? { approved: meta.assets[asset]!.approved } : {}), ...(meta.assets[asset]?.drawnOn ? { drawnOn: meta.assets[asset]!.drawnOn } : {}) };
     writeMeta(config, meta);
     for (const stage of ['final'] as const) {
       const file = stagePath(config, target.target, stage, asset);
@@ -1309,7 +1703,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
 
   // ---- cut -------------------------------------------------------------------------
 
-  const cutOne = async (source: string, out: string, box?: { x: number; y: number; width: number; height: number }, threshold = config.cutout.threshold, chroma?: string) => {
+  const cutOne = async (source: string, out: string, box?: { x: number; y: number; width: number; height: number }, threshold = config.cutout.threshold, chroma?: string, unmix: UnmixOptions | undefined = config.cutout.unmix) => {
     let raster = await readRaster(source);
     if (box) {
       const pad = 6;
@@ -1327,29 +1721,34 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     const background = chroma ? parseHex(chroma) : config.cutout.mode === 'chroma' ? parseHex(config.cutout.chroma) : parseHex(config.styleGuide.canvas.backgroundColor);
     const outline = config.styleGuide.linework.outlineColor;
     const ink = /^#[0-9a-f]{6}$/i.test(outline) ? parseHex(outline) : undefined;
-    const result = cutout(raster, { mode, background, ink, threshold, feather: config.cutout.feather, despill: config.cutout.despill });
+    const result = cutout(raster, { mode, background, ink, threshold, feather: config.cutout.feather, despill: config.cutout.despill, unmix });
     // The box is padded, so the sprite never reaches the crop edge. Art that does is a neighbour reaching into the box.
     if (box) dropEdgeRegions(result.raster);
     fs.mkdirSync(path.dirname(out), { recursive: true });
     await writePng(result.raster, out);
   };
 
+  /** Cuts generated edits from frames/. An edit newer than its cut is cut again. Returns the number of cuts written. */
+  const cutEdits = async (target: Target, ids: string[], force: boolean): Promise<number> => {
+    let count = 0;
+    for (const id of ids) {
+      const frameFile = path.join(targetDir(config, target.target), 'frames', `${id}.png`);
+      const out = stagePath(config, target.target, 'cut', id);
+      const stale = fs.existsSync(out) && fs.existsSync(frameFile) && fs.statSync(frameFile).mtimeMs > fs.statSync(out).mtimeMs;
+      if (!fs.existsSync(frameFile) || (fs.existsSync(out) && !force && !stale)) continue;
+      await cutOne(frameFile, out, undefined, target.cutout?.threshold, target.background, target.cutout?.unmix ?? config.cutout.unmix);
+      count += 1;
+    }
+    return count;
+  };
+
   const cut = async (names?: string[], force = false) => {
     for (const target of pick(names)) {
       protectApproved(config, target);
       const raw = rawPath(config, target.target);
-      if (target.compose === 'split') {
-        // Only the generated edits are cut; the pieces are cut from the base by mask in `final`.
-        let count = 0;
-        for (const id of [...(target.plate ? ['plate'] : []), ...target.add.map((entry) => entry.id)]) {
-          const frameFile = path.join(targetDir(config, target.target), 'frames', `${id}.png`);
-          const out = stagePath(config, target.target, 'cut', id);
-          // A newer edit (a regenerated plate) is cut again.
-          const stale = fs.existsSync(out) && fs.existsSync(frameFile) && fs.statSync(frameFile).mtimeMs > fs.statSync(out).mtimeMs;
-          if (!fs.existsSync(frameFile) || (fs.existsSync(out) && !force && !stale)) continue;
-          await cutOne(frameFile, out, undefined, target.cutout?.threshold, target.background);
-          count += 1;
-        }
+      if (target.compose === 'split' || target.compose === 'puppet') {
+        // Only the generated edits are cut; `final` cuts the pieces from the base by mask, and the limbs from their edits.
+        const count = await cutEdits(target, target.compose === 'puppet' ? assetNames(target) : [...(target.plate ? ['plate'] : []), ...target.add.map((entry) => entry.id)], force);
         emit({ type: count > 0 ? 'done' : 'skip', step: 'cut', target: target.target, message: count > 0 ? `${count} edit${count === 1 ? '' : 's'}` : 'nothing to cut' });
         continue;
       }
@@ -1366,7 +1765,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           const frameFile = path.join(targetDir(config, target.target), 'frames', `${name}.png`);
           const out = stagePath(config, target.target, 'cut', name);
           if (!fs.existsSync(frameFile) || (fs.existsSync(out) && !force)) continue;
-          await cutOne(frameFile, out, undefined, target.cutout?.threshold, target.background);
+          await cutOne(frameFile, out, undefined, target.cutout?.threshold, target.background, target.cutout?.unmix ?? config.cutout.unmix);
           count += 1;
         }
         emit({ type: 'done', step: 'cut', target: target.target, message: `${count} layer${count === 1 ? '' : 's'}` });
@@ -1388,7 +1787,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           fs.mkdirSync(path.dirname(out), { recursive: true });
           await sharp(raw).png().toFile(out);
         } else if (target.compose === 'single') {
-          await cutOne(raw, stagePath(config, target.target, 'cut', target.target), undefined, target.cutout?.threshold, target.background);
+          await cutOne(raw, stagePath(config, target.target, 'cut', target.target), undefined, target.cutout?.threshold, target.background, target.cutout?.unmix ?? config.cutout.unmix);
         } else {
           const raster = await readRaster(raw);
           const background = target.background ? parseHex(target.background) : config.cutout.mode === 'chroma' ? parseHex(config.cutout.chroma) : undefined;
@@ -1456,10 +1855,10 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
               } else if (sprites.length > 1) {
                 throw new Error(`frames/${name}.png holds ${sprites.length} sprites, not 1 or the sheet's ${present.length}. Redo the edit; cut/${name}.png is unchanged.`);
               }
-              await cutOne(frameFile, stagePath(config, target.target, 'cut', name), slot, target.cutout?.threshold, onChroma ? target.background : undefined);
+              await cutOne(frameFile, stagePath(config, target.target, 'cut', name), slot, target.cutout?.threshold, onChroma ? target.background : undefined, target.cutout?.unmix ?? config.cutout.unmix);
               meta.assets[name] = { ...meta.assets[name]!, sourceBox: undefined };
             } else {
-              await cutOne(raw, stagePath(config, target.target, 'cut', name), box, target.cutout?.threshold, target.background);
+              await cutOne(raw, stagePath(config, target.target, 'cut', name), box, target.cutout?.threshold, target.background, target.cutout?.unmix ?? config.cutout.unmix);
               meta.assets[name] = { ...meta.assets[name]!, sourceBox: box };
             }
           }
@@ -1645,10 +2044,11 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
   };
 
   const finalize = async (names?: string[], force = false) => {
-    // Splits are cut from their base's final: finalize every base first.
+    // Splits and puppets are built on their base's final: finalize every base first.
     const picked = pick(names);
-    for (const target of [...picked.filter((t) => t.compose !== 'split'), ...picked.filter((t) => t.compose === 'split')]) {
-      if (target.compose === 'split') {
+    const onBase = (t: Target): t is SplitTarget | PuppetTarget => t.compose === 'split' || t.compose === 'puppet';
+    for (const target of [...picked.filter((t) => !onBase(t)), ...picked.filter(onBase)]) {
+      if (onBase(target)) {
         // Deterministic and quick: always rebuilt from the base and the manifest. An output whose pixels change goes back to pending.
         protectApproved(config, target);
         const meta = readMeta(config, target);
@@ -1657,13 +2057,15 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           return [n, fs.existsSync(file) ? fs.readFileSync(file) : null] as const;
         }));
         try {
-          await finalizeSplit(target, meta);
+          if (target.compose === 'puppet') await finalizePuppet(target, meta);
+          else await finalizeSplit(target, meta);
           const builtOn = fileSha(stagePath(config, splitRef(target.base)[0], 'final', splitRef(target.base)[1])) ?? undefined;
+          const builtBody = target.compose === 'puppet' ? (fileSha(stagePath(config, target.target, 'final', 'body')) ?? undefined) : undefined;
           let changed = 0;
           for (const n of assetNames(target)) {
             const file = stagePath(config, target.target, 'final', n);
             const old = before.get(n);
-            if (fs.existsSync(file)) meta.assets[n] = { ...meta.assets[n]!, builtOn };
+            if (fs.existsSync(file)) meta.assets[n] = { ...meta.assets[n]!, builtOn, ...(builtBody && n !== 'body' ? { builtBody } : {}) };
             if (!fs.existsSync(file) || (old && old.equals(fs.readFileSync(file)))) continue;
             changed += 1;
             meta.assets[n] = { ...meta.assets[n]!, status: 'pending', reviewedAt: undefined };
@@ -1831,6 +2233,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           const padded = await enforceAspect(target, meta, outputs);
           // After padding: bone joints are in px of the padded finals.
           if (target.compose === 'parts' && target.rig) await assembleRig(target, meta, outputs);
+          await checkStripBody(target, meta, outputs);
           await storeLights(target, meta, outputs);
           meta.finalScale = scaleFor(target);
           writeMeta(config, meta);
@@ -1936,6 +2339,29 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     return null;
   };
 
+  /** Why a puppet frame must not ship with the base and the body that ship, or null when they match. */
+  const puppetMismatch = (target: PuppetTarget, meta: ReturnType<typeof readMeta>, name: string, source: ShipSource, allowPending: boolean): string | null => {
+    const [baseName, baseAsset] = splitRef(target.base);
+    const baseTarget = byName.get(baseName)!;
+    const base = shipSource(baseTarget, readMeta(config, baseTarget), baseAsset, allowPending);
+    if (source.builtOn && !('held' in base) && fileSha(base.file) !== source.builtOn) return `made from another ${target.base} than the one that ships`;
+    if (name === 'body' || !source.fields.builtBody) return null;
+    const body = shipSource(target, meta, 'body', allowPending);
+    return !('held' in body) && fileSha(body.file) !== source.fields.builtBody ? 'placed on another body than the one that ships' : null;
+  };
+
+  /** The master file a frame ships from (`shipSource`), by frame name: `target` or `target/asset`. Null when it does not ship. */
+  const masterFile = (frame: string, allowPending: boolean): string | null => {
+    const [name, asset] = frame.includes('/') ? frame.split('/', 2) : [frame, undefined];
+    const target = manifest.find((t) => t.target === name);
+    if (!target) return null;
+    const meta = readMeta(config, target);
+    const assetName = asset ?? assetNames(target)[0];
+    if (!assetName || !meta.assets[assetName]) return null;
+    const source = shipSource(target, meta, assetName, allowPending);
+    return 'held' in source ? null : source.file;
+  };
+
   const pack = async (groups?: string[], allowPending = false, allowPendingPlans = false, allowDrop = false) => {
     const grouped = new Map<string, Target[]>();
     for (const target of manifest) {
@@ -1948,7 +2374,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
       emit({ type: 'start', step: 'pack', target: group });
       const inputs: PackInput[] = [];
       const skipped: string[] = [];
-      const groupScale = config.atlas.groupScale[group] ?? config.atlas.scale;
+      const { groupScale, shipScale } = shipScaleOf(config.atlas, group);
       const stale: string[] = [];
       // Frames under their target's `drawn` x 3: the group does not pack.
       const small: string[] = [];
@@ -1960,6 +2386,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
       // Frames the atlas ships that cannot ship now, with the reason.
       const held = new Map<string, string>();
       const staleSplits: string[] = [];
+      const stalePuppets: string[] = [];
       const shaCache = new Map<string, string | null>();
       for (const target of targets) {
         // Approved art is copied to its slot, and a rejected candidate gives way to it, before anything is chosen.
@@ -2021,6 +2448,15 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
               continue;
             }
           }
+          if (target.compose === 'puppet') {
+            const why = puppetMismatch(target, meta, name, source, allowPending);
+            if (why) {
+              stalePuppets.push(`${frameName} is ${why}`);
+              held.set(frameName, `stale puppet: ${why}`);
+              skipped.push(`${frameName} (stale)`);
+              continue;
+            }
+          }
           if (source.from === 'approved') kept.push(`${frameName} (current art ${meta.assets[name]!.status})`);
           const file = source.file;
           const asset: AssetMeta = source.from === 'final' ? meta.assets[name]! : { name, status: 'approved', ...source.fields };
@@ -2063,6 +2499,10 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         emit({ type: 'error', step: 'pack', target: group, message: `${staleSplits.length} split frame${staleSplits.length === 1 ? ' does' : 's do'} not match the base that ships: ${staleSplits.map((line) => `stale split ${line}`).join('; ')}. Redo the masks and lights (\`ukiyo plan --relabel <base target>\`), the plate (\`ukiyo gen --force <split>\`), then \`ukiyo final\` and review the plan. The atlas was not written.` });
         continue;
       }
+      if (stalePuppets.length > 0 && !allowDrop) {
+        emit({ type: 'error', step: 'pack', target: group, message: `${stalePuppets.length} puppet frame${stalePuppets.length === 1 ? ' does' : 's do'} not match the art that ships: ${stalePuppets.join('; ')}. If the base changed, run \`ukiyo gen --force <puppet>\`, \`ukiyo cut <puppet>\` and \`ukiyo final <puppet>\`. Then review every output of the puppet. The atlas was not written.` });
+        continue;
+      }
       // A frame that moved to another group's atlas is not lost.
       const elsewhere = otherAtlasFrames(group);
       const lost = [...shipped].filter((name) => !inputs.some((input) => input.name === name) && !elsewhere.has(name));
@@ -2087,7 +2527,15 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           results.push({ group, png: dir, frames: inputs.length, skipped });
           emit({ type: 'done', step: 'pack', target: group, message: `${inputs.length} files in ${path.relative(config.root, dir)}${skipped.length ? `; skipped ${skipped.length}` : ''}` });
         } else {
-          const result = await packAtlas(group, inputs, config.atlasDir, { padding: config.atlas.padding, maxSize: config.atlas.maxSize, scale: config.atlas.groupScale[group] ?? config.atlas.scale, quantize: config.atlas.quantize, quality: config.atlas.quality, pot: config.atlas.pot });
+          // `atlas.shipScale`: a group at the master scale ships resampled to it. The finals stay at the master scale.
+          const tmp = shipScale !== groupScale ? fs.mkdtempSync(path.join(os.tmpdir(), `ukiyo-ship-${group}-`)) : null;
+          let result: Awaited<ReturnType<typeof packAtlas>>;
+          try {
+            const shipped = tmp ? await resampleInputs(inputs, shipScale / groupScale, tmp, (frame) => masterFile(frame, allowPending)) : inputs;
+            result = await packAtlas(group, shipped, config.atlasDir, { padding: config.atlas.padding, maxSize: config.atlas.maxSize, scale: shipScale, masterScale: groupScale, quantize: config.atlas.quantize, quality: config.atlas.quality, pot: config.atlas.pot });
+          } finally {
+            if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
+          }
           results.push({ group, png: result.png, frames: result.frames.length, skipped: [...skipped, ...result.skipped.map((s) => `${s} (overflow)`)] });
           emit({ type: 'done', step: 'pack', target: group, message: `${result.frames.length} frames, ${result.width}x${result.height}${skipped.length ? `; skipped ${skipped.length}` : ''}` });
         }

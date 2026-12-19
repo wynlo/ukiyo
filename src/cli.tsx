@@ -194,7 +194,7 @@ withRefFlags(
     const input =
       target.compose === 'parts' && target.reference
         ? { file: stagePath(config, target.reference.split('/')[0]!, 'cut', target.reference.split('/')[1]!), id: target.reference }
-        : target.compose === 'layer' || target.compose === 'split'
+        : target.compose === 'layer' || target.compose === 'split' || target.compose === 'puppet'
           ? { file: stagePath(config, target.base.split('/')[0]!, 'cut', target.base.split('/')[1]!), id: target.base }
           : undefined;
     const plan = resolver.resolve(target, { request: refRequest(opts), input, exclude: input?.id ? [input.id] : undefined });
@@ -207,7 +207,7 @@ withRefFlags(
     }
     console.log(text);
     const lines = describePlan(plan);
-    console.log(`\n---\nIMAGES TO ATTACH, IN THIS ORDER${target.compose === 'layer' || target.compose === 'split' ? ' (for image 1, `ukiyo gen` sends the base on the background, in the marker colour for a layer or an add)' : ''}:`);
+    console.log(`\n---\nIMAGES TO ATTACH, IN THIS ORDER${target.compose === 'layer' || target.compose === 'split' || target.compose === 'puppet' ? ' (for image 1, `ukiyo gen` sends the base on the background, in the marker colour for a layer or an add; for a puppet limb, the body in the marker colour and then the character)' : ''}:`);
     console.log(lines.length ? lines.join('\n') : '(none)');
     if (size) console.log(`\nSIZE: ${sizeLine(size)}`);
     if (opts.copy) {
@@ -277,7 +277,7 @@ program
       else
         for (const { target, report } of reports) {
           if (report) console.log(sizeLine(report));
-          else if (target.compose === 'layer' || target.compose === 'split') console.log(`${target.target} (${target.compose}): takes the scale of its base ${target.base}${target.drawn !== undefined ? `. drawn ${target.drawn} CSS px needs ${Math.ceil(target.drawn * 3)} px on each layer frame: final of the base raises its export for it` : ''}. Run \`ukiyo size ${target.base.split('/')[0]}\`.`);
+          else if (target.compose === 'layer' || target.compose === 'split' || target.compose === 'puppet') console.log(`${target.target} (${target.compose}): takes the scale of its base ${target.base}${target.drawn !== undefined ? `. drawn ${target.drawn} CSS px needs ${Math.ceil(target.drawn * 3)} px on each layer frame: final of the base raises its export for it` : ''}. Run \`ukiyo size ${target.base.split('/')[0]}\`.`);
         }
       if (reports.some((r) => r.report && !r.report.ok)) process.exitCode = 1;
     } catch (error) {

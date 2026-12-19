@@ -8,6 +8,7 @@ import path from 'node:path';
 import type { ResolvedConfig } from './config.js';
 import { assetNames, type Manifest } from './manifest.js';
 import { stagePath } from './meta.js';
+import { shipScaleOf, shipSide } from './ops/pack.js';
 
 export type StaleFrame = {
   atlas: string;
@@ -44,21 +45,29 @@ export function staleFrames(config: ResolvedConfig, manifest: Manifest): StaleFr
   const out: StaleFrame[] = [];
   for (const file of fs.readdirSync(config.atlasDir).filter((name) => name.endsWith('.json')).sort()) {
     const json = path.join(config.atlasDir, file);
-    let doc: { frames?: Record<string, { sourceSize?: { w: number; h: number }; frame?: { w: number; h: number } }> };
+    let doc: { frames?: Record<string, { sourceSize?: { w: number; h: number }; frame?: { w: number; h: number }; part?: unknown }> };
     try {
       doc = JSON.parse(fs.readFileSync(json, 'utf8'));
     } catch {
       continue;
     }
     const packedAt = fs.statSync(json).mtimeMs;
+    // Under `atlas.shipScale` an atlas holds the finals resampled from the group's scale. The expected
+    // scale comes from the config and not from the atlas, so an atlas packed at an old scale is reported.
+    const group = file.slice(0, -'.json'.length);
+    const { groupScale, shipScale } = shipScaleOf(config.atlas, group);
+    const factor = shipScale / groupScale;
     for (const [frame, data] of Object.entries(doc.frames ?? {})) {
       const final = finals.get(frame);
       if (!final || !fs.existsSync(final.file)) continue;
       const shipped = data.sourceSize ?? { w: data.frame?.w ?? 0, h: data.frame?.h ?? 0 };
-      const size = pngSize(final.file);
-      if (!size) continue;
+      const made = pngSize(final.file);
+      if (!made) continue;
+      const size = factor === 1 ? made : { w: shipSide(made.w, factor), h: shipSide(made.h, factor) };
       const atlas = file.slice(0, -'.json'.length);
-      if (size.w !== shipped.w || size.h !== shipped.h) out.push({ atlas, frame, target: final.target, reason: 'size', shipped, final: size });
+      // A split part is resampled on its base's px grid (`resampleInputs`), so each side may round 1 px apart.
+      const slack = factor !== 1 && data.part ? 1 : 0;
+      if (Math.abs(size.w - shipped.w) > slack || Math.abs(size.h - shipped.h) > slack) out.push({ atlas, frame, target: final.target, reason: 'size', shipped, final: size });
       else if (fs.statSync(final.file).mtimeMs > packedAt + 1000) out.push({ atlas, frame, target: final.target, reason: 'newer', shipped, final: size });
     }
   }

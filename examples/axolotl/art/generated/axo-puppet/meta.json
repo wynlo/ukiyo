@@ -1,0 +1,797 @@
+{
+  "target": "axo-puppet",
+  "compose": "puppet",
+  "kind": "character",
+  "game": "pet",
+  "warnings": [],
+  "assets": {
+    "body": {
+      "name": "body",
+      "status": "pending",
+      "references": [
+        {
+          "n": 1,
+          "id": "axo/axo",
+          "path": "art/generated/axo-puppet/base-character.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "0757ca45ff0af420"
+        }
+      ],
+      "registration": {
+        "iou": 0.627,
+        "scale": 1.2243,
+        "coverage": 0.36
+      },
+      "width": 564,
+      "height": 578,
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 564,
+        "height": 578
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "part": {
+        "base": "axo-puppet/body",
+        "baseWidth": 564,
+        "baseHeight": 578,
+        "x": 0,
+        "y": 0,
+        "joint": {
+          "x": 282,
+          "y": 576
+        },
+        "z": 0,
+        "role": "plate",
+        "animations": {
+          "idle": {
+            "durationMs": 1400,
+            "loop": true,
+            "keys": {
+              "body": [
+                {
+                  "t": 0,
+                  "a": -2
+                },
+                {
+                  "t": 350,
+                  "dy": -11.5
+                },
+                {
+                  "t": 700,
+                  "a": 2
+                },
+                {
+                  "t": 1050,
+                  "dy": -11.5
+                },
+                {
+                  "t": 1400,
+                  "a": -2
+                }
+              ],
+              "tail": [
+                {
+                  "t": 0,
+                  "a": 8
+                },
+                {
+                  "t": 350,
+                  "sy": 0.9
+                },
+                {
+                  "t": 700,
+                  "a": -8
+                },
+                {
+                  "t": 1050,
+                  "sy": 0.9
+                },
+                {
+                  "t": 1400,
+                  "a": 8
+                }
+              ],
+              "left-leg": [
+                {
+                  "t": 0,
+                  "a": -8
+                },
+                {
+                  "t": 350,
+                  "a": 18
+                },
+                {
+                  "t": 700,
+                  "a": -8
+                },
+                {
+                  "t": 1050,
+                  "a": 18
+                },
+                {
+                  "t": 1400,
+                  "a": -8
+                }
+              ],
+              "right-leg": [
+                {
+                  "t": 0,
+                  "a": -18
+                },
+                {
+                  "t": 350,
+                  "a": 8
+                },
+                {
+                  "t": 700,
+                  "a": -18
+                },
+                {
+                  "t": 1050,
+                  "a": 8
+                },
+                {
+                  "t": 1400,
+                  "a": -18
+                }
+              ],
+              "left-arm": [
+                {
+                  "t": 0,
+                  "a": 10
+                },
+                {
+                  "t": 350,
+                  "a": -8
+                },
+                {
+                  "t": 700,
+                  "a": 10
+                },
+                {
+                  "t": 1050,
+                  "a": -8
+                },
+                {
+                  "t": 1400,
+                  "a": 10
+                }
+              ],
+              "right-arm": [
+                {
+                  "t": 0,
+                  "a": 8
+                },
+                {
+                  "t": 350,
+                  "a": -10
+                },
+                {
+                  "t": 700,
+                  "a": 8
+                },
+                {
+                  "t": 1050,
+                  "a": -10
+                },
+                {
+                  "t": 1400,
+                  "a": 8
+                }
+              ],
+              "left-gills": [
+                {
+                  "t": 0,
+                  "a": -4
+                },
+                {
+                  "t": 700,
+                  "a": 5
+                },
+                {
+                  "t": 1400,
+                  "a": -4
+                }
+              ],
+              "right-gills": [
+                {
+                  "t": 0,
+                  "a": 4
+                },
+                {
+                  "t": 700,
+                  "a": -5
+                },
+                {
+                  "t": 1400,
+                  "a": 4
+                }
+              ]
+            }
+          },
+          "wave": {
+            "durationMs": 1600,
+            "loop": false,
+            "keys": {
+              "body": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 250,
+                  "a": -5
+                },
+                {
+                  "t": 1300,
+                  "a": -5
+                },
+                {
+                  "t": 1600
+                }
+              ],
+              "tail": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 400,
+                  "a": 10
+                },
+                {
+                  "t": 900,
+                  "a": -10
+                },
+                {
+                  "t": 1600
+                }
+              ],
+              "right-arm": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 250,
+                  "a": -38
+                },
+                {
+                  "t": 500,
+                  "a": -8
+                },
+                {
+                  "t": 750,
+                  "a": -38
+                },
+                {
+                  "t": 1000,
+                  "a": -8
+                },
+                {
+                  "t": 1250,
+                  "a": -38
+                },
+                {
+                  "t": 1600
+                }
+              ],
+              "left-gills": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 300,
+                  "a": 8
+                },
+                {
+                  "t": 1600
+                }
+              ],
+              "right-gills": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 300,
+                  "a": -8
+                },
+                {
+                  "t": 1600
+                }
+              ]
+            }
+          },
+          "happy": {
+            "durationMs": 900,
+            "loop": false,
+            "keys": {
+              "body": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 150,
+                  "sx": 1.06,
+                  "sy": 0.92
+                },
+                {
+                  "t": 400,
+                  "dy": -68.8,
+                  "sx": 0.96,
+                  "sy": 1.05
+                },
+                {
+                  "t": 700,
+                  "sx": 1.05,
+                  "sy": 0.94
+                },
+                {
+                  "t": 900
+                }
+              ],
+              "tail": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 400,
+                  "sy": 1.15
+                },
+                {
+                  "t": 700,
+                  "sy": 0.85
+                },
+                {
+                  "t": 900
+                }
+              ],
+              "left-leg": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 400,
+                  "a": 25
+                },
+                {
+                  "t": 900
+                }
+              ],
+              "right-leg": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 400,
+                  "a": -25
+                },
+                {
+                  "t": 900
+                }
+              ],
+              "left-arm": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 400,
+                  "a": 36
+                },
+                {
+                  "t": 900
+                }
+              ],
+              "right-arm": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 400,
+                  "a": -36
+                },
+                {
+                  "t": 900
+                }
+              ],
+              "left-gills": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 400,
+                  "a": 12
+                },
+                {
+                  "t": 900
+                }
+              ],
+              "right-gills": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 400,
+                  "a": -12
+                },
+                {
+                  "t": 900
+                }
+              ]
+            }
+          }
+        }
+      },
+      "builtOn": "093433a797d8a9a0"
+    },
+    "tail": {
+      "name": "tail",
+      "status": "pending",
+      "references": [
+        {
+          "n": 1,
+          "id": "axo/axo",
+          "path": "art/generated/axo-puppet/base-marker.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "cd8d3425cda9b2a1"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/axo-puppet/base-character.png",
+          "role": "character",
+          "source": "explicit",
+          "sha256": "0757ca45ff0af420"
+        }
+      ],
+      "width": 128,
+      "height": 227,
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 128,
+        "height": 227
+      },
+      "anchor": {
+        "x": 0.5078125,
+        "y": 0.27312775330396477
+      },
+      "part": {
+        "base": "axo-puppet/body",
+        "baseWidth": 564,
+        "baseHeight": 578,
+        "x": 217,
+        "y": 516,
+        "joint": {
+          "x": 63.5,
+          "y": 52
+        },
+        "z": -2,
+        "role": "piece",
+        "parent": "body"
+      },
+      "builtOn": "093433a797d8a9a0",
+      "builtBody": "f4c26770f705e01d"
+    },
+    "left-leg": {
+      "name": "left-leg",
+      "status": "pending",
+      "references": [
+        {
+          "n": 1,
+          "id": "axo/axo",
+          "path": "art/generated/axo-puppet/base-marker.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "cd8d3425cda9b2a1"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/axo-puppet/base-character.png",
+          "role": "character",
+          "source": "explicit",
+          "sha256": "0757ca45ff0af420"
+        }
+      ],
+      "width": 129,
+      "height": 134,
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 129,
+        "height": 134
+      },
+      "anchor": {
+        "x": 1.426356589147287,
+        "y": 0.7089552238805971
+      },
+      "part": {
+        "base": "axo-puppet/body",
+        "baseWidth": 564,
+        "baseHeight": 578,
+        "x": 98,
+        "y": 483,
+        "joint": {
+          "x": 85.5,
+          "y": 42.5
+        },
+        "z": -1,
+        "role": "piece",
+        "parent": "body"
+      },
+      "builtOn": "093433a797d8a9a0",
+      "builtBody": "f4c26770f705e01d"
+    },
+    "right-leg": {
+      "name": "right-leg",
+      "status": "pending",
+      "references": [
+        {
+          "n": 1,
+          "id": "axo/axo",
+          "path": "art/generated/axo-puppet/base-marker.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "cd8d3425cda9b2a1"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/axo-puppet/base-character.png",
+          "role": "character",
+          "source": "explicit",
+          "sha256": "0757ca45ff0af420"
+        }
+      ],
+      "width": 127,
+      "height": 134,
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 127,
+        "height": 134
+      },
+      "anchor": {
+        "x": -0.4251968503937008,
+        "y": 0.7089552238805971
+      },
+      "part": {
+        "base": "axo-puppet/body",
+        "baseWidth": 564,
+        "baseHeight": 578,
+        "x": 336,
+        "y": 483,
+        "joint": {
+          "x": 42.5,
+          "y": 42.5
+        },
+        "z": -1,
+        "role": "piece",
+        "parent": "body"
+      },
+      "builtOn": "093433a797d8a9a0",
+      "builtBody": "f4c26770f705e01d"
+    },
+    "left-arm": {
+      "name": "left-arm",
+      "status": "pending",
+      "references": [
+        {
+          "n": 1,
+          "id": "axo/axo",
+          "path": "art/generated/axo-puppet/base-marker.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "cd8d3425cda9b2a1"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/axo-puppet/base-character.png",
+          "role": "character",
+          "source": "explicit",
+          "sha256": "0757ca45ff0af420"
+        }
+      ],
+      "width": 155,
+      "height": 124,
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 155,
+        "height": 124
+      },
+      "anchor": {
+        "x": 1.4451612903225806,
+        "y": 1.8387096774193548
+      },
+      "part": {
+        "base": "axo-puppet/body",
+        "baseWidth": 564,
+        "baseHeight": 578,
+        "x": 58,
+        "y": 350,
+        "joint": {
+          "x": 109.5,
+          "y": 45
+        },
+        "z": -1,
+        "role": "piece",
+        "parent": "body"
+      },
+      "builtOn": "093433a797d8a9a0",
+      "builtBody": "f4c26770f705e01d"
+    },
+    "right-arm": {
+      "name": "right-arm",
+      "status": "pending",
+      "references": [
+        {
+          "n": 1,
+          "id": "axo/axo",
+          "path": "art/generated/axo-puppet/base-marker.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "cd8d3425cda9b2a1"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/axo-puppet/base-character.png",
+          "role": "character",
+          "source": "explicit",
+          "sha256": "0757ca45ff0af420"
+        }
+      ],
+      "width": 153,
+      "height": 125,
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 153,
+        "height": 125
+      },
+      "anchor": {
+        "x": -0.4444444444444444,
+        "y": 1.832
+      },
+      "part": {
+        "base": "axo-puppet/body",
+        "baseWidth": 564,
+        "baseHeight": 578,
+        "x": 350,
+        "y": 349,
+        "joint": {
+          "x": 45,
+          "y": 46.5
+        },
+        "z": -1,
+        "role": "piece",
+        "parent": "body"
+      },
+      "builtOn": "093433a797d8a9a0",
+      "builtBody": "f4c26770f705e01d"
+    },
+    "left-gills": {
+      "name": "left-gills",
+      "status": "pending",
+      "references": [
+        {
+          "n": 1,
+          "id": "axo/axo",
+          "path": "art/generated/axo-puppet/base-marker.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "cd8d3425cda9b2a1"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/axo-puppet/base-character.png",
+          "role": "character",
+          "source": "explicit",
+          "sha256": "0757ca45ff0af420"
+        }
+      ],
+      "width": 241,
+      "height": 352,
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 241,
+        "height": 352
+      },
+      "anchor": {
+        "x": 1.7759336099585061,
+        "y": 1.71875
+      },
+      "part": {
+        "base": "axo-puppet/body",
+        "baseWidth": 564,
+        "baseHeight": 578,
+        "x": -146,
+        "y": -27,
+        "joint": {
+          "x": 175.0433502893065,
+          "y": 201.58408355536517
+        },
+        "z": -1,
+        "role": "piece",
+        "parent": "body"
+      },
+      "builtOn": "093433a797d8a9a0",
+      "builtBody": "f4c26770f705e01d"
+    },
+    "right-gills": {
+      "name": "right-gills",
+      "status": "pending",
+      "references": [
+        {
+          "n": 1,
+          "id": "axo/axo",
+          "path": "art/generated/axo-puppet/base-marker.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "cd8d3425cda9b2a1"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/axo-puppet/base-character.png",
+          "role": "character",
+          "source": "explicit",
+          "sha256": "0757ca45ff0af420"
+        }
+      ],
+      "width": 241,
+      "height": 352,
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 241,
+        "height": 352
+      },
+      "anchor": {
+        "x": -0.7717842323651453,
+        "y": 1.71875
+      },
+      "part": {
+        "base": "axo-puppet/body",
+        "baseWidth": 564,
+        "baseHeight": 578,
+        "x": 468,
+        "y": -27,
+        "joint": {
+          "x": 65.43849097904604,
+          "y": 199.95476269736207
+        },
+        "z": -1,
+        "role": "piece",
+        "parent": "body"
+      },
+      "builtOn": "093433a797d8a9a0",
+      "builtBody": "f4c26770f705e01d"
+    }
+  },
+  "marker": "#9BE800",
+  "prompt": "## body\nTASK:\nRedraw the attached character EXACTLY, with one change: remove these parts of it:\n- the tail that hangs below the body, with its coral fin\n- the leg at the left side of the image\n- the leg at the right side of the image\n- the arm at the left side of the image\n- the arm at the right side of the image\n- the three coral gill stalks at the left side of the image\n- the three coral gill stalks at the right side of the image\n\nThe attached image is a cute lilac baby axolotl with a wide head, coral gills and a cream belly.\n\nRULES:\n- Keep the head, the face, the body, the clothes and everything else exactly the same: shape, size, position, colours, shading and camera. Do not move, resize, rotate or redesign anything.\n- Where a removed part covered the body, continue the body and its clothes behind it in the same style, as one smooth closed shape. Leave no stump, hole, socket, cut line or shadow of the removed part.\n- Where a removed part was next to the body, show only the background.\n- Keep the solid flat background #00FF00.\n- No text, no labels, no second character, no new items.\n\nSTYLE:\nSTYLE LOCK: Soft lineless art for a cute virtual pet game.\n\nPRIMARY GOAL: A plush, squishy pet with a readable face and short limbs that can move separately.\n\nEDGES: No outlines. Every form is opaque and has a clean edge.\n\nPALETTE:\nLilac #B9A2F2 (fill), Lilac Shade #9179DB (shade), Cream #FFF1DF (fill), Coral #FF8FA0 (fill), Coral Shade #E56A84 (shade), Plum #4A2C4F (fill)\n\nSHAPE LANGUAGE:\ncutesy chibi proportions, big head, small body, short stubby limbs, rounded everything, simple clean silhouettes\n\nRENDERING RULES:\n- no outlines\n- opaque solid forms with crisp clean edges\n- one gentle gradient per form\n- crisp high-resolution raster\n\nFINAL CHECK:\nThe same character in the same place, with only the listed parts removed. The body is whole, smooth and closed.\n\n## tail\nTASK:\nRedraw the attached image EXACTLY, and add one part of the character: the tail that hangs below the body, with its coral fin.\n\nImage 1 is the body of a cute lilac baby axolotl with a wide head, coral gills and a cream belly, drawn in shades of the marker colour #9BE800. The character reference image shows the finished character in the same place and at the same size.\n\nRULES:\n- Keep the body's shape, size, position and camera exactly the same, and keep it in the same marker shades, with its edges. Do not move, resize, rotate or recolour it.\n- Draw the tail that hangs below the body, with its coral fin in the place, pose, size and proportions it has on the finished character, with the finished character's real colours. Small limbs stay small. Do not make the part longer, thicker or more detailed.\n- The part grows out of the body. Its root lies OVER the marker body with a soft rounded end, and overlaps it by about the width of the part. Draw the whole part in front of the body, also where the finished character hides it.\n- The root has the same colour and shading as the part itself. No flat cut end, no ball joint, no socket, no seam line and no gap at the body.\n- Add only this part. The character's other missing parts stay missing.\n- Cast no shadow of the part on the body.\n- No outlines: no outlines; forms are separated by colour and soft shading.\n- Keep the solid flat background #00FF00. The new part may not use a colour close to it or to #9BE800.\n- No text, no labels, no second character, no extra props.\n\nSTYLE:\nSTYLE LOCK: Soft lineless art for a cute virtual pet game.\n\nPRIMARY GOAL: A plush, squishy pet with a readable face and short limbs that can move separately.\n\nEDGES: No outlines. Every form is opaque and has a clean edge.\n\nPALETTE:\nLilac #B9A2F2 (fill), Lilac Shade #9179DB (shade), Cream #FFF1DF (fill), Coral #FF8FA0 (fill), Coral Shade #E56A84 (shade), Plum #4A2C4F (fill)\n\nSHAPE LANGUAGE:\ncutesy chibi proportions, big head, small body, short stubby limbs, rounded everything, simple clean silhouettes\n\nRENDERING RULES:\n- no outlines\n- opaque solid forms with crisp clean edges\n- one gentle gradient per form\n- crisp high-resolution raster\n\nFINAL CHECK:\nSame body, same place, same marker shades, with exactly one added part: the tail that hangs below the body, with its coral fin, as on the finished character.\n\n## left-leg\nTASK:\nRedraw the attached image EXACTLY, and add one part of the character: the leg at the left side of the image.\n\nImage 1 is the body of a cute lilac baby axolotl with a wide head, coral gills and a cream belly, drawn in shades of the marker colour #9BE800. The character reference image shows the finished character in the same place and at the same size.\n\nRULES:\n- Keep the body's shape, size, position and camera exactly the same, and keep it in the same marker shades, with its edges. Do not move, resize, rotate or recolour it.\n- Draw the leg at the left side of the image in the place, pose, size and proportions it has on the finished character, with the finished character's real colours. Small limbs stay small. Do not make the part longer, thicker or more detailed.\n- The part grows out of the body. Its root lies OVER the marker body with a soft rounded end, and overlaps it by about the width of the part. Draw the whole part in front of the body, also where the finished character hides it.\n- The root has the same colour and shading as the part itself. No flat cut end, no ball joint, no socket, no seam line and no gap at the body.\n- Add only this part. The character's other missing parts stay missing.\n- Cast no shadow of the part on the body.\n- No outlines: no outlines; forms are separated by colour and soft shading.\n- Keep the solid flat background #00FF00. The new part may not use a colour close to it or to #9BE800.\n- No text, no labels, no second character, no extra props.\n\nSTYLE:\nSTYLE LOCK: Soft lineless art for a cute virtual pet game.\n\nPRIMARY GOAL: A plush, squishy pet with a readable face and short limbs that can move separately.\n\nEDGES: No outlines. Every form is opaque and has a clean edge.\n\nPALETTE:\nLilac #B9A2F2 (fill), Lilac Shade #9179DB (shade), Cream #FFF1DF (fill), Coral #FF8FA0 (fill), Coral Shade #E56A84 (shade), Plum #4A2C4F (fill)\n\nSHAPE LANGUAGE:\ncutesy chibi proportions, big head, small body, short stubby limbs, rounded everything, simple clean silhouettes\n\nRENDERING RULES:\n- no outlines\n- opaque solid forms with crisp clean edges\n- one gentle gradient per form\n- crisp high-resolution raster\n\nFINAL CHECK:\nSame body, same place, same marker shades, with exactly one added part: the leg at the left side of the image, as on the finished character.\n\n## right-leg\nTASK:\nRedraw the attached image EXACTLY, and add one part of the character: the leg at the right side of the image.\n\nImage 1 is the body of a cute lilac baby axolotl with a wide head, coral gills and a cream belly, drawn in shades of the marker colour #9BE800. The character reference image shows the finished character in the same place and at the same size.\n\nRULES:\n- Keep the body's shape, size, position and camera exactly the same, and keep it in the same marker shades, with its edges. Do not move, resize, rotate or recolour it.\n- Draw the leg at the right side of the image in the place, pose, size and proportions it has on the finished character, with the finished character's real colours. Small limbs stay small. Do not make the part longer, thicker or more detailed.\n- The part grows out of the body. Its root lies OVER the marker body with a soft rounded end, and overlaps it by about the width of the part. Draw the whole part in front of the body, also where the finished character hides it.\n- The root has the same colour and shading as the part itself. No flat cut end, no ball joint, no socket, no seam line and no gap at the body.\n- Add only this part. The character's other missing parts stay missing.\n- Cast no shadow of the part on the body.\n- No outlines: no outlines; forms are separated by colour and soft shading.\n- Keep the solid flat background #00FF00. The new part may not use a colour close to it or to #9BE800.\n- No text, no labels, no second character, no extra props.\n\nSTYLE:\nSTYLE LOCK: Soft lineless art for a cute virtual pet game.\n\nPRIMARY GOAL: A plush, squishy pet with a readable face and short limbs that can move separately.\n\nEDGES: No outlines. Every form is opaque and has a clean edge.\n\nPALETTE:\nLilac #B9A2F2 (fill), Lilac Shade #9179DB (shade), Cream #FFF1DF (fill), Coral #FF8FA0 (fill), Coral Shade #E56A84 (shade), Plum #4A2C4F (fill)\n\nSHAPE LANGUAGE:\ncutesy chibi proportions, big head, small body, short stubby limbs, rounded everything, simple clean silhouettes\n\nRENDERING RULES:\n- no outlines\n- opaque solid forms with crisp clean edges\n- one gentle gradient per form\n- crisp high-resolution raster\n\nFINAL CHECK:\nSame body, same place, same marker shades, with exactly one added part: the leg at the right side of the image, as on the finished character.\n\n## left-arm\nTASK:\nRedraw the attached image EXACTLY, and add one part of the character: the arm at the left side of the image.\n\nImage 1 is the body of a cute lilac baby axolotl with a wide head, coral gills and a cream belly, drawn in shades of the marker colour #9BE800. The character reference image shows the finished character in the same place and at the same size.\n\nRULES:\n- Keep the body's shape, size, position and camera exactly the same, and keep it in the same marker shades, with its edges. Do not move, resize, rotate or recolour it.\n- Draw the arm at the left side of the image in the place, pose, size and proportions it has on the finished character, with the finished character's real colours. Small limbs stay small. Do not make the part longer, thicker or more detailed.\n- The part grows out of the body. Its root lies OVER the marker body with a soft rounded end, and overlaps it by about the width of the part. Draw the whole part in front of the body, also where the finished character hides it.\n- The root has the same colour and shading as the part itself. No flat cut end, no ball joint, no socket, no seam line and no gap at the body.\n- Add only this part. The character's other missing parts stay missing.\n- Cast no shadow of the part on the body.\n- No outlines: no outlines; forms are separated by colour and soft shading.\n- Keep the solid flat background #00FF00. The new part may not use a colour close to it or to #9BE800.\n- No text, no labels, no second character, no extra props.\n\nSTYLE:\nSTYLE LOCK: Soft lineless art for a cute virtual pet game.\n\nPRIMARY GOAL: A plush, squishy pet with a readable face and short limbs that can move separately.\n\nEDGES: No outlines. Every form is opaque and has a clean edge.\n\nPALETTE:\nLilac #B9A2F2 (fill), Lilac Shade #9179DB (shade), Cream #FFF1DF (fill), Coral #FF8FA0 (fill), Coral Shade #E56A84 (shade), Plum #4A2C4F (fill)\n\nSHAPE LANGUAGE:\ncutesy chibi proportions, big head, small body, short stubby limbs, rounded everything, simple clean silhouettes\n\nRENDERING RULES:\n- no outlines\n- opaque solid forms with crisp clean edges\n- one gentle gradient per form\n- crisp high-resolution raster\n\nFINAL CHECK:\nSame body, same place, same marker shades, with exactly one added part: the arm at the left side of the image, as on the finished character.\n\n## right-arm\nTASK:\nRedraw the attached image EXACTLY, and add one part of the character: the arm at the right side of the image.\n\nImage 1 is the body of a cute lilac baby axolotl with a wide head, coral gills and a cream belly, drawn in shades of the marker colour #9BE800. The character reference image shows the finished character in the same place and at the same size.\n\nRULES:\n- Keep the body's shape, size, position and camera exactly the same, and keep it in the same marker shades, with its edges. Do not move, resize, rotate or recolour it.\n- Draw the arm at the right side of the image in the place, pose, size and proportions it has on the finished character, with the finished character's real colours. Small limbs stay small. Do not make the part longer, thicker or more detailed.\n- The part grows out of the body. Its root lies OVER the marker body with a soft rounded end, and overlaps it by about the width of the part. Draw the whole part in front of the body, also where the finished character hides it.\n- The root has the same colour and shading as the part itself. No flat cut end, no ball joint, no socket, no seam line and no gap at the body.\n- Add only this part. The character's other missing parts stay missing.\n- Cast no shadow of the part on the body.\n- No outlines: no outlines; forms are separated by colour and soft shading.\n- Keep the solid flat background #00FF00. The new part may not use a colour close to it or to #9BE800.\n- No text, no labels, no second character, no extra props.\n\nSTYLE:\nSTYLE LOCK: Soft lineless art for a cute virtual pet game.\n\nPRIMARY GOAL: A plush, squishy pet with a readable face and short limbs that can move separately.\n\nEDGES: No outlines. Every form is opaque and has a clean edge.\n\nPALETTE:\nLilac #B9A2F2 (fill), Lilac Shade #9179DB (shade), Cream #FFF1DF (fill), Coral #FF8FA0 (fill), Coral Shade #E56A84 (shade), Plum #4A2C4F (fill)\n\nSHAPE LANGUAGE:\ncutesy chibi proportions, big head, small body, short stubby limbs, rounded everything, simple clean silhouettes\n\nRENDERING RULES:\n- no outlines\n- opaque solid forms with crisp clean edges\n- one gentle gradient per form\n- crisp high-resolution raster\n\nFINAL CHECK:\nSame body, same place, same marker shades, with exactly one added part: the arm at the right side of the image, as on the finished character.\n\n## left-gills\nTASK:\nRedraw the attached image EXACTLY, and add one part of the character: the three coral gill stalks at the left side of the image.\n\nImage 1 is the body of a cute lilac baby axolotl with a wide head, coral gills and a cream belly, drawn in shades of the marker colour #9BE800. The character reference image shows the finished character in the same place and at the same size.\n\nRULES:\n- Keep the body's shape, size, position and camera exactly the same, and keep it in the same marker shades, with its edges. Do not move, resize, rotate or recolour it.\n- Draw the three coral gill stalks at the left side of the image in the place, pose, size and proportions it has on the finished character, with the finished character's real colours. Small limbs stay small. Do not make the part longer, thicker or more detailed.\n- The part grows out of the body. Its root lies OVER the marker body with a soft rounded end, and overlaps it by about the width of the part. Draw the whole part in front of the body, also where the finished character hides it.\n- The root has the same colour and shading as the part itself. No flat cut end, no ball joint, no socket, no seam line and no gap at the body.\n- Add only this part. The character's other missing parts stay missing.\n- Cast no shadow of the part on the body.\n- No outlines: no outlines; forms are separated by colour and soft shading.\n- Keep the solid flat background #00FF00. The new part may not use a colour close to it or to #9BE800.\n- No text, no labels, no second character, no extra props.\n\nSTYLE:\nSTYLE LOCK: Soft lineless art for a cute virtual pet game.\n\nPRIMARY GOAL: A plush, squishy pet with a readable face and short limbs that can move separately.\n\nEDGES: No outlines. Every form is opaque and has a clean edge.\n\nPALETTE:\nLilac #B9A2F2 (fill), Lilac Shade #9179DB (shade), Cream #FFF1DF (fill), Coral #FF8FA0 (fill), Coral Shade #E56A84 (shade), Plum #4A2C4F (fill)\n\nSHAPE LANGUAGE:\ncutesy chibi proportions, big head, small body, short stubby limbs, rounded everything, simple clean silhouettes\n\nRENDERING RULES:\n- no outlines\n- opaque solid forms with crisp clean edges\n- one gentle gradient per form\n- crisp high-resolution raster\n\nFINAL CHECK:\nSame body, same place, same marker shades, with exactly one added part: the three coral gill stalks at the left side of the image, as on the finished character.\n\n## right-gills\nTASK:\nRedraw the attached image EXACTLY, and add one part of the character: the three coral gill stalks at the right side of the image.\n\nImage 1 is the body of a cute lilac baby axolotl with a wide head, coral gills and a cream belly, drawn in shades of the marker colour #9BE800. The character reference image shows the finished character in the same place and at the same size.\n\nRULES:\n- Keep the body's shape, size, position and camera exactly the same, and keep it in the same marker shades, with its edges. Do not move, resize, rotate or recolour it.\n- Draw the three coral gill stalks at the right side of the image in the place, pose, size and proportions it has on the finished character, with the finished character's real colours. Small limbs stay small. Do not make the part longer, thicker or more detailed.\n- The part grows out of the body. Its root lies OVER the marker body with a soft rounded end, and overlaps it by about the width of the part. Draw the whole part in front of the body, also where the finished character hides it.\n- The root has the same colour and shading as the part itself. No flat cut end, no ball joint, no socket, no seam line and no gap at the body.\n- Add only this part. The character's other missing parts stay missing.\n- Cast no shadow of the part on the body.\n- No outlines: no outlines; forms are separated by colour and soft shading.\n- Keep the solid flat background #00FF00. The new part may not use a colour close to it or to #9BE800.\n- No text, no labels, no second character, no extra props.\n\nSTYLE:\nSTYLE LOCK: Soft lineless art for a cute virtual pet game.\n\nPRIMARY GOAL: A plush, squishy pet with a readable face and short limbs that can move separately.\n\nEDGES: No outlines. Every form is opaque and has a clean edge.\n\nPALETTE:\nLilac #B9A2F2 (fill), Lilac Shade #9179DB (shade), Cream #FFF1DF (fill), Coral #FF8FA0 (fill), Coral Shade #E56A84 (shade), Plum #4A2C4F (fill)\n\nSHAPE LANGUAGE:\ncutesy chibi proportions, big head, small body, short stubby limbs, rounded everything, simple clean silhouettes\n\nRENDERING RULES:\n- no outlines\n- opaque solid forms with crisp clean edges\n- one gentle gradient per form\n- crisp high-resolution raster\n\nFINAL CHECK:\nSame body, same place, same marker shades, with exactly one added part: the three coral gill stalks at the right side of the image, as on the finished character.",
+  "promptVersion": "v1",
+  "drawnFrom": "672851253e0cd57e",
+  "references": [
+    {
+      "n": 1,
+      "id": "axo/axo",
+      "path": "art/generated/axo-puppet/base-marker.png",
+      "role": "input",
+      "source": "edit",
+      "sha256": "cd8d3425cda9b2a1"
+    },
+    {
+      "n": 2,
+      "path": "art/generated/axo-puppet/base-character.png",
+      "role": "character",
+      "source": "explicit",
+      "sha256": "0757ca45ff0af420"
+    }
+  ],
+  "generatedAt": "2026-12-19T16:43:34.642Z",
+  "provider": "codex",
+  "finalScale": 3
+}

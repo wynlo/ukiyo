@@ -59,6 +59,8 @@ type ReviewTarget = {
   kind: string;
   generatedAt?: string;
   raw: string | null;
+  /** Puppet targets: the approved character, the rest pose, and the limbs turned each way (`registered/joints.png`). */
+  joints: string | null;
   warnings: string[];
   prompt?: string;
   tint?: string;
@@ -98,6 +100,7 @@ function snapshot(project: Served): ReviewTarget[] {
       kind: target.kind,
       generatedAt: meta.generatedAt,
       raw: fs.existsSync(raw) ? `${prefix}/file/${target.target}/raw.png` : null,
+      joints: target.compose === 'puppet' && fs.existsSync(path.join(config.outDir, target.target, 'registered', 'joints.png')) ? `${prefix}/file/${target.target}/registered/joints.png` : null,
       warnings: meta.warnings,
       prompt: meta.prompt,
       tint: target.tint,
@@ -234,6 +237,8 @@ export function applyPlanChange(config: ResolvedConfig, manifest: Manifest, chan
 export function applyChange(config: ResolvedConfig, manifest: Manifest, change: ReviewChange): void {
   const target = manifest.find((t) => t.target === change.target);
   if (!target) throw new Error(`Unknown target ${change.target}`);
+  // The name becomes a file path, so it is checked before anything is removed.
+  if (!assetNames(target).includes(change.asset)) throw new Error(`Unknown asset ${change.asset} in ${change.target}`);
   protectApproved(config, target);
   if (change.redo) {
     removeOutputs(config, target, change.asset);
@@ -693,6 +698,7 @@ function renderDetail() {
         h('figcaption', { class: r.changed ? 'warn' : 'muted' }, r.n + '. ' + r.role + ' · ' + (r.id || r.path.split('/').pop()))))) : null,
     t.warnings.length ? h('p', { class: 'warn' }, t.warnings.join(' ')) : null,
     stripPlayer(t, p),
+    jointsView(t),
     rawView(t, a),
     t.prompt ? h('details', {}, h('summary', {}, 'prompt'), h('pre', {}, t.prompt)) : null,
     h('p', { class: 'muted keys' }, h('kbd', {}, 'j'), ' ', h('kbd', {}, 'k'), ' next, previous · ', h('kbd', {}, 'a'), ' approve · ', h('kbd', {}, 'x'), ' reject · ', h('kbd', {}, 'u'), ' reset · ', h('kbd', {}, 'n'), ' note · ', h('kbd', {}, 'esc'), ' close'),
@@ -896,6 +902,10 @@ function stripPlayer(t, p) {
   }, 1000 / 6);
   return h('div', { class: 'strip' }, h('span', { class: 'muted' }, 'strip at 6 fps, 2x:'), play);
 }
+function jointsView(t) {
+  if (!t.joints) return null;
+  return h('figure', { class: 'raw', style: 'margin:8px 0 0' }, h('img', { src: t.joints }), h('figcaption', { class: 'muted' }, 'Approved character, rest pose, limbs turned 25 degrees each way. Check for gaps at the joints.'));
+}
 function rawView(t, only) {
   if (!t.raw) return null;
   const img = h('img', { src: t.raw });
@@ -1056,6 +1066,20 @@ function readBody(req: http.IncomingMessage): Promise<string> {
   });
 }
 
+/**
+ * Why a request is refused, or null. The server has no login, so a page of
+ * another site must not reach it: the Host check stops DNS rebinding, and the
+ * Origin and Content-Type checks stop cross-site POST requests.
+ */
+function refuse(req: http.IncomingMessage): { status: number; error: string } | null {
+  const host = req.headers.host ?? '';
+  if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/i.test(host)) return { status: 403, error: 'unknown host' };
+  if (req.method !== 'POST') return null;
+  if (req.headers.origin !== undefined && req.headers.origin.toLowerCase() !== `http://${host.toLowerCase()}`) return { status: 403, error: 'cross-origin request' };
+  if (!/^application\/json\s*(;|$)/i.test(req.headers['content-type'] ?? '')) return { status: 415, error: 'the body must be application/json' };
+  return null;
+}
+
 function sendFile(res: http.ServerResponse, file: string, type: string): void {
   res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
   fs.createReadStream(file).pipe(res);
@@ -1087,8 +1111,14 @@ export function startReviewServer(projects: ReviewProject[], port: number, onCha
   });
 
   const server = http.createServer(async (req, res) => {
-    const url = new URL(req.url ?? '/', 'http://localhost');
     try {
+      const refused = refuse(req);
+      if (refused) {
+        res.writeHead(refused.status, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: refused.error }));
+        return;
+      }
+      const url = new URL(req.url ?? '/', 'http://localhost');
       if (req.method === 'GET' && url.pathname === '/') {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(PAGE);

@@ -151,6 +151,10 @@ folder).
   with joints, so lanterns and paper strips can move. `ukiyo plan` picks the
   pieces. Below: props from the examples at rest, in a gust of wind, then
   each one used. Motion is scaled up 5x.
+- **Characters with limbs.** A `puppet` target makes a moving character from
+  approved art with one image. It removes the limbs, cuts them from the
+  approved pixels, sets their joints, and adds preset clips such as `breathe`,
+  `swim` and `wave`.
 - **Rigged characters.** A `parts` target draws a character as separate
   parts: a round body, floating hands and feet, and each held item. Its `rig`
   places each part's joint on its parent, and its keyframed clips (`idle`,

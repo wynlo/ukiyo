@@ -34,6 +34,29 @@ boxes on `raw.png`.
 Raise `cutout.threshold` (102 → 130) or `cutout.feather` (1.5 → 2.5), keep
 `despill: true`, then `ukiyo cut <target> --force`.
 
+## Pink or purple seam inside the sprite
+
+A thin line of art colour mixed with the background (red beside magenta) sits
+inside the sprite, too far from the background to be keyed out. Raising
+`cutout.threshold` cuts holes instead. Set `cutout.unmix` on the target, then
+`ukiyo cut <target> --force`:
+
+```json
+"cutout": { "threshold": 150, "unmix": { "radius": 3, "minMix": 0.12, "maxMix": 0.85, "maxResidual": 24 } }
+```
+
+`unmix` is off by default. It repaints a solid pixel with a neighbour's colour
+when the pixel lies on the line from that colour to the background colour:
+
+- `radius`: neighbour search radius in px (default 3).
+- `minMix`, `maxMix`: the background share a blend may have (default 0.15 and
+  0.85). Lower `minMix` to catch faint seams.
+- `maxResidual`: the largest colour distance from that line (default 16).
+
+Pixels that a clean neighbour of nearly the same colour, or two clean
+neighbours of different colours, explain are left alone. Alpha does not
+change. The project `cutout.unmix` sets a default for every target.
+
 ## Part of the sprite was removed
 
 The subject contained a colour close to the background. Lower
@@ -44,6 +67,9 @@ The subject contained a colour close to the background. Lower
 
 Run `ukiyo animate <target> --force`. It regenerates every frame after the
 first as an edit of the first frame, so the design stays the same.
+
+If the body differs from the approved character, set `character` on the strip
+and generate it again.
 
 ## Frames jitter when played
 
@@ -71,3 +97,31 @@ or when nothing new was found.
   to a colour far from the item, or lower `diffThreshold`.
 - Body-coloured fringe in the overlay: raise `diffThreshold` (64 → 90).
 - Parts of the item missing where it covers the body: lower `diffThreshold`.
+
+## Puppet: warnings from `final`
+
+Open `registered/joints.png` first.
+
+- "drew the body again": the model changed the body. When limbs are cut from
+  the approved art, this is an error and the old finals stay. Run
+  `ukiyo gen --force <target>`. When every limb has `draw`, it is a warning, and
+  `final` uses the whole edit as the body.
+- "fits no limb": the body edit removed art that belongs to none of the limbs.
+  Add the limb to `limbs`, or redo the body.
+- "removed nothing": the limbs are still on the body. Make the `label` of each
+  limb more exact, then run `ukiyo gen --force <target>`.
+- "does not touch" or "hardly overlaps": a gap can show when the limb turns.
+  Redo the limb. If it is a floating hand, set `"floating": true`.
+- "lies almost fully over": set `joint`.
+- "does not match the approved body": the limb can have the wrong size. Redo it.
+- "not found": the body edit removed fewer areas than there are limbs. If two
+  limbs touch in the approved art, set a `cut` box on each. If another part
+  hides the limb, set `"draw": true`. If the limb is still on the body, redo
+  the body.
+- "may be swapped": the ids do not show which limb is which. Use `left-` and
+  `right-`, or set `cut`.
+- "does not show the body in the marker colour": the model drew the finished
+  character. Redo the limb, or remove `draw`.
+- Holes in a limb: its colour is close to the marker. Set `marker` to another
+  colour, or lower `diffThreshold`.
+- Marker colour on the edge of a limb: raise `diffThreshold`.

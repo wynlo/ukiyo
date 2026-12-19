@@ -51,7 +51,8 @@ for (const name of fs.readdirSync(root).sort()) {
     // Style reference sheets only anchor the look. They are not game art.
     if (t.target.endsWith('-style')) continue;
     // Split targets and rigged parts are drawn by scripts/multipart.ts.
-    if (t.compose === 'split' || (t.compose === 'parts' && t.rig)) continue;
+    // The parts of a puppet are skipped too: its base shows the whole character.
+    if (t.compose === 'split' || t.compose === 'puppet' || (t.compose === 'parts' && t.rig)) continue;
     const gen = path.join(dir, config.out, t.target);
     const finalDir = path.join(gen, 'final');
     if (!fs.existsSync(finalDir)) continue;

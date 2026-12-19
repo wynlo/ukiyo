@@ -15,7 +15,7 @@ import { targetDir } from './meta.js';
  *   output of its target (an asset that was renamed or removed).
  * - `intermediate` (only with `intermediates`): files that `ukiyo sheet` and
  *   `ukiyo final` write again: `sheet.png`, `sheet.html`, `plan-grid.png`,
- *   `registered/`.
+ *   `preview.html`, `registered/`.
  *
  * `raw.png`, `ref.png`, `frames/`, `meta.json` and `plan-labels.json` of a
  * manifest target are never moved: they cost a generation call to make again.
@@ -32,7 +32,7 @@ export type PruneEntry = {
 export type PruneOptions = { intermediates?: boolean };
 
 const STAGE_DIRS = ['cut', 'final', 'registered'] as const;
-const INTERMEDIATE_FILES = ['sheet.png', 'sheet.html', 'plan-grid.png'];
+const INTERMEDIATE_FILES = ['sheet.png', 'sheet.html', 'plan-grid.png', 'preview.html'];
 const IGNORED = new Set(['.DS_Store']);
 
 /** The names a target may have in `cut/`, `final/` and `registered/`. */
@@ -40,6 +40,8 @@ function knownNames(target: Target): Set<string> {
   const names = new Set(assetNames(target));
   // A split's `add` entries without `rest` are cut but never finalised: pieces come from them.
   if (target.compose === 'split') for (const entry of target.add) names.add(entry.id);
+  // The joint check of a puppet, in `registered/`.
+  if (target.compose === 'puppet') names.add('joints');
   return names;
 }
 

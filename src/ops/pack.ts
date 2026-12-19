@@ -30,6 +30,8 @@ export type PackOptions = {
   padding: number;
   maxSize: number;
   scale: number;
+  /** The scale the finals were made at, when `scale` is a resampled ship scale (`atlas.shipScale`). Written to `meta.masterScale`. */
+  masterScale?: number;
   quantize?: boolean;
   /** Power-of-two sheet size, for mipmaps on WebGL 1. */
   pot?: boolean;
@@ -73,6 +75,259 @@ type PhaserFrame = {
    */
   lights?: ReturnType<typeof atlasLights>;
 };
+
+/** A side of `px` resampled by `factor`: rounded, at least 1 px. */
+export function shipSide(px: number, factor: number): number {
+  return Math.max(1, Math.round(px * factor));
+}
+
+/** The scale a group ships at: `atlas.shipScale` for a group that packs at `atlas.scale`, else the group's own scale. */
+export function shipScaleOf(atlas: { scale: number; shipScale?: number; groupScale: Record<string, number> }, group: string): { groupScale: number; shipScale: number } {
+  const groupScale = atlas.groupScale[group] ?? atlas.scale;
+  const ships = atlas.shipScale !== undefined && groupScale === atlas.scale && atlas.shipScale < groupScale;
+  return { groupScale, shipScale: ships ? atlas.shipScale! : groupScale };
+}
+
+/** A px value scaled by `factor`, kept to 3 decimals so offsets stay sub-px exact. */
+const scaled = (value: number, factor: number) => Math.round(value * factor * 1000) / 1000;
+
+
+/**
+ * Resamples each input by `factor` (`shipScale / groupScale`) into `dir`
+ * and scales every px field to match: the size, the content box, the light
+ * points, `source`, and the part's place, joint, base size and clip offsets.
+ * `anchor` and `detail` are shares, so they stay. sharp premultiplies alpha
+ * when it resizes, so edges do not take a dark fringe.
+ */
+export async function resampleInputs(inputs: PackInput[], factor: number, dir: string, baseFile?: (frame: string) => string | null): Promise<PackInput[]> {
+  fs.mkdirSync(dir, { recursive: true });
+  const out = await Promise.all(
+    inputs.map(async (input, i) => {
+      // A part snaps to the base's px grid: its edges are rounded on the base canvas, so the pieces of one
+      // base tile it the way they do at the master scale and none reaches past the base's rounded size.
+      const edges = input.part ? { x0: Math.round(input.part.x * factor), y0: Math.round(input.part.y * factor), x1: Math.round((input.part.x + input.width) * factor), y1: Math.round((input.part.y + input.height) * factor) } : null;
+      const width = edges ? Math.max(1, edges.x1 - edges.x0) : shipSide(input.width, factor);
+      const height = edges ? Math.max(1, edges.y1 - edges.y0) : shipSide(input.height, factor);
+      const file = path.join(dir, `${i}.png`);
+      await sharp(input.file).resize(width, height, { fit: 'fill', kernel: 'lanczos3' }).png({ compressionLevel: 1 }).toFile(file);
+      const fx = width / input.width;
+      const fy = height / input.height;
+      const content = input.content ? shipContent(input.content, input.part && edges ? { x: input.part.x, y: input.part.y, ...edges } : null, factor, width, height) : undefined;
+      const part = input.part && edges ? scalePart(input.part, factor, edges) : undefined;
+      return {
+        ...input,
+        file,
+        width,
+        height,
+        ...(content ? { content } : {}),
+        ...(part ? { part } : {}),
+        ...(input.lights ? { lights: input.lights.map((l) => ({ ...l, x: l.x * fx, y: l.y * fy, radius: l.radius * fx })) } : {}),
+        ...(input.source !== undefined ? { source: Math.floor(input.source * factor) } : {}),
+      };
+    }),
+  );
+  if (baseFile) await closeSeams(out, inputs.map((input) => input.file), dir, baseFile);
+  return out;
+}
+
+type Raw = { data: Buffer; width: number; height: number };
+
+const readRaw = async (file: string, width?: number, height?: number, kernel: 'lanczos3' | 'linear' = 'lanczos3'): Promise<Raw> => {
+  const image = width && height ? sharp(file).resize(width, height, { fit: 'fill', kernel }) : sharp(file);
+  const { data, info } = await image.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  return { data, width: info.width, height: info.height };
+};
+
+/**
+ * At the master scale a split's pieces and its plate do not overlap: each
+ * pixel of the base is in one of them. Resampled apart, both cover the
+ * pixels on a piece's edge in part, and drawn one over the other they cover
+ * less than the base did, so a faint seam shows round the piece at rest.
+ * Lanczos also rings to clear just outside a hard edge, and over a `fill`
+ * plate that edge shows the repainted art behind the piece.
+ *
+ * This sets each piece's pixels that the master piece covers at all, short
+ * of opaque ones, so that the parts drawn in `z` order give the resampled base again:
+ * the cover the layers below lack, and over opaque layers the least cover
+ * whose colour adds up to the base. Opaque piece pixels do not change. In a
+ * piece's box, a plate pixel that no master piece covers, or that covers
+ * more than the base (lanczos overshoot), takes the base's pixel. A split whose base or plate is not
+ * found keeps the plain resample.
+ */
+async function closeSeams(inputs: PackInput[], masters: readonly string[], dir: string, baseFile: (frame: string) => string | null): Promise<void> {
+  const splits = new Map<string, number[]>();
+  inputs.forEach((input, i) => {
+    if (input.part) splits.set(input.part.base, [...(splits.get(input.part.base) ?? []), i]);
+  });
+  await Promise.all(
+    [...splits].map(async ([baseName, members]) => {
+      const plateIndex = members.find((i) => inputs[i]!.part!.role === 'plate');
+      if (plateIndex === undefined || !members.some((i) => inputs[i]!.part!.role === 'piece')) return;
+      // The plate of a puppet or a rigged `parts` target is its own base: the limbs are not cut from it.
+      if (inputs[plateIndex]!.name === baseName) return;
+      const { baseWidth: W, baseHeight: H } = inputs[plateIndex]!.part!;
+      const file = baseFile(baseName);
+      if (!file || !fs.existsSync(file)) return;
+      const base = await readRaw(file, W, H);
+      if (base.width !== W || base.height !== H) return;
+      // The layers drawn so far, premultiplied, on the base canvas.
+      const below = new Float32Array(W * H * 4);
+      const drawOn = (raw: Raw, ox: number, oy: number) => {
+        for (let y = 0; y < raw.height; y += 1) {
+          const by = oy + y;
+          if (by < 0 || by >= H) continue;
+          for (let x = 0; x < raw.width; x += 1) {
+            const bx = ox + x;
+            if (bx < 0 || bx >= W) continue;
+            const q = (y * raw.width + x) * 4;
+            const a = raw.data[q + 3]! / 255;
+            if (a === 0) continue;
+            const o = (by * W + bx) * 4;
+            for (let c = 0; c < 3; c += 1) below[o + c] = (raw.data[q + c]! / 255) * a + below[o + c]! * (1 - a);
+            below[o + 3] = a + below[o + 3]! * (1 - a);
+          }
+        }
+      };
+      const order = [...members].sort((a, b) => (inputs[a]!.part!.z ?? 0) - (inputs[b]!.part!.z ?? 0));
+      const raws = new Map(await Promise.all(order.map(async (i) => [i, await readRaw(inputs[i]!.file)] as const)));
+      // Where the master pieces cover nothing, the master plate is the base; on its own the plate rings at its
+      // edges (over and under the base). Inside each piece's box such plate pixels take the base's pixel. So does a
+      // plate pixel that covers more than the base: no piece over it can give the base back.
+      const covers = new Map(await Promise.all(order.filter((i) => inputs[i]!.part!.role === 'piece').map(async (i) => [i, await readRaw(masters[i]!, raws.get(i)!.width, raws.get(i)!.height, 'linear')] as const)));
+      const covered = new Uint8Array(W * H);
+      for (const [i, cover] of covers) {
+        const part = inputs[i]!.part!;
+        for (let y = 0; y < cover.height; y += 1)
+          for (let x = 0; x < cover.width; x += 1) {
+            const bx = part.x + x;
+            const by = part.y + y;
+            if (bx >= 0 && by >= 0 && bx < W && by < H && cover.data[(y * cover.width + x) * 4 + 3]! > 0) covered[by * W + bx] = 1;
+          }
+      }
+      const plateRaw = raws.get(plateIndex)!;
+      const platePart = inputs[plateIndex]!.part!;
+      let plateChanged = false;
+      for (const i of covers.keys()) {
+        const part = inputs[i]!.part!;
+        const own = raws.get(i)!;
+        for (let y = -1; y <= own.height; y += 1)
+          for (let x = -1; x <= own.width; x += 1) {
+            const bx = part.x + x;
+            const by = part.y + y;
+            const px = bx - platePart.x;
+            const py = by - platePart.y;
+            if (bx < 0 || by < 0 || bx >= W || by >= H || px < 0 || py < 0 || px >= plateRaw.width || py >= plateRaw.height) continue;
+            const o = (by * W + bx) * 4;
+            const p = (py * plateRaw.width + px) * 4;
+            if (covered[by * W + bx] && plateRaw.data[p + 3]! <= base.data[o + 3]! + 2) continue;
+            if (plateRaw.data.subarray(p, p + 4).every((v, c) => v === base.data[o + c])) continue;
+            for (let c = 0; c < 4; c += 1) plateRaw.data[p + c] = base.data[o + c]!;
+            plateChanged = true;
+          }
+      }
+      if (plateChanged) {
+        const out = path.join(dir, `${plateIndex}-seam.png`);
+        await sharp(plateRaw.data, { raw: { width: plateRaw.width, height: plateRaw.height, channels: 4 } }).png({ compressionLevel: 1 }).toFile(out);
+        inputs[plateIndex] = { ...inputs[plateIndex]!, file: out };
+      }
+      for (const i of order) {
+        const input = inputs[i]!;
+        const part = input.part!;
+        const own = raws.get(i)!;
+        if (part.role === 'piece') {
+          // Pixels to solve: the ones the master piece covers at all (a resample without ringing), short of opaque.
+          const cover = covers.get(i)!;
+          const solve: number[] = [];
+          for (let y = 0; y < own.height; y += 1)
+            for (let x = 0; x < own.width; x += 1) {
+              const q = (y * own.width + x) * 4;
+              if (own.data[q + 3]! < 255 && (own.data[q + 3]! > 0 || cover.data[q + 3]! > 0)) solve.push(x, y);
+            }
+          let changed = false;
+          for (let k = 0; k < solve.length; k += 2) {
+            const x = solve[k]!;
+            const y = solve[k + 1]!;
+            const bx = part.x + x;
+            const by = part.y + y;
+            if (bx < 0 || by < 0 || bx >= W || by >= H) continue;
+            const q = (y * own.width + x) * 4;
+            const o = (by * W + bx) * 4;
+            const aQ = own.data[q + 3]! / 255;
+            const aB = base.data[o + 3]! / 255;
+            const aP = below[o + 3]!;
+            const bc = [0, 1, 2].map((c) => (base.data[o + c]! / 255) * aB);
+            const pc = [0, 1, 2].map((c) => below[o + c]!);
+            let a: number;
+            if (aP < 0.999) {
+              // Layers below that cover more than the base cannot be fixed by a piece over them.
+              if (aB <= aP) continue;
+              a = Math.min(1, (aB - aP) / (1 - aP));
+            } else {
+              a = aQ;
+              for (let c = 0; c < 3; c += 1) {
+                if (bc[c]! < pc[c]! && pc[c]! > 0) a = Math.max(a, 1 - bc[c]! / pc[c]!);
+                else if (bc[c]! > pc[c]! && pc[c]! < 1) a = Math.max(a, (bc[c]! - pc[c]!) / (1 - pc[c]!));
+              }
+              a = Math.min(1, a);
+            }
+            if (a < 1 / 255) continue;
+            // Premultiplied: piece + below x (1 - a) = base.
+            for (let c = 0; c < 3; c += 1) own.data[q + c] = Math.round(Math.min(1, Math.max(0, (bc[c]! - pc[c]! * (1 - a)) / a)) * 255);
+            own.data[q + 3] = Math.round(a * 255);
+            changed = true;
+          }
+          if (changed) {
+            const out = path.join(dir, `${i}-seam.png`);
+            await sharp(own.data, { raw: { width: own.width, height: own.height, channels: 4 } }).png({ compressionLevel: 1 }).toFile(out);
+            inputs[i] = { ...input, file: out };
+          }
+        }
+        drawOn(own, part.x, part.y);
+      }
+    }),
+  );
+}
+
+/**
+ * A content box resampled by `factor`. A part's box is rounded on its base's
+ * grid (`grid`: the part's place and snapped edges), so a plate's art ends on
+ * the base's rounded edge. Any other box is scaled with its frame.
+ */
+function shipContent(c: NonNullable<PackInput['content']>, grid: { x: number; y: number; x0: number; y0: number } | null, factor: number, width: number, height: number): NonNullable<PackInput['content']> {
+  if (grid) {
+    const x = Math.round((grid.x + c.x) * factor) - grid.x0;
+    const y = Math.round((grid.y + c.y) * factor) - grid.y0;
+    return { x, y, width: Math.max(1, Math.round((grid.x + c.x + c.width) * factor) - grid.x0 - x), height: Math.max(1, Math.round((grid.y + c.y + c.height) * factor) - grid.y0 - y) };
+  }
+  const x = Math.min(width - 1, Math.round(c.x * factor));
+  const y = Math.min(height - 1, Math.round(c.y * factor));
+  return { x, y, width: Math.max(1, Math.min(width - x, Math.round(c.width * factor))), height: Math.max(1, Math.min(height - y, Math.round(c.height * factor))) };
+}
+
+/** A part's px fields scaled by `factor`: its place (the snapped `edges`), joint, base size and the `dx`/`dy` of its clips. */
+function scalePart(part: PartMeta, factor: number, edges: { x0: number; y0: number }): PartMeta {
+  const animations = part.animations
+    ? Object.fromEntries(
+        Object.entries(part.animations).map(([name, clip]) => [
+          name,
+          {
+            ...clip,
+            keys: Object.fromEntries(Object.entries(clip.keys).map(([piece, keys]) => [piece, keys.map((key) => ({ ...key, ...(key.dx !== undefined ? { dx: scaled(key.dx, factor) } : {}), ...(key.dy !== undefined ? { dy: scaled(key.dy, factor) } : {}) }))])),
+          },
+        ]),
+      )
+    : undefined;
+  return {
+    ...part,
+    baseWidth: shipSide(part.baseWidth, factor),
+    baseHeight: shipSide(part.baseHeight, factor),
+    x: edges.x0,
+    y: edges.y0,
+    // The joint stays on the same point of the base canvas.
+    joint: { x: scaled(part.x + part.joint.x, factor) - edges.x0, y: scaled(part.y + part.joint.y, factor) - edges.y0 },
+    ...(animations ? { animations } : {}),
+  };
+}
 
 export type PackResult = { png: string; json: string; width: number; height: number; frames: string[]; skipped: string[] };
 
@@ -177,6 +432,7 @@ export async function packAtlas(group: string, inputs: PackInput[], outDir: stri
       format: 'RGBA8888',
       size: { w: width, h: height },
       scale: String(options.scale),
+      ...(options.masterScale !== undefined && options.masterScale !== options.scale ? { masterScale: String(options.masterScale) } : {}),
     },
   };
   fs.writeFileSync(json, `${JSON.stringify(document, null, 2)}\n`);
