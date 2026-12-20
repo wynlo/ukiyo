@@ -5,8 +5,8 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import sharp from 'sharp';
 import type { ResolvedConfig } from './config.js';
-import { assetNames, drawnFloor, frameName, isDerived, splitRef, type LayerTarget, type Manifest, type PuppetTarget, type SplitTarget, type Target } from './manifest.js';
-import { blockingGate, rawPath, readMeta, removeOutputs, resetReview, stagePath, targetDir, targetStatus, writeMeta, type AssetMeta, type Complexity, type EffectsReview, type PartMeta, type PartRig, type ReviewStatus, type TargetStatus } from './meta.js';
+import { assetNames, drawnFloor, frameName, isDerived, splitRef, type LayerTarget, type Manifest, type DerivedTarget, type PuppetTarget, type SplitTarget, type Target } from './manifest.js';
+import { blockingGate, rawPath, readMeta, removeOutputs, resetReview, stagePath, targetDir, targetStatus, writeMeta, type AssetMeta, type Complexity, type EffectsReview, type PartMeta, type PartRig, type ReferenceRecord, type ReviewStatus, type TargetMeta, type TargetStatus } from './meta.js';
 import { coerceCount, detectComponents, dropEdgeRegions, type Component } from './ops/autocrop.js';
 import { cutout, type UnmixOptions } from './ops/cutout.js';
 import { alphaBounds, anchorFraction, fitTo, trimAndAlign } from './ops/crop.js';
@@ -329,6 +329,55 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     return out;
   };
 
+  /** The gap between two provider calls (`provider.gapMs`). */
+  const pause = async (): Promise<void> => {
+    if (config.provider.gapMs > 0) await sleep(config.provider.gapMs);
+  };
+
+  type DrawJob = {
+    /** The image is saved as `frames/<id>.png`. */
+    id: string;
+    /** What the progress line calls it. */
+    label: string;
+    prompt: () => string;
+    /** The image to edit. */
+    input: () => string | Promise<string>;
+    /** The `<target>/<asset>` the input image was made from. */
+    inputId: string;
+    character?: string;
+    /** Changes the meta for the new image, before it is written. */
+    record: (meta: TargetMeta, references: ReferenceRecord[]) => void;
+  };
+
+  /** One edit call of `gen` for a derived target. `limited`: a rate limit stopped it, and the run must stop. */
+  const drawEdit = async (target: DerivedTarget, job: DrawJob): Promise<'done' | 'failed' | 'limited'> => {
+    emit({ type: 'start', step: 'gen', target: target.target, message: job.label });
+    try {
+      const input = await job.input();
+      const call = await withReferences(target, job.prompt(), { input: { file: input, id: job.inputId }, exclude: [job.inputId], character: job.character });
+      const result = await withRetry('gen', target.target, () => provider.edit(call.prompt, input, { size: defaultSize(target), refs: call.refs, log: (line) => emit({ type: 'log', message: line }) }));
+      if (!result.file) throw new Error('provider returned no file');
+      await copyIn(result.file, path.join(targetDir(config, target.target), 'frames', `${job.id}.png`));
+      const meta = readMeta(config, target);
+      job.record(meta, call.records);
+      meta.references = call.records;
+      meta.generatedAt = new Date().toISOString();
+      meta.provider = provider.name;
+      writeMeta(config, meta);
+      emit({ type: 'done', step: 'gen', target: target.target, message: `frames/${job.id}.png` });
+      return 'done';
+    } catch (error) {
+      emit({ type: 'error', step: 'gen', target: target.target, message: failure(error) });
+      return error instanceof RateLimitError ? 'limited' : 'failed';
+    }
+  };
+
+  /** The meta of an asset with new art: pending, with its approved record kept. */
+  const redrawn = (meta: TargetMeta, name: string, references: ReferenceRecord[]): AssetMeta => {
+    const approved = meta.assets[name]?.approved;
+    return { name, status: 'pending', references, ...(approved ? { approved } : {}) };
+  };
+
   /** Returns true when a rate limit stopped it. So do `genSplit` and `genPuppet`. */
   const genLayers = async (target: LayerTarget, force: boolean): Promise<boolean> => {
     const meta = readMeta(config, target);
@@ -351,27 +400,19 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         emit({ type: 'skip', step: 'gen', target: target.target, message: `frames/${layer.id}.png exists` });
         continue;
       }
-      emit({ type: 'start', step: 'gen', target: target.target, message: `layer ${layer.id}` });
-      try {
-        const baseId = layer.base ?? target.base;
-        const ref = await layerRef(target, baseId);
-        const call = await withReferences(target, composeLayerPrompt(config, target, layer), { input: { file: ref, id: baseId }, exclude: [baseId] });
-        const result = await withRetry('gen', target.target, () => provider.edit(call.prompt, ref, { size: defaultSize(target), refs: call.refs, log: (line) => emit({ type: 'log', message: line }) }));
-        if (!result.file) throw new Error('provider returned no file');
-        await copyIn(result.file, out);
-        const m = readMeta(config, target);
-        const approved = m.assets[layer.id]?.approved;
-        m.assets[layer.id] = { name: layer.id, status: 'pending', references: call.records, ...(approved ? { approved } : {}) };
-        m.references = call.records;
-        m.generatedAt = new Date().toISOString();
-        m.provider = provider.name;
-        writeMeta(config, m);
-        emit({ type: 'done', step: 'gen', target: target.target, message: `frames/${layer.id}.png` });
-      } catch (error) {
-        emit({ type: 'error', step: 'gen', target: target.target, message: failure(error) });
-        if (error instanceof RateLimitError) return true;
-      }
-      if (config.provider.gapMs > 0) await sleep(config.provider.gapMs);
+      const baseId = layer.base ?? target.base;
+      const drawn = await drawEdit(target, {
+        id: layer.id,
+        label: `layer ${layer.id}`,
+        prompt: () => composeLayerPrompt(config, target, layer),
+        input: () => layerRef(target, baseId),
+        inputId: baseId,
+        record: (m, references) => {
+          m.assets[layer.id] = redrawn(m, layer.id, references);
+        },
+      });
+      if (drawn === 'limited') return true;
+      await pause();
     }
     return false;
   };
@@ -527,27 +568,20 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         emit({ type: 'skip', step: 'gen', target: target.target, message: `frames/${job.id}.png exists` });
         continue;
       }
-      emit({ type: 'start', step: 'gen', target: target.target, message: `${job.kind} ${job.id}` });
-      try {
-        const ref = await splitRefImage(target, job.kind === 'add');
-        const call = await withReferences(target, composeSplitPrompt(config, target, job.kind, job.label), { input: { file: ref, id: target.base }, exclude: [target.base] });
-        const result = await withRetry('gen', target.target, () => provider.edit(call.prompt, ref, { size: defaultSize(target), refs: call.refs, log: (line) => emit({ type: 'log', message: line }) }));
-        if (!result.file) throw new Error('provider returned no file');
-        await copyIn(result.file, out);
-        const m = readMeta(config, target);
-        if (m.assets[job.id]) m.assets[job.id] = { ...m.assets[job.id]!, references: call.records };
-        // A plate drawn from the changed base is redone.
-        if (job.kind === 'plate' && m.stale && fileSha(stagePath(config, splitRef(target.base)[0], 'final', splitRef(target.base)[1])) === m.stale.sha256) clearStale(m, ['plate']);
-        m.references = call.records;
-        m.generatedAt = new Date().toISOString();
-        m.provider = provider.name;
-        writeMeta(config, m);
-        emit({ type: 'done', step: 'gen', target: target.target, message: `frames/${job.id}.png` });
-      } catch (error) {
-        emit({ type: 'error', step: 'gen', target: target.target, message: failure(error) });
-        if (error instanceof RateLimitError) return true;
-      }
-      if (config.provider.gapMs > 0) await sleep(config.provider.gapMs);
+      const drawn = await drawEdit(target, {
+        id: job.id,
+        label: `${job.kind} ${job.id}`,
+        prompt: () => composeSplitPrompt(config, target, job.kind, job.label),
+        input: () => splitRefImage(target, job.kind === 'add'),
+        inputId: target.base,
+        record: (m, references) => {
+          if (m.assets[job.id]) m.assets[job.id] = { ...m.assets[job.id]!, references };
+          // A plate drawn from the changed base is redone.
+          if (job.kind === 'plate' && m.stale && fileSha(stagePath(config, splitRef(target.base)[0], 'final', splitRef(target.base)[1])) === m.stale.sha256) clearStale(m, ['plate']);
+        },
+      });
+      if (drawn === 'limited') return true;
+      await pause();
     }
     return false;
   };
@@ -1031,28 +1065,22 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     let limited = false;
     /** One edit. Returns false when the run must stop. */
     const draw = async (id: string, prompt: string, input: string, character?: string): Promise<boolean> => {
-      emit({ type: 'start', step: 'gen', target: target.target, message: id === 'body' ? 'body' : `limb ${id}` });
-      try {
-        const call = await withReferences(target, prompt, { input: { file: input, id: target.base }, exclude: [target.base], character });
-        const result = await withRetry('gen', target.target, () => provider.edit(call.prompt, input, { size: defaultSize(target), refs: call.refs, log: (line) => emit({ type: 'log', message: line }) }));
-        if (!result.file) throw new Error('provider returned no file');
-        await copyIn(result.file, frameOf(id));
-        const m = readMeta(config, target);
-        const approved = m.assets[id]?.approved;
-        m.assets[id] = { name: id, status: 'pending', references: call.records, ...(approved ? { approved } : {}), ...(id === 'body' ? {} : { drawnOn: fileSha(bodyCut) ?? undefined }) };
-        if (id === 'body') m.drawnFrom = baseSha;
-        m.gate = undefined;
-        m.references = call.records;
-        m.generatedAt = new Date().toISOString();
-        m.provider = provider.name;
-        writeMeta(config, m);
-        emit({ type: 'done', step: 'gen', target: target.target, message: `frames/${id}.png` });
-      } catch (error) {
-        emit({ type: 'error', step: 'gen', target: target.target, message: failure(error) });
-        limited = error instanceof RateLimitError;
-        return false;
-      }
-      if (config.provider.gapMs > 0) await sleep(config.provider.gapMs);
+      const drawn = await drawEdit(target, {
+        id,
+        label: id === 'body' ? 'body' : `limb ${id}`,
+        prompt: () => prompt,
+        input: () => input,
+        inputId: target.base,
+        character,
+        record: (m, references) => {
+          m.assets[id] = { ...redrawn(m, id, references), ...(id === 'body' ? {} : { drawnOn: fileSha(bodyCut) ?? undefined }) };
+          if (id === 'body') m.drawnFrom = baseSha;
+          m.gate = undefined;
+        },
+      });
+      limited = drawn === 'limited';
+      if (drawn !== 'done') return false;
+      await pause();
       return true;
     };
 
@@ -1514,7 +1542,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
             if (error instanceof RateLimitError) break;
             continue;
           }
-          if (config.provider.gapMs > 0) await sleep(config.provider.gapMs);
+          await pause();
         }
         // Locked pieces stay first in the list, so they take their pixels first: the plan cuts round them.
         const locked = opts.ignoreLocks ? [] : ((existing?.pieces as Record<string, any>[] | undefined) ?? []).filter((p) => p.locked);
@@ -1679,7 +1707,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         emit({ type: 'error', step: 'gen', target: target.target, message: failure(error) });
         if (error instanceof RateLimitError) break;
       }
-      if (i < targets.length - 1 && config.provider.gapMs > 0) await sleep(config.provider.gapMs);
+      if (i < targets.length - 1) await pause();
     }
   };
 
@@ -1750,7 +1778,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           emit({ type: 'error', step: 'animate', target: target.target, message: failure(error) });
           if (error instanceof RateLimitError) return;
         }
-        if (config.provider.gapMs > 0) await sleep(config.provider.gapMs);
+        await pause();
       }
     }
   };
