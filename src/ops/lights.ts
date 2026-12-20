@@ -1,4 +1,4 @@
-import type { Raster } from './raster.js';
+import { eachRegion, type Raster } from './raster.js';
 
 /*
  * Light emitters: where a picture gives off light at night.
@@ -132,43 +132,25 @@ export function detectLights(raster: Raster, mode: LightMode, rules: LightRules 
   for (let k = 0; k < rules.open; k += 1) mask = morph(mask, width, height, true);
 
   type Comp = { n: number; sx: number; sy: number; r: number; g: number; b: number; v: number; x0: number; y0: number; x1: number; y1: number };
-  const label = new Int32Array(width * height).fill(-1);
   const comps: Comp[] = [];
-  for (let p = 0; p < width * height; p += 1) {
-    if (!mask[p] || label[p]! >= 0) continue;
-    const c: Comp = { n: 0, sx: 0, sy: 0, r: 0, g: 0, b: 0, v: 0, x0: width, y0: height, x1: -1, y1: -1 };
-    label[p] = comps.length;
-    const stack = [p];
-    while (stack.length) {
-      const q = stack.pop()!;
-      const x = q % width;
-      const y = (q - x) / width;
-      c.n += 1;
+  eachRegion(width, height, 8, (p) => Boolean(mask[p]), (pixels) => {
+    const c: Comp = { n: pixels.length, sx: 0, sy: 0, r: 0, g: 0, b: 0, v: 0, x0: width, y0: height, x1: -1, y1: -1 };
+    for (const p of pixels) {
+      const x = p % width;
+      const y = (p - x) / width;
       c.sx += x + 0.5;
       c.sy += y + 0.5;
-      c.r += data[q * 4]!;
-      c.g += data[q * 4 + 1]!;
-      c.b += data[q * 4 + 2]!;
-      c.v += Math.max(data[q * 4]!, data[q * 4 + 1]!, data[q * 4 + 2]!) / 255;
+      c.r += data[p * 4]!;
+      c.g += data[p * 4 + 1]!;
+      c.b += data[p * 4 + 2]!;
+      c.v += Math.max(data[p * 4]!, data[p * 4 + 1]!, data[p * 4 + 2]!) / 255;
       c.x0 = Math.min(c.x0, x);
       c.y0 = Math.min(c.y0, y);
       c.x1 = Math.max(c.x1, x);
       c.y1 = Math.max(c.y1, y);
-      for (let dy = -1; dy <= 1; dy += 1) {
-        for (let dx = -1; dx <= 1; dx += 1) {
-          const X = x + dx;
-          const Y = y + dy;
-          if (X < 0 || Y < 0 || X >= width || Y >= height) continue;
-          const n = Y * width + X;
-          if (mask[n] && label[n]! < 0) {
-            label[n] = comps.length;
-            stack.push(n);
-          }
-        }
-      }
     }
     comps.push(c);
-  }
+  });
   let keep = comps.filter((c) => c.n >= rules.minArea && Math.min(c.x1 - c.x0, c.y1 - c.y0) + 1 >= rules.minThick).sort((a, b) => b.n - a.n);
   if (mode === 'body') keep = keep.slice(0, 1);
   else if (keep[0]) keep = keep.filter((c) => c.n >= rules.minShare * keep[0]!.n);

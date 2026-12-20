@@ -1,5 +1,5 @@
 import { openMask } from './body.js';
-import { colorDistance, luminance, parseHex, type Raster } from './raster.js';
+import { colorDistance, eachRegion, luminance, parseHex, type Raster } from './raster.js';
 import { alphaBounds } from './crop.js';
 import { sample, type Transform } from './register.js';
 import { blendFill, dilate, emptyRaster } from './split.js';
@@ -77,30 +77,13 @@ export function markBody(body: Raster, hex: string): Raster {
  */
 export function keepLargeRegions(raster: Raster, share: number, wanted: (p: number) => boolean = () => false): void {
   const { width, height, data } = raster;
-  const label = new Int32Array(width * height);
-  const sizes = [0];
-  const votes = [0];
-  for (let start = 0; start < label.length; start += 1) {
-    if (label[start] || (data[start * 4 + 3] ?? 0) === 0) continue;
-    const id = sizes.length;
-    sizes.push(0);
-    votes.push(0);
-    const stack = [start];
-    label[start] = id;
-    while (stack.length) {
-      const p = stack.pop()!;
-      sizes[id]! += 1;
-      if (wanted(p)) votes[id]! += 1;
-      const x = p % width;
-      for (const q of [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p - width, p + width]) {
-        if (q < 0 || q >= label.length || label[q] || (data[q * 4 + 3] ?? 0) === 0) continue;
-        label[q] = id;
-        stack.push(q);
-      }
-    }
+  const found: number[][] = [];
+  eachRegion(width, height, 4, (p) => data[p * 4 + 3]! > 0, (pixels) => found.push(pixels));
+  const largest = found.reduce((most, pixels) => Math.max(most, pixels.length), 0);
+  for (const pixels of found) {
+    if (pixels.length >= largest * share || pixels.filter(wanted).length * 2 >= pixels.length) continue;
+    for (const p of pixels) data.fill(0, p * 4, p * 4 + 4);
   }
-  const largest = sizes.reduce((a, b) => Math.max(a, b), 0);
-  for (let p = 0; p < label.length; p += 1) if (label[p] && sizes[label[p]!]! < largest * share && votes[label[p]!]! * 2 < sizes[label[p]!]!) data.fill(0, p * 4, p * 4 + 4);
 }
 
 /** Every `step`-th pixel of a raster as a small grid: colour, and whether the art is solid there. */
@@ -568,23 +551,10 @@ export function posePuppet(parts: readonly PuppetPart[], degrees: number): Raste
 
 /** The regions of a mask that have at least `min` pixels. */
 function regions(mask: Uint8Array, width: number, height: number, min: number): number[][] {
-  const seen = new Uint8Array(mask.length);
   const out: number[][] = [];
-  for (let start = 0; start < mask.length; start += 1) {
-    if (!mask[start] || seen[start]) continue;
-    const list = [start];
-    seen[start] = 1;
-    for (let i = 0; i < list.length; i += 1) {
-      const p = list[i]!;
-      const x = p % width;
-      for (const q of [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p - width, p + width]) {
-        if (q < 0 || q >= mask.length || !mask[q] || seen[q]) continue;
-        seen[q] = 1;
-        list.push(q);
-      }
-    }
-    if (list.length >= min) out.push(list);
-  }
+  eachRegion(width, height, 4, (p) => Boolean(mask[p]), (pixels) => {
+    if (pixels.length >= min) out.push(pixels);
+  });
   return out;
 }
 

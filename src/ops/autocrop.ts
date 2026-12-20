@@ -1,5 +1,5 @@
 import type { Box } from '../meta.js';
-import { colorDistance, estimateBackground, luminance, type Raster, type Rgb } from './raster.js';
+import { colorDistance, eachRegion, estimateBackground, luminance, type Raster, type Rgb } from './raster.js';
 
 /**
  * Component detection: foreground mask by colour distance from the
@@ -44,40 +44,23 @@ export function buildForegroundMask(raster: Raster, threshold: number, backgroun
 }
 
 export function findComponents(mask: Uint8Array, width: number, height: number, minArea: number): Component[] {
-  const visited = new Uint8Array(mask.length);
-  const queue: number[] = [];
   const boxes: Component[] = [];
-  for (let start = 0; start < mask.length; start += 1) {
-    if (!mask[start] || visited[start]) continue;
-    visited[start] = 1;
-    queue.length = 0;
-    queue.push(start);
+  eachRegion(width, height, 4, (p) => Boolean(mask[p]), (pixels) => {
+    if (pixels.length < minArea) return;
     let minX = width;
     let minY = height;
     let maxX = 0;
     let maxY = 0;
-    let area = 0;
-    for (let cursor = 0; cursor < queue.length; cursor += 1) {
-      const index = queue[cursor] ?? 0;
-      const x = index % width;
-      const y = Math.floor(index / width);
-      area += 1;
+    for (const p of pixels) {
+      const x = p % width;
+      const y = (p - x) / width;
       if (x < minX) minX = x;
       if (y < minY) minY = y;
       if (x > maxX) maxX = x;
       if (y > maxY) maxY = y;
-      const neighbours = [index - 1, index + 1, index - width, index + width];
-      for (const n of neighbours) {
-        if (n < 0 || n >= mask.length || visited[n] || !mask[n]) continue;
-        if (Math.abs((n % width) - x) > 1) continue;
-        visited[n] = 1;
-        queue.push(n);
-      }
     }
-    if (area >= minArea) {
-      boxes.push({ x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1, area });
-    }
-  }
+    boxes.push({ x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1, area: pixels.length });
+  });
   return boxes;
 }
 

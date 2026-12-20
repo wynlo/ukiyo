@@ -1,5 +1,5 @@
 import { alphaBounds } from './crop.js';
-import { colorDistance, parseHex, type Raster } from './raster.js';
+import { colorDistance, eachRegion, parseHex, type Raster } from './raster.js';
 
 /**
  * Overlay extraction for `layer` targets.
@@ -409,30 +409,12 @@ function isCompact(region: readonly number[], width: number): boolean {
 /** Clear connected opaque regions smaller than `minArea` pixels, unless they are compact blobs. */
 export function removeSpecks(raster: Raster, minArea: number): void {
   const { width, height, data } = raster;
-  const seen = new Uint8Array(width * height);
-  const stack: number[] = [];
-  const region: number[] = [];
-  for (let start = 0; start < width * height; start += 1) {
-    if (seen[start] || (data[start * 4 + 3] ?? 0) < 64) continue;
-    region.length = 0;
-    stack.push(start);
-    seen[start] = 1;
-    while (stack.length) {
-      const p = stack.pop()!;
-      region.push(p);
-      const x = p % width;
-      const y = (p - x) / width;
-      for (const q of [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, y > 0 ? p - width : -1, y < height - 1 ? p + width : -1]) {
-        if (q < 0 || seen[q] || (data[q * 4 + 3] ?? 0) < 64) continue;
-        seen[q] = 1;
-        stack.push(q);
-      }
-    }
+  const label = eachRegion(width, height, 4, (p) => (data[p * 4 + 3] ?? 0) >= 64, (region) => {
     if (region.length < minArea && !isCompact(region, width)) for (const p of region) data[p * 4 + 3] = 0;
-  }
+  });
   // Faint pixels left without an opaque neighbour region are noise too.
   for (let p = 0; p < width * height; p += 1) {
-    if ((data[p * 4 + 3] ?? 0) > 0 && (data[p * 4 + 3] ?? 0) < 64 && !seen[p]) {
+    if ((data[p * 4 + 3] ?? 0) > 0 && (data[p * 4 + 3] ?? 0) < 64 && label[p] === -1) {
       const x = p % width;
       const y = (p - x) / width;
       let near = false;

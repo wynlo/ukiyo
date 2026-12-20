@@ -63,3 +63,50 @@ export function estimateBackground(raster: Raster): Rgb {
     { r: 0, g: 0, b: 0 },
   );
 }
+
+/**
+ * Visits the connected regions of the pixels where `inside` is true, in scan
+ * order, and returns the index of the region of each pixel (-1 outside them).
+ * Regions join across 4 or 8 neighbours. With `same`, two neighbours join only
+ * when it is true for them. `visit` gets the pixels in the order of the fill.
+ */
+export function eachRegion(
+  width: number,
+  height: number,
+  neighbours: 4 | 8,
+  inside: (p: number) => boolean,
+  visit: (pixels: number[], id: number) => void,
+  same?: (p: number, q: number) => boolean,
+): Int32Array {
+  const around = neighbours === 8 ? AROUND_8 : AROUND_4;
+  const label = new Int32Array(width * height).fill(-1);
+  const stack: number[] = [];
+  let id = 0;
+  for (let start = 0; start < label.length; start += 1) {
+    if (label[start] !== -1 || !inside(start)) continue;
+    const pixels: number[] = [];
+    label[start] = id;
+    stack.push(start);
+    while (stack.length > 0) {
+      const p = stack.pop()!;
+      pixels.push(p);
+      const x = p % width;
+      const y = (p - x) / width;
+      for (const [ox, oy] of around) {
+        const nx = x + ox;
+        const ny = y + oy;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+        const q = ny * width + nx;
+        if (label[q] !== -1 || !inside(q) || (same && !same(p, q))) continue;
+        label[q] = id;
+        stack.push(q);
+      }
+    }
+    visit(pixels, id);
+    id += 1;
+  }
+  return label;
+}
+
+const AROUND_4 = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
+const AROUND_8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as const;

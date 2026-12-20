@@ -1,5 +1,5 @@
 import { alphaBounds } from './crop.js';
-import { colorDistance, parseHex, type Raster } from './raster.js';
+import { colorDistance, eachRegion, parseHex, type Raster } from './raster.js';
 import { removeSpecks, sample, type Transform } from './register.js';
 
 /**
@@ -75,32 +75,7 @@ export function selectPiece(source: Raster, piece: PieceSpec, taken: Uint8Array)
 
 /** Keep the 8-connected regions of `mask` that hold a seed, or the region nearest to it within 8 px. */
 function keepSeeded(mask: Uint8Array, width: number, height: number, seeds: readonly (readonly [number, number])[]): void {
-  const label = new Int32Array(width * height).fill(-1);
-  let next = 0;
-  const stack: number[] = [];
-  for (let p = 0; p < mask.length; p += 1) {
-    if (!mask[p] || label[p] !== -1) continue;
-    label[p] = next;
-    stack.push(p);
-    while (stack.length > 0) {
-      const q = stack.pop()!;
-      const qx = q % width;
-      const qy = (q - qx) / width;
-      for (let oy = -1; oy <= 1; oy += 1) {
-        for (let ox = -1; ox <= 1; ox += 1) {
-          const nx = qx + ox;
-          const ny = qy + oy;
-          if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-          const n = ny * width + nx;
-          if (mask[n] && label[n] === -1) {
-            label[n] = next;
-            stack.push(n);
-          }
-        }
-      }
-    }
-    next += 1;
-  }
+  const label = eachRegion(width, height, 8, (p) => Boolean(mask[p]), () => {});
   const keep = new Set<number>();
   for (const [sx, sy] of seeds) {
     let best = -1;
@@ -287,37 +262,10 @@ export function moveThinStrips(source: Raster, masks: readonly Uint8Array[]): vo
  */
 export function moveIslands(source: Raster, masks: readonly Uint8Array[], seeds: readonly (readonly (readonly [number, number])[] | undefined)[] = []): void {
   const { width, height, data } = source;
-  const n = width * height;
   const solid = (p: number) => (data[p * 4 + 3] ?? 0) >= ALPHA_ON;
   for (const [i, mask] of masks.entries()) {
-    const label = new Int32Array(n).fill(-1);
     const regions: number[][] = [];
-    const stack: number[] = [];
-    for (let start = 0; start < n; start += 1) {
-      if (!mask[start] || !solid(start) || label[start] !== -1) continue;
-      const region: number[] = [];
-      label[start] = regions.length;
-      stack.push(start);
-      while (stack.length > 0) {
-        const q = stack.pop()!;
-        region.push(q);
-        const qx = q % width;
-        const qy = (q - qx) / width;
-        for (let oy = -1; oy <= 1; oy += 1) {
-          for (let ox = -1; ox <= 1; ox += 1) {
-            const nx = qx + ox;
-            const ny = qy + oy;
-            if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-            const m = ny * width + nx;
-            if (mask[m] && solid(m) && label[m] === -1) {
-              label[m] = regions.length;
-              stack.push(m);
-            }
-          }
-        }
-      }
-      regions.push(region);
-    }
+    const label = eachRegion(width, height, 8, (p) => Boolean(mask[p]) && solid(p), (pixels) => regions.push(pixels));
     if (regions.length < 2) continue;
     const largest = Math.max(...regions.map((r) => r.length));
     const seeded = new Set<number>();

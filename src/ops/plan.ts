@@ -1,6 +1,6 @@
 import type { RigConfig } from '../config.js';
 import { slugify } from '../manifest.js';
-import { colorDistance, type Raster } from './raster.js';
+import { colorDistance, eachRegion, type Raster } from './raster.js';
 import { selectPiece } from './split.js';
 
 /**
@@ -373,32 +373,9 @@ function attachments(base: Raster, coreOwner: Int16Array, count: number): Int16A
     return Math.abs((x0 + x1) / 2 - (c.x0 + c.x1) / 2) <= (c.x1 - c.x0 + 1) * 0.25;
   };
   // Smooth regions of the art outside every core.
-  const region = new Int32Array(n).fill(-1);
   const regions: number[][] = [];
-  for (let p = 0; p < n; p += 1) {
-    if (region[p]! >= 0 || coreOwner[p]! >= 0 || !isArt(p)) continue;
-    const id = regions.length;
-    const pixels: number[] = [];
-    regions.push(pixels);
-    const stack = [p];
-    region[p] = id;
-    while (stack.length > 0) {
-      const q = stack.pop()!;
-      pixels.push(q);
-      const x = q % width;
-      const y = (q - x) / width;
-      for (const [ox, oy] of NEIGHBOURS) {
-        const nx = x + ox;
-        const ny = y + oy;
-        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-        const m = ny * width + nx;
-        if (region[m]! >= 0 || coreOwner[m]! >= 0 || !isArt(m)) continue;
-        if (colorDistance(data[q * 4]!, data[q * 4 + 1]!, data[q * 4 + 2]!, data[m * 4]!, data[m * 4 + 1]!, data[m * 4 + 2]!) > STEP) continue;
-        region[m] = id;
-        stack.push(m);
-      }
-    }
-  }
+  const near = (p: number, q: number) => colorDistance(data[p * 4]!, data[p * 4 + 1]!, data[p * 4 + 2]!, data[q * 4]!, data[q * 4 + 1]!, data[q * 4 + 2]!) <= STEP;
+  const region = eachRegion(width, height, 4, (p) => coreOwner[p]! < 0 && isArt(p), (pixels) => regions.push(pixels), near);
   const owner = new Int16Array(n).fill(-1);
   const done = new Uint8Array(regions.length);
   // A region on cores (within 2 px): split between those cores by the nearest, each part near its core

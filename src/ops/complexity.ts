@@ -1,7 +1,7 @@
 import sharp from 'sharp';
 import type { RigConfig } from '../config.js';
 import type { Complexity } from '../meta.js';
-import type { Raster } from './raster.js';
+import { eachRegion, type Raster } from './raster.js';
 
 /**
  * How complex a sprite is, from its pixels alone, for `ukiyo plan`. Four
@@ -36,34 +36,10 @@ const lum = (d: Buffer, i: number) => 0.2126 * (d[i] ?? 0) + 0.7152 * (d[i + 1] 
 
 /** 8-connected regions of pixels that share `key`, counted when at least `min` px. */
 function countRegions(key: Int32Array, width: number, height: number, min: number): number {
-  const seen = new Uint8Array(key.length);
   let count = 0;
-  const stack: number[] = [];
-  for (let p = 0; p < key.length; p += 1) {
-    if (seen[p] || key[p]! < 0) continue;
-    let size = 0;
-    seen[p] = 1;
-    stack.push(p);
-    while (stack.length > 0) {
-      const q = stack.pop()!;
-      size += 1;
-      const x = q % width;
-      const y = (q - x) / width;
-      for (let oy = -1; oy <= 1; oy += 1) {
-        for (let ox = -1; ox <= 1; ox += 1) {
-          const nx = x + ox;
-          const ny = y + oy;
-          if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
-          const n = ny * width + nx;
-          if (!seen[n] && key[n] === key[p]) {
-            seen[n] = 1;
-            stack.push(n);
-          }
-        }
-      }
-    }
-    if (size >= min) count += 1;
-  }
+  eachRegion(width, height, 8, (p) => key[p]! >= 0, (pixels) => {
+    if (pixels.length >= min) count += 1;
+  }, (p, q) => key[p] === key[q]);
   return count;
 }
 
