@@ -344,9 +344,9 @@ hand. A game draws one glow per point.
 
   A locked entry replaces what is found. `points: []` says the output gives
   no light.
-- Review: the Plans tab draws the points, numbered, on the part
-  plan. An asset with lights and no split has a light card; a
-  rejected card packs no lights.
+- Review: `ukiyo proof` draws the points, numbered, on the part plan. An
+  asset with lights and no split has its own number. When that number is
+  rejected, the asset packs no lights.
 
 #### Wind and light review
 
@@ -380,9 +380,10 @@ and `ukiyo plan --score` runs it without asking the model for labels.
   - `hash`: the final PNG when the pass ran. A regenerated sprite gets a new
     proposal. A review set by hand (`source: "hand"`) or approved is kept
     while the art is the same.
-- Review: the Wind & light tab lists every sprite, pending first. Edit the
-  wind materials or the light, then Approve, Reject or Save. An edit makes
-  it a hand review.
+- Review: `ukiyo proof --only wind` gives each sprite a number. To change a
+  proposal, run `ukiyo approve <target> <asset> --wind paper,stem --light none`.
+  A changed entry gets `source: "hand"`, and later passes keep it while the art
+  is the same.
 - A game guard can require the review (the Hidamari Shrine project runs
   `tools/check-wind.mjs`).
 
@@ -565,7 +566,7 @@ tail. The tail stays in the `body` image, so it has no joint and no seam.
 - If you redo the body, also redo each `draw` limb, because it was drawn on the
   old body. `ukiyo gen --force <target>` does both.
 - `registered/joints.png` shows the approved character, the rest pose, and the
-  limbs turned 25 degrees each way (a `bend` at 60). The review page shows it too. Check it for
+  limbs turned 25 degrees each way (a `bend` at 60). `ukiyo proof` shows it too. Check it for
   gaps before you approve.
 - `motion.gif` plays the clips. See "Motion preview".
 
@@ -581,10 +582,8 @@ no GIF.
 - `ukiyo motion [targets...]` always renders it again.
 - The GIF of a front view with a `turn` needs the side view's finals.
 
-`ukiyo review --motion [target]` opens the Motion window. It draws the same art
-with Phaser 4.2.1, with a button for each clip, a time slider, the speed and a
-slider for each joint. `Packed atlas` shows the shipped frames instead of the
-finals. The window needs WebGL. Without it, the window shows the GIF.
+`ukiyo proof --packed [targets...]` also renders the GIF from the shipped frames
+of the atlas, to check the packed art.
 
 ## Kinds (in `ukiyo.json`)
 
@@ -739,8 +738,8 @@ flags to the `gen` that follows a `redo`.
 `meta.json` records the images of the last call as `references` on the target
 and on each asset it made: `n` (position), `id`, `path`, `role`, `source`
 (`edit`, `anchor`, `request`, `explicit`, `first-target`, `auto`), `status`
-and `sha256` (first 16 hex digits). The review page shows them under each
-asset and marks a file that changed since.
+and `sha256` (first 16 hex digits). `ukiyo proof --details` shows them and
+marks a file that changed since.
 
 ## Output layout
 
@@ -754,5 +753,6 @@ art/generated/<target>/
   registered/joints.png  joint check of a puppet
   motion.gif         every clip of a puppet, a rigged `parts` target or a split
   sheet.png          contact sheet
-  sheet.html         frame player
+
+art/proofs/<id>/     boards and GIFs of `ukiyo proof`; ignored by git
 ```

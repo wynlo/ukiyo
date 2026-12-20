@@ -12,6 +12,12 @@ function mark(state: StepState): { glyph: string; color: string } {
   }
 }
 
+/** The reviews that are not of the assets and are not approved: "plan, 2 lights, 1 wind". */
+function alsoOpen(row: TargetStatus): string {
+  const open = (count: TargetStatus['lights'], what: string) => (count.total > count.approved ? [`${count.total - count.approved} ${what}`] : []);
+  return [...(row.plan && row.plan !== 'approved' ? [row.plan === 'rejected' ? 'plan rejected' : 'plan'] : []), ...open(row.lights, 'lights'), ...open(row.effects, 'wind')].join(', ');
+}
+
 export function StatusTable({ rows, selected }: { rows: TargetStatus[]; selected?: number }) {
   return (
     <Box flexDirection="column">
@@ -35,7 +41,6 @@ export function StatusTable({ rows, selected }: { rows: TargetStatus[]; selected
         <Box width={14} flexShrink={0}>
           <Text bold>review</Text>
         </Box>
-        <Text bold>warnings</Text>
       </Box>
       {rows.map((row, index) => {
         const raw = mark(row.raw);
@@ -43,36 +48,40 @@ export function StatusTable({ rows, selected }: { rows: TargetStatus[]; selected
         const fin = mark(row.final);
         const packed = mark(row.packed);
         const r = row.review;
+        const open = alsoOpen(row);
         return (
-          <Box key={row.target} gap={1}>
-            <Box width={2} flexShrink={0}>
-              <Text color="cyan">{selected === index ? '›' : ' '}</Text>
+          <Box key={row.target} flexDirection="column">
+            <Box gap={1}>
+              <Box width={2} flexShrink={0}>
+                <Text color="cyan">{selected === index ? '›' : ' '}</Text>
+              </Box>
+              <Box width={26} flexShrink={0}>
+                <Text inverse={selected === index}>{row.target}</Text>
+              </Box>
+              <Box width={4} flexShrink={0}>
+                <Text color={raw.color}>{raw.glyph}</Text>
+              </Box>
+              <Box width={4} flexShrink={0}>
+                <Text color={cut.color}>{cut.glyph}</Text>
+              </Box>
+              <Box width={6} flexShrink={0}>
+                <Text color={fin.color}>{fin.glyph}</Text>
+              </Box>
+              <Box width={7} flexShrink={0}>
+                <Text color={packed.color}>{packed.glyph}</Text>
+              </Box>
+              <Box width={14} flexShrink={0}>
+                <Text>
+                  <Text color="green">{r.approved}</Text>/<Text color="red">{r.rejected}</Text>/<Text color="yellow">{r.pending}</Text> of {r.total}
+                </Text>
+              </Box>
             </Box>
-            <Box width={26} flexShrink={0}>
-              <Text inverse={selected === index}>{row.target}</Text>
-            </Box>
-            <Box width={4} flexShrink={0}>
-              <Text color={raw.color}>{raw.glyph}</Text>
-            </Box>
-            <Box width={4} flexShrink={0}>
-              <Text color={cut.color}>{cut.glyph}</Text>
-            </Box>
-            <Box width={6} flexShrink={0}>
-              <Text color={fin.color}>{fin.glyph}</Text>
-            </Box>
-            <Box width={7} flexShrink={0}>
-              <Text color={packed.color}>{packed.glyph}</Text>
-            </Box>
-            <Box width={14} flexShrink={0}>
-              <Text>
-                <Text color="green">{r.approved}</Text>/<Text color="red">{r.rejected}</Text>/<Text color="yellow">{r.pending}</Text> of {r.total}
-              </Text>
-            </Box>
-            <Box flexGrow={1} flexShrink={1}>
-              <Text color="red" wrap="truncate-end">
-                {row.warnings.join(' ')}
-              </Text>
-            </Box>
+            {open || row.warnings.length ? (
+              <Box marginLeft={3} flexDirection="column">
+                {open ? <Text color="yellow">also open: {open}</Text> : null}
+                {row.warnings.length ? <Text color="red">{row.warnings.join(' ')}</Text> : null}
+              </Box>
+            ) : null}
           </Box>
         );
       })}

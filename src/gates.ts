@@ -12,7 +12,7 @@ import type { GateRecord } from './meta.js';
  * `rejected` with a note); ukiyo reads meta.json again after the gates.
  *
  * The result is stored in meta.json as `gate`. `ukiyo pack` refuses a target
- * whose last gate failed, and the review page shows the output.
+ * whose last gate failed, and `ukiyo proof` shows the output.
  */
 export async function runGates(config: ResolvedConfig, target: Target): Promise<GateRecord | null> {
   if (!config.gates.length) return null;

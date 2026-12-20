@@ -14,8 +14,8 @@ import { targetDir } from './meta.js';
  * - `stale`: a file in `cut/`, `final/` or `registered/` whose name is not an
  *   output of its target (an asset that was renamed or removed).
  * - `intermediate` (only with `intermediates`): files that `ukiyo sheet` and
- *   `ukiyo final` write again: `sheet.png`, `sheet.html`, `plan-grid.png`,
- *   `motion.gif`, `registered/`, and `preview.html` from older versions.
+ *   `ukiyo final` write again: `sheet.png`, `plan-grid.png`, `motion.gif`,
+ *   `registered/`, and `sheet.html` and `preview.html` from older versions.
  *
  * `raw.png`, `ref.png`, `frames/`, `meta.json` and `plan-labels.json` of a
  * manifest target are never moved: they cost a generation call to make again.

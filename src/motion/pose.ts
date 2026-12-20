@@ -1,9 +1,8 @@
 import type { PartMeta, PartRig, RigClip } from '../meta.js';
 
 /**
- * Poses of multipart art: puppets, rigged parts and splits. The GIF renderer
- * runs this in Node and the Motion window runs it in the browser, so it must
- * not import anything at run time.
+ * Poses of multipart art: puppets, rigged parts and splits. The GIF
+ * renderer and the proof boards draw them.
  */
 
 /** Channels of a pose. `glow` (0..1) is light added over the art. Only the previews use it. */
@@ -32,8 +31,6 @@ export type Mesh = {
   across: boolean;
   points: number[];
   glow: number;
-  /** Where the joint is now. */
-  joint: [number, number];
 };
 
 const REST: Pose = { a: 0, dx: 0, dy: 0, sx: 1, sy: 1, glow: 0 };
@@ -97,16 +94,13 @@ const multiply = (m: Matrix, n: Matrix): Matrix => [
   m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5],
 ];
 
-/** Angles in degrees that the user sets by hand, by part or bend id. */
-export type HandPose = Record<string, number>;
-
 /** The frames of one view at `t` ms, back to front, moved by `shift`. */
-function viewMeshes(view: MotionView, set: Mesh['set'], clip: MotionClip | undefined, t: number, shift: [number, number], hand: HandPose): Mesh[] {
+function viewMeshes(view: MotionView, set: Mesh['set'], clip: MotionClip | undefined, t: number, shift: [number, number]): Mesh[] {
   const byId = new Map(view.parts.map((part) => [part.id, part]));
   const matrixOf = (part: MotionPart, depth = 0): Matrix => {
     const p = poseAt(clip, part.id, t);
     const [jx, jy] = [part.x + part.joint.x, part.y + part.joint.y];
-    const r = ((p.a + (hand[part.id] ?? 0)) * Math.PI) / 180;
+    const r = (p.a * Math.PI) / 180;
     const [cos, sin] = [Math.cos(r), Math.sin(r)];
     // Turn and scale about the joint, then move.
     const [a, b, c, d] = [cos * p.sx, sin * p.sx, -sin * p.sy, cos * p.sy];
@@ -122,7 +116,7 @@ function viewMeshes(view: MotionView, set: Mesh['set'], clip: MotionClip | undef
     const { bend } = art;
     const columns = bend ? BEND_COLUMNS : 1;
     const across = !bend || Math.abs(bend.to.x - bend.from.x) >= Math.abs(bend.to.y - bend.from.y);
-    const move = bend ? bender(bend, (u) => bendAngle(clip, bend, t, u) + (hand[bend.id] ?? 0)) : (x: number, y: number): [number, number] => [x, y];
+    const move = bend ? bender(bend, (u) => bendAngle(clip, bend, t, u)) : (x: number, y: number): [number, number] => [x, y];
     const points: number[] = [];
     for (let i = 0; i <= columns; i += 1) {
       const pair: [number, number][] = across
@@ -133,7 +127,7 @@ function viewMeshes(view: MotionView, set: Mesh['set'], clip: MotionClip | undef
         points.push(...place(art.x + bx, art.y + by));
       }
     }
-    return { set, id: art.id, part: part.id, columns, across, points, glow: poseAt(clip, part.id, t).glow, joint: place(part.x + part.joint.x, part.y + part.joint.y) };
+    return { set, id: art.id, part: part.id, columns, across, points, glow: poseAt(clip, part.id, t).glow };
   });
 }
 
@@ -235,7 +229,7 @@ export function turnTime(durationMs: number, t: number): number {
 }
 
 /** The frames to draw at `t` ms of an item, back to front. The joint of the root (of the side view, if there is one) is at 0, 0. */
-export function sceneAt(scene: MotionScene, item: MotionItem | undefined, t: number, hand: HandPose = {}): Mesh[] {
+export function sceneAt(scene: MotionScene, item: MotionItem | undefined, t: number): Mesh[] {
   const { view, side } = scene;
   const originOf = (v: MotionView): [number, number] => {
     const root = v.parts.find((part) => part.id === v.root);
@@ -247,12 +241,12 @@ export function sceneAt(scene: MotionScene, item: MotionItem | undefined, t: num
   if (item?.turn && side && view.turn) {
     const { clips, swap, durationMs } = view.turn;
     const at = turnTime(durationMs, t);
-    if (at >= swap[0] && at < swap[1]) return viewMeshes(view, 'view', clips.front, at, shift, {});
+    if (at >= swap[0] && at < swap[1]) return viewMeshes(view, 'view', clips.front, at, shift);
     const [sx, sy] = originOf(side);
-    return viewMeshes(side, 'side', clips.side, at, [-sx, -sy], {});
+    return viewMeshes(side, 'side', clips.side, at, [-sx, -sy]);
   }
   const clip = item?.clip;
-  return viewMeshes(view, 'view', clip, clip ? (clip.loop ? t % clip.durationMs : Math.min(t, clip.durationMs)) : 0, shift, hand);
+  return viewMeshes(view, 'view', clip, clip ? (clip.loop ? t % clip.durationMs : Math.min(t, clip.durationMs)) : 0, shift);
 }
 
 /** The box around everything that the items draw, in px. */

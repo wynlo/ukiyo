@@ -106,17 +106,96 @@ async function labelStrip(text: string, width: number, background: Rgb): Promise
   return sharp(Buffer.from(svg)).flatten({ background }).removeAlpha().raw().toBuffer();
 }
 
-/** The style's background. A key colour such as pure green hides the art's edges, so it is replaced. */
+/** The style's background. A key colour such as pure green hides the art's edges, and white hides white art, so both are replaced. */
 export function previewBackground(config: ResolvedConfig): string {
   const color = config.styleGuide.canvas.backgroundColor;
   const { r, g, b } = parseHex(color);
-  return Math.max(r, g, b) - Math.min(r, g, b) > 140 ? '#7fb2c9' : color;
+  if (Math.max(r, g, b) - Math.min(r, g, b) > 140) return '#7fb2c9';
+  return luminance(r, g, b) > 240 ? '#e3e3e6' : color;
 }
+
+/** A PNG: a file or its bytes. */
+export type ArtSource = string | Buffer;
 
 export type MotionGif = { gif: Buffer; width: number; height: number; frames: number; labels: string[] };
 
+type Textures = { view: Map<string, Raster>; side: Map<string, Raster> };
+
+async function loadTextures({ scene, art }: SceneArt<ArtSource>, scale: number): Promise<Textures> {
+  const textures: Textures = { view: new Map(), side: new Map() };
+  for (const set of ['view', 'side'] as const) {
+    const view = set === 'view' ? scene.view : scene.side;
+    for (const part of view?.parts ?? []) {
+      const small = await sharp(art[set][part.id]!).resize(Math.max(1, Math.round(part.width * scale)), Math.max(1, Math.round(part.height * scale)), { fit: 'fill' }).png().toBuffer();
+      textures[set].set(part.id, premultiply(await readRaster(small)));
+    }
+  }
+  return textures;
+}
+
+/** Encodes RGB frames that are stacked top to bottom. */
+function encodeGif(frames: Buffer, width: number, height: number, count: number, stepMs: number): Promise<Buffer> {
+  return sharp(frames, { raw: { width, height: height * count, channels: 3, pageHeight: height }, limitInputPixels: false })
+    .gif({ loop: 0, delay: Array.from({ length: count }, () => stepMs), dither: 0, effort: 7, interFrameMaxError: 2, keepDuplicateFrames: true })
+    .toBuffer();
+}
+
+/** The rest pose as a PNG that fits in `maxWidth` x `maxHeight` (at most 2x), and how to place art px on it. */
+export type Still = { png: Buffer; width: number; height: number; scale: number; toPx: (x: number, y: number) => [number, number] };
+
+export async function renderStill({ scene: full, art }: SceneArt<ArtSource>, background: string, maxWidth: number, maxHeight: number): Promise<Still> {
+  // The view alone, so that its own root is the origin.
+  const scene = { view: full.view };
+  const bounds = sceneBounds(scene, []);
+  const scale = Math.min(2, maxWidth / bounds.width, maxHeight / bounds.height);
+  const [width, height] = [Math.max(1, Math.ceil(bounds.width * scale)), Math.max(1, Math.ceil(bounds.height * scale))];
+  const back = parseHex(background);
+  const out = Buffer.alloc(width * height * 3);
+  for (let i = 0; i < out.length; i += 3) out.set([back.r, back.g, back.b], i);
+  const textures = await loadTextures({ scene, art }, scale);
+  const place = (x: number, y: number): [number, number] => [(x - bounds.x) * scale, (y - bounds.y) * scale];
+  for (const mesh of sceneAt(scene, undefined, 0)) drawMesh(out, width, height, width * 3, 0, mesh, textures[mesh.set].get(mesh.id)!, place);
+  // `sceneAt` puts the joint of the root at 0, 0. Lights are measured from the root's top left corner.
+  const root = scene.view.parts.find((part) => part.id === scene.view.root)!;
+  const toPx = (x: number, y: number): [number, number] => place(x - root.x - root.joint.x, y - root.y - root.joint.y);
+  return { png: await sharp(out, { raw: { width, height, channels: 3 } }).png().toBuffer(), width, height, scale, toPx };
+}
+
+export type StripFrame = { file: string; label: string; width: number; height: number; anchor: { x: number; y: number } };
+
+/** A frame strip that plays at `fps`, each frame with its label. The pivots stay on one point. */
+export async function renderStrip(frames: StripFrame[], background: string, fps = 6): Promise<Buffer> {
+  const left = Math.max(...frames.map((f) => f.anchor.x * f.width));
+  const right = Math.max(...frames.map((f) => (1 - f.anchor.x) * f.width));
+  const top = Math.max(...frames.map((f) => f.anchor.y * f.height));
+  const bottom = Math.max(...frames.map((f) => (1 - f.anchor.y) * f.height));
+  const scale = Math.min(1, QUALITY[0].size / Math.max(left + right, top + bottom));
+  const width = Math.max(160, Math.ceil((left + right) * scale) + MARGIN * 2);
+  const artHeight = Math.ceil((top + bottom) * scale) + MARGIN * 2;
+  const height = artHeight + LABEL_HEIGHT;
+  const x0 = (width - (left + right) * scale) / 2 + left * scale;
+  const back = parseHex(background);
+  const pages: Buffer[] = [];
+  for (const frame of frames) {
+    const [w, h] = [Math.max(1, Math.round(frame.width * scale)), Math.max(1, Math.round(frame.height * scale))];
+    const art = await sharp(frame.file).resize(w, h, { fit: 'fill' }).png().toBuffer();
+    const label = await sharp(await labelStrip(frame.label, width, back), { raw: { width, height: LABEL_HEIGHT, channels: 3 } }).png().toBuffer();
+    pages.push(
+      await sharp({ create: { width, height, channels: 3, background: back } })
+        .composite([
+          { input: art, left: Math.max(0, Math.min(width - w, Math.round(x0 - frame.anchor.x * w))), top: Math.max(0, Math.min(artHeight - h, Math.round(MARGIN + top * scale - frame.anchor.y * h))) },
+          { input: label, left: 0, top: artHeight },
+        ])
+        .removeAlpha()
+        .raw()
+        .toBuffer(),
+    );
+  }
+  return encodeGif(Buffer.concat(pages), width, height, frames.length, Math.round(1000 / fps));
+}
+
 /** Renders every clip of the art. Nothing when the art has no motion. */
-export async function renderMotion({ scene, art }: SceneArt<string>, background: string, quality: readonly { size: number; stepMs: number }[] = QUALITY): Promise<MotionGif | undefined> {
+export async function renderMotion({ scene, art }: SceneArt<ArtSource>, background: string, quality: readonly { size: number; stepMs: number }[] = QUALITY): Promise<MotionGif | undefined> {
   const items = timeline(scene);
   if (!items.length) return undefined;
   const bounds = sceneBounds(scene, items);
@@ -127,14 +206,7 @@ export async function renderMotion({ scene, art }: SceneArt<string>, background:
     const width = Math.max(160, Math.ceil(bounds.width * scale) + MARGIN * 2);
     const artHeight = Math.ceil(bounds.height * scale) + MARGIN * 2;
     const height = artHeight + LABEL_HEIGHT;
-    const textures = { view: new Map<string, Raster>(), side: new Map<string, Raster>() };
-    for (const set of ['view', 'side'] as const) {
-      const view = set === 'view' ? scene.view : scene.side;
-      for (const part of view?.parts ?? []) {
-        const small = await sharp(art[set][part.id]!).resize(Math.max(1, Math.round(part.width * scale)), Math.max(1, Math.round(part.height * scale)), { fit: 'fill' }).png().toBuffer();
-        textures[set].set(part.id, premultiply(await readRaster(small)));
-      }
-    }
+    const textures = await loadTextures({ scene, art }, scale);
     const left = (width - bounds.width * scale) / 2 - bounds.x * scale;
     const top = MARGIN - bounds.y * scale;
     const counts = items.map((item) => Math.max(1, Math.round(item.ms / stepMs)));
@@ -156,13 +228,16 @@ export async function renderMotion({ scene, art }: SceneArt<string>, background:
         frame += 1;
       }
     }
-    const gif = await sharp(out, { raw: { width, height: height * frames, channels: 3, pageHeight: height }, limitInputPixels: false })
-      .gif({ loop: 0, delay: Array.from({ length: frames }, () => stepMs), dither: 0, effort: 7, interFrameMaxError: 2, keepDuplicateFrames: true })
-      .toBuffer();
+    const gif = await encodeGif(out, width, height, frames, stepMs);
     result = { gif, width, height, frames, labels: items.map((item) => item.label) };
     if (gif.length <= MAX_BYTES) break;
   }
   return result;
+}
+
+/** Identifies the art and its placement in a GIF. */
+export function motionHash(loaded: SceneArt<string> | undefined, background: string): string {
+  return createHash('sha256').update(JSON.stringify([RENDERER, background, loaded?.scene, loaded && [loaded.art.view, loaded.art.side].map((set) => Object.entries(set).map(([id, png]) => [id, fileSha(png)]))])).digest('hex').slice(0, 16);
 }
 
 /**
@@ -174,7 +249,7 @@ export async function writeMotionGif(config: ResolvedConfig, manifest: Manifest,
   const file = motionGifPath(config, target.target);
   const loaded = finalScene(config, manifest, target);
   const background = previewBackground(config);
-  const hash = createHash('sha256').update(JSON.stringify([RENDERER, background, loaded?.scene, loaded && [loaded.art.view, loaded.art.side].map((set) => Object.entries(set).map(([id, png]) => [id, fileSha(png)]))])).digest('hex').slice(0, 16);
+  const hash = motionHash(loaded, background);
   if (!force && loaded && fs.existsSync(file) && readMeta(config, target).motion === hash) return 'kept';
   const made = loaded && (await renderMotion(loaded, background));
   const meta = readMeta(config, target);

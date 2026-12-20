@@ -262,8 +262,8 @@ export const configSchema = z.object({
     })
     .prefault({}),
   /**
-   * Sample colours per tint channel ("fur", "fabric"). The review page uses
-   * them to preview tinted assets and random layer combinations.
+   * Sample colours per tint channel ("fur", "fabric"). `ukiyo proof` uses
+   * them to preview tinted assets and layer combinations.
    */
   tints: z.record(z.string(), z.array(z.string().regex(/^#[0-9a-fA-F]{6}$/)).min(1)).default({}),
   /** Multipart prop rules for `ukiyo plan`. Optional: without it `plan` does nothing. */
@@ -367,7 +367,7 @@ export function findConfigPath(start = process.cwd()): string | null {
   }
 }
 
-/** Every ukiyo.json below `root` (not `root` itself), for `ukiyo review`. Skips hidden directories, node_modules, dist and build. */
+/** Every ukiyo.json below `root` (not `root` itself), for `ukiyo proof`. Skips hidden directories, node_modules, dist and build. */
 export function findNestedConfigs(root: string, maxDepth = 4): string[] {
   const found: string[] = [];
   const walk = (dir: string, depth: number) => {

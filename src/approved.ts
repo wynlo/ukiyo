@@ -4,7 +4,7 @@
  *
  * `raw.png`, `frames/`, `cut/` and `final/` hold the candidate: the art that
  * gen, edit, import, cut and final write, and that the gates and the review
- * page judge. The approved slot holds the last art that was approved. It
+ * judge. The approved slot holds the last art that was approved. It
  * changes only when a candidate is approved:
  *
  * - `protectApproved` copies approved art into the slot before a step

@@ -1,6 +1,6 @@
 /**
  * Checks of the motion preview on small art in a temp folder. Run with
- * `npm run check:motion`. The review window's routes are in `check:review`.
+ * `npm run check:motion`.
  *
  * 1. Poses, faces and the lag of a bend have known values.
  * 2. The rest motion of materials is one clip that ends where it starts.
@@ -18,6 +18,7 @@ import { loadConfig } from '../src/config.js';
 import { loadManifest, type Target } from '../src/manifest.js';
 import { readMeta, stagePath, writeMeta, type PartMeta, type RigClip } from '../src/meta.js';
 import { motionGifPath, writeMotionGif } from '../src/motion/gif.js';
+import { makeProof, reviewProof } from '../src/review/proof.js';
 import { bendAngle, faceAt, poseAt, restClip, sceneAt, timeline, turnTime, type MotionPart } from '../src/motion/pose.js';
 import { finalScene, packedScene } from '../src/motion/scene.js';
 import { renderStyle, starterStyle } from '../src/style.js';
@@ -117,6 +118,9 @@ async function gifs(): Promise<void> {
   const turnItem = timeline(front.scene)[2]!;
   assert.deepEqual([0, 750, 1200, 2250].map((t) => sceneAt(front.scene, turnItem, t)[0]!.set), ['side', 'view', 'side', 'view'], 'side, front, side, and back');
   assert.equal(await writeMotionGif(config, manifest, of('hero-front')), 'written');
+  const { proof } = await makeProof([{ config, manifest }], { targets: ['hero-front'], only: ['multipart'] });
+  await art('hero', 'arm', 10, 40, '#cc22cc', arm);
+  assert.throws(() => reviewProof(config, String(proof!.id), { numbers: ['1'], status: 'approved' }), /changed after the proof/, 'the side view changed');
 
   assert.equal(await writeMotionGif(config, manifest, of('lamp-split')), 'written', 'a split over its base');
   assert.deepEqual(sceneAt(finalScene(config, manifest, of('lamp-split'))!.scene, undefined, 0).map((m) => m.id), ['@base', 'shade']);

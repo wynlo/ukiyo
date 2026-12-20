@@ -75,7 +75,7 @@ export type AssetMeta = {
   lights?: LightPoint[];
   /**
    * The wind and light review of the asset, proposed by `ukiyo plan` and
-   * approved on the review page (Wind & light tab). Every sprite the rig
+   * approved by the user (`ukiyo proof`). Every sprite the rig
    * rules cover gets one; a game guard can require it.
    */
   effects?: EffectsReview;
@@ -149,7 +149,7 @@ export type EffectsReview = {
   /** Why the pass proposed what it did. */
   why: string;
   hash: string;
-  /** `plan`: proposed by the pass. `hand`: set on the review page, kept by later passes while the art is the same. */
+  /** `plan`: proposed by the pass. `hand`: set with `ukiyo approve --wind`, kept by later passes while the art is the same. */
   source: 'plan' | 'hand';
   status: ReviewStatus;
   note?: string;
@@ -328,13 +328,21 @@ export function writeMeta(config: ResolvedConfig, meta: TargetMeta): void {
 
 export type StepState = 'done' | 'missing' | 'partial';
 
+export type ReviewCount = { approved: number; rejected: number; pending: number; total: number };
+
 export type TargetStatus = {
   target: string;
   raw: StepState;
   cut: StepState;
   final: StepState;
   packed: StepState;
-  review: { approved: number; rejected: number; pending: number; total: number };
+  review: ReviewCount;
+  /** Split targets: the review of the part plan. `pack` needs it approved. */
+  plan?: ReviewStatus;
+  /** The light points of assets with no split. Their review does not stop `pack`. */
+  lights: ReviewCount;
+  /** The wind and light reviews. They do not stop `pack`. */
+  effects: ReviewCount;
   warnings: string[];
   /** Final PNGs whose size does not have the declared aspect ratio, e.g. "lamp 120x256 (declared 1:1)". */
   aspect: string[];
@@ -365,14 +373,12 @@ function stageState(config: ResolvedConfig, target: Target, stage: Exclude<Stage
 export function targetStatus(config: ResolvedConfig, target: Target, packedNames: Set<string>): TargetStatus {
   const meta = readMeta(config, target);
   const names = assetNames(target);
-  const review = { approved: 0, rejected: 0, pending: 0, total: names.length };
-  for (const name of names) {
-    if (meta.assets[name]?.missing) {
-      review.total -= 1;
-      continue;
-    }
-    review[meta.assets[name]?.status ?? 'pending'] += 1;
-  }
+  const present = names.flatMap((name) => (meta.assets[name]?.missing ? [] : [meta.assets[name]!]));
+  const count = (statuses: (ReviewStatus | undefined)[]): ReviewCount => {
+    const out = { approved: 0, rejected: 0, pending: 0, total: statuses.length };
+    for (const status of statuses) out[status ?? 'pending'] += 1;
+    return out;
+  };
   const packed = names.filter((name) => packedNames.has(`${target.target}/${name}`)).length;
   const aspect = aspectIssues(config, target);
   return {
@@ -381,7 +387,10 @@ export function targetStatus(config: ResolvedConfig, target: Target, packedNames
     cut: stageState(config, target, 'cut'),
     final: stageState(config, target, 'final'),
     packed: packed === 0 ? 'missing' : packed === names.length ? 'done' : 'partial',
-    review,
+    review: count(present.map((asset) => asset.status)),
+    ...(target.compose === 'split' ? { plan: meta.plan?.status ?? 'pending' } : {}),
+    lights: count(target.compose === 'split' ? [] : present.filter((asset) => asset.lights?.length).map((asset) => asset.lightReview?.status)),
+    effects: count(present.flatMap((asset) => (asset.effects ? [asset.effects.status] : []))),
     warnings: aspect.length ? [...meta.warnings, `aspect: ${aspect.join(', ')}`] : meta.warnings,
     aspect,
   };

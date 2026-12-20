@@ -10,7 +10,7 @@ version: 0.1.0
 atlases. It reads the project's style file, composes prompts, generates images
 through the user's Codex CLI login, cuts sheets into sprites, removes backgrounds,
 aligns animation frames, and packs atlases. Nothing is packed until the user
-approves it on the review page.
+approves it.
 
 Read `reference/style.md` before you edit `art/style.md`. Read
 `reference/manifest.md` before you edit a manifest. Read
@@ -25,7 +25,7 @@ Read `reference/style.md` before you edit `art/style.md`. Read
 3. The review gate is the user's decision. Show the assets, stop the turn, wait.
 4. Do not hand-draw replacement art. If a sprite is wrong, change its subject,
    add a note in `additionalDetails`, and regenerate.
-5. Keep `art/generated/` in git. `review`, `redo` and `pack` read from it.
+5. Keep `art/generated/` in git. `proof`, `redo` and `pack` read from it.
 6. Every new object gets a wind and light review through `ukiyo plan`. Do not
    leave it implicit, and do not approve it for the user.
 7. Lights come from the art. Never place a light point by hand in game code.
@@ -138,8 +138,8 @@ prompt names the role of each image: a style reference, an asset whose
 proportions and framing to match (same kind), or an asset of the same family
 (same atlas group or tag). For an asset reference the prompt also gives its
 frame aspect, how much of the frame the art fills, and its size in the game.
-`meta.json` records the list with file hashes, and the review page shows it
-under each asset.
+`meta.json` records the list with file hashes, and `ukiyo proof --details`
+shows the images.
 
 The list, in order:
 
@@ -196,8 +196,8 @@ for the target. Read the gate output, fix the subject or the style file, and
 generate again. Never skip a gate with `--no-gates` to get art through.
 
 `cut` prints a warning when the detected component count differs from the
-expected count. Open that target's `sheet.html` and check the boxes before
-moving on. `ukiyo cut <target> --force` re-cuts after changing `cutout` settings
+expected count. Run `ukiyo proof <target>` and check the boxes on its details
+board before moving on. `ukiyo cut <target> --force` re-cuts after changing `cutout` settings
 in `ukiyo.json`.
 
 ### 4b. Multipart rules
@@ -211,45 +211,54 @@ New complex art goes through `ukiyo plan`, not through hand-cut pieces.
 2. `ukiyo plan --score` to see the scores; `ukiyo plan <target>` to plan.
 3. Read the output: dropped labels and "nothing moves" are normal. Then
    `ukiyo gen <split>` (only for plans with `fill` pieces), `cut`, `final`.
-4. Show the Plans tab of `ukiyo review` to the user and stop. A plan they
+4. Run `ukiyo proof`, send the boards and GIFs to the user and stop. A plan they
    reject does not pack.
 5. To tune one plan by hand, edit its pieces and set `locked: true` on them,
    or `plan.locked` on the target. `ukiyo plan` keeps them.
 6. Lights: label a paper lantern `lantern` and a lit window, panel or flame
    `light` or `flame` (materials with `emits`). `ukiyo final` prints the
    light count per target; check it against the lit regions you can count
-   in the art, then show the points on the Plans tab with the plan.
+   in the art, then show the points: the proof draws them, numbered.
 7. Wind and light review: every new or regenerated sprite gets one. After
    `ukiyo final`, run `ukiyo plan --score` (or `ukiyo plan`). It writes
    `effects` into `meta.json`: the wind materials that move the sprite (or
    `none`) and whether its light comes from the art. Check the proposal:
-   keyword triggers can match inside other words. Show the Wind & light tab
-   of `ukiyo review` to the user with the plans and stop. See "Wind and
+   keyword triggers can match inside other words. Send the wind
+   boards of `ukiyo proof` to the user with the plans and stop. To change one,
+   run `ukiyo approve <target> <asset> --wind paper,stem --light none`. See "Wind and
    light review" in `reference/manifest.md`.
 
 ### 5. Review gate (required)
 
 ```bash
-ukiyo review
+ukiyo proof
 ```
 
-The page lists pending assets newest first, filtered by project and atlas
-group in the sidebar. Click an asset (or press Enter) to open its detail panel:
-1x, 2x, and 3x with a phone frame, strips, references, and the raw sheet with
-detected boxes. Keys: `j`/`k` move, `a` approve, `x` reject, `u` reset. The
-page also serves each `ukiyo.json` below the project (`--no-nested` turns this
-off). The page state is in the URL hash, for example
-`#group=shrine-props&status=all`. Take screenshots of the page (one per target
-group is enough) and send them to the user. Then stop the turn.
+It draws the art that waits for review into numbered PNG boards and GIFs, in
+`art/proofs/<id>/`, and prints the files. No server and no browser. Send every
+board and GIF to the user in chat, then stop the turn. Look at each one first.
 
-Multipart art (`puppet`, rigged `parts`, `split`) also needs its GIF. `ukiyo
-final` writes `<target>/motion.gif`, which plays every clip in turn. Look at it,
-then send each new one to the user with the screenshots. Do not ask for approval
-of multipart art without its GIF. If `final` warns that there is no motion
-preview, fix the cause and run `ukiyo motion <target>`. `ukiyo review --motion
-<target>` plays the same art in Phaser, with a slider for each joint.
+- It covers this project and each `ukiyo.json` below it (`--no-nested` turns
+  this off), newest art first, at most 48 numbers (`--limit`). Name targets, or
+  use `--group`, `--status` and `--only art,multipart,lights,wind`, for less.
+- A card shows the art, its 1x size, its tints and its warnings. When approved
+  art has a new candidate, the card shows both.
+- Multipart art (`puppet`, rigged `parts`, `split`) has one number for the part
+  plan and all outputs, and one GIF. Do not ask for approval of multipart art
+  without its GIF. Fix the cause when there is none but the art should move.
+- `--details` adds the generated image with its cut boxes, and the references.
+  `--packed` adds GIFs from the packed atlas.
 
-When the user approves or rejects on the page, `meta.json` is updated. For a
+Record the user's answer by number. Use these only for a decision the user gave
+you:
+
+```bash
+ukiyo approve --proof 7 all --except 3
+ukiyo reject --proof 7 3 --note "smaller handle"
+```
+
+When art changed after the proof, its number is refused and nothing is
+recorded. Run `ukiyo proof` again and show the new art. For a
 rejection with a note:
 
 - Wrong subject or detail: edit the subject or add `notes` on the target, then
@@ -260,23 +269,24 @@ rejection with a note:
   `ukiyo cut <target> --force`. Approved art whose final changes goes back to
   `pending`.
 - Bad layer: `ukiyo redo <target> <id>`, then `ukiyo gen <target>`, `cut`,
-  `final`. Check the Combinations tab after every layer batch.
+  `final`. Check the combinations board of the proof after every layer batch.
 
-Re-run `ukiyo final` and `ukiyo review` after any change.
+Re-run `ukiyo final` and `ukiyo proof` after any change.
 
 `ukiyo approve <target> [assets]` and `ukiyo reject <target> [assets] --note
-"..."` write the same fields as the page. Use them only for a decision the user
-gave you. `ukiyo redo` keeps a backup of the outputs; `ukiyo restore <target>`
+"..."` do the same by name. `--plan`, `--lights` and `--wind` set the part plan,
+the light points, or the wind and light review. `ukiyo reset` sets a review back
+to pending. `ukiyo redo` keeps a backup of the outputs; `ukiyo restore <target>`
 puts it back when a generation after a redo fails.
 
 Approved art is kept in `<target>/approved/` (final, cut and frame, with its
 frame fields in `meta.json` as `approved`). `raw.png`, `frames/`, `cut/` and
-`final/` hold the candidate that the gates and the review page judge.
+`final/` hold the candidate that the gates and the user judge.
 
 - `pack` ships the approved art while the candidate is pending or rejected.
   It never ships rejected art, also not with `--allow-pending`. A shipped
   frame with no approved art fails the pack and is named in the error.
-- A rejected candidate (by a gate, the review page or `ukiyo reject`) moves
+- A rejected candidate (by a gate or `ukiyo reject`) moves
   to `rejected/`, and the approved art goes back into `cut/` and `final/`.
 - When a base final changes, each split cut from it is marked `stale` in its
   `meta.json`. Redo its masks and lights (`ukiyo plan --relabel <base>`, or
@@ -294,7 +304,7 @@ ukiyo status
 ukiyo pack
 ```
 
-`status` exits 1 while anything is pending or rejected. `pack` writes
+`status` exits 1 while an asset or a part plan is pending or rejected. `pack` writes
 `<atlas.dir>/<group>.png` and `.json` (TexturePacker JSON hash with `pivot` per
 frame). With `atlas.shipScale` set, `pack` resamples the master-scale finals
 to that scale and writes it to `meta.scale` (see "Ship scale" in

@@ -6,19 +6,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { CONFIG_FILE, defaultConfig, findConfigPath, findNestedConfigs, loadConfig, writeConfig, type ResolvedConfig } from './config.js';
-import { isMultipart } from './motion/scene.js';
 import { runDoctor } from './doctor.js';
-import { exampleManifest, loadManifest, writeManifest, type Manifest } from './manifest.js';
+import { assetNames, exampleManifest, loadManifest, writeManifest, type Manifest } from './manifest.js';
 import { createPipeline, type Emit, type Pipeline, type PipelineOptions } from './pipeline.js';
 import { createReferenceResolver, describePlan, type ReferenceRequest } from './references.js';
-import { stagePath } from './meta.js';
+import { readMeta, stagePath, type ReviewStatus } from './meta.js';
 import { archiveEntries, defaultArchiveDir, findPrunable, formatBytes } from './prune.js';
 import { sizeLine, sizeReport } from './size.js';
 import { staleFrames } from './stale.js';
 import { composePrompt } from './prompt/compose.js';
 import { renderStyle, starterStyle } from './style.js';
 import { BUILTIN_PROMPTS_DIR, builtinVersions } from './prompt/templates.js';
-import { startReviewServer } from './review/server.js';
+import { applyEffectsChange, applyLightsChange, applyPlanChange, reviewAssets, windValue } from './review/apply.js';
+import { makeProof, PROOF_KINDS, reviewProof, type ProofKind, type ProofProject } from './review/proof.js';
 import { installSkill } from './skill.js';
 import { Dashboard } from './ui/Dashboard.js';
 import { Runner } from './ui/Runner.js';
@@ -328,8 +328,8 @@ program
 
 program
   .command('sheet [targets...]')
-  .description('write sheet.png and sheet.html (frame player) per target')
-  .option('--open', 'open the first sheet in the browser')
+  .description('write sheet.png, every frame side by side, per target')
+  .option('--open', 'open the first sheet')
   .action((targets: string[], opts: { open?: boolean }) =>
     runInk(
       'sheet',
@@ -366,7 +366,7 @@ program
   .command('prune')
   .description('list output files the manifest no longer uses; --apply moves them to an archive outside the project')
   .option('--apply', 'move the files (default: only list them)')
-  .option('--intermediates', 'also move files that sheet and final write again (sheet.png, sheet.html, plan-grid.png, registered/)')
+  .option('--intermediates', 'also move files that sheet and final write again (sheet.png, plan-grid.png, motion.gif, registered/)')
   .option('--to <dir>', 'archive folder (default: ~/.cache/ukiyo/archive/<project>/<time>)')
   .action((opts: { apply?: boolean; intermediates?: boolean; to?: string }) => {
     try {
@@ -390,43 +390,130 @@ program
     }
   });
 
-program
-  .command('approve <target> [assets...]')
-  .description('approve assets of a target (all of them when none are named), as the review page does')
-  .option('--note <text>', 'a note on the review')
-  .action((target: string, assets: string[], opts: { note?: string }) => runInk('approve', pipelineTask(async (p) => p.review(target, assets, 'approved', opts.note))).catch(fail));
+type ReviewFlags = { proof?: string; except?: string[]; note?: string; plan?: boolean; lights?: boolean; wind?: string | true; light?: string };
 
-program
-  .command('reject <target> [assets...]')
-  .description('reject assets of a target (all of them when none are named), as the review page does')
+/** `approve`, `reject` and `reset`: by target and asset, or by the numbers of a proof. */
+function review(status: ReviewStatus, args: string[], flags: ReviewFlags): void {
+  const { config, manifest } = ctx();
+  if (flags.proof !== undefined) {
+    if (flags.plan || flags.lights || flags.wind !== undefined || flags.light !== undefined) throw new Error('--plan, --lights, --wind and --light do not go with --proof: each number has its own review');
+    for (const line of reviewProof(config, flags.proof, { numbers: args, except: flags.except, status, note: flags.note })) console.log(line);
+    return;
+  }
+  if (flags.except) throw new Error('--except needs --proof');
+  const [name, ...assets] = args;
+  if (!name) throw new Error('Give a target, or --proof <id> and its numbers');
+  const target = manifest.find((t) => t.target === name);
+  if (!target) throw new Error(`Unknown target "${name}"`);
+  const unknown = assets.filter((asset) => !assetNames(target).includes(asset));
+  if (unknown.length) throw new Error(`"${name}" has no asset ${unknown.map((asset) => `"${asset}"`).join(', ')}`);
+  if (flags.light !== undefined && flags.light !== 'art' && flags.light !== 'none') throw new Error(`--light expects "art" or "none", got "${flags.light}"`);
+  const base = { target: name, status, note: flags.note };
+  const named = (has: (asset: string) => boolean, what: string): string[] => {
+    const list = assets.length ? assets : assetNames(target).filter(has);
+    const without = list.filter((asset) => !has(asset));
+    if (!list.length || without.length) throw new Error(`${without.map((asset) => `${name}/${asset}`).join(', ') || name} has no ${what}`);
+    return list;
+  };
+  const meta = readMeta(config, target);
+  const wind = flags.wind !== undefined || flags.light !== undefined;
+  // Everything is checked before the first review is written.
+  if (flags.plan && target.compose !== 'split') throw new Error(`${name} is not a split target, so it has no part plan`);
+  if (flags.plan && assets.length) throw new Error('--plan reviews the whole plan: give no assets');
+  if (flags.lights && target.compose === 'split') throw new Error(`${name}: review a split's lights with its plan (--plan)`);
+  const lit = flags.lights ? named((asset) => Boolean(meta.assets[asset]?.lights?.length), 'light points') : [];
+  const effects = wind ? named((asset) => Boolean(meta.assets[asset]?.effects), 'wind and light review; run `ukiyo plan --score`') : [];
+  const materials = typeof flags.wind === 'string' ? windValue(config, flags.wind === 'none' ? 'none' : flags.wind.split(',')) : undefined;
+  if (flags.plan) {
+    applyPlanChange(config, manifest, base);
+    console.log(`${status}  ${name} (part plan)`);
+  }
+  for (const asset of lit) {
+    applyLightsChange(config, manifest, { ...base, asset });
+    console.log(`${status}  ${name}/${asset} (light points)`);
+  }
+  for (const asset of effects) {
+    applyEffectsChange(config, manifest, { ...base, asset, wind: materials, light: flags.light as 'art' | 'none' | undefined });
+    console.log(`${status}  ${name}/${asset} (wind and light)`);
+  }
+  if (flags.plan || flags.lights || wind) return;
+  const { changed, lines } = reviewAssets(config, manifest, { ...base, assets });
+  console.log(`${status}  ${name}: ${changed.join(', ')}`);
+  for (const line of lines) console.log(`  ${line}`);
+}
+
+function withReviewFlags(command: Command): Command {
+  return command
+    .option('--proof <id>', 'review numbers of this proof: 3, 2-5, 1,4 or all')
+    .option('--except <numbers>', 'with --proof: leave these numbers out', collect)
+    .option('--plan', 'the part plan of a split target, not its assets')
+    .option('--lights', 'the light points, not the art')
+    .option('--wind [materials]', 'the wind and light review, not the art. With a value, sets the wind materials (comma-separated, or none)')
+    .option('--light <source>', 'the wind and light review: sets the light to "art" or "none"');
+}
+
+const reviewAction = (status: ReviewStatus) => (args: string[], flags: ReviewFlags) => {
+  try {
+    review(status, args, flags);
+  } catch (error) {
+    fail(error);
+  }
+};
+
+withReviewFlags(program.command('approve [target] [assets...]').description('approve assets of a target (all of them when none are named), or numbers of a proof'))
+  .option('--note <text>', 'a note on the review')
+  .action((target: string | undefined, assets: string[], flags: ReviewFlags) => reviewAction('approved')(target === undefined ? [] : [target, ...assets], flags));
+
+withReviewFlags(program.command('reject [target] [assets...]').description('reject assets of a target (all of them when none are named), or numbers of a proof'))
   .requiredOption('--note <text>', 'why, or what to change')
-  .action((target: string, assets: string[], opts: { note: string }) => runInk('reject', pipelineTask(async (p) => p.review(target, assets, 'rejected', opts.note))).catch(fail));
+  .action((target: string | undefined, assets: string[], flags: ReviewFlags) => reviewAction('rejected')(target === undefined ? [] : [target, ...assets], flags));
+
+withReviewFlags(program.command('reset [target] [assets...]').description('set a review back to pending'))
+  .option('--note <text>', 'a note on the review')
+  .action((target: string | undefined, assets: string[], flags: ReviewFlags) => reviewAction('pending')(target === undefined ? [] : [target, ...assets], flags));
 
 // ---- review / status --------------------------------------------------------------------
 
+/** This project, then each ukiyo.json below it. */
+function reviewProjects(nested: boolean): ProofProject[] {
+  const { config, manifest } = ctx();
+  const others = (nested ? findNestedConfigs(config.root) : []).map((p) => {
+    const other = loadConfig(p);
+    return { config: other, manifest: loadManifest(other.manifestPath) };
+  });
+  return [{ config, manifest }, ...others];
+}
+
 program
-  .command('review [configs...]')
-  .description('serve the review page: approve, reject, redo per asset. Also serves each ukiyo.json below this project and each config given')
-  .option('--port <n>', 'port', '4177')
-  .option('--no-open', 'do not open the browser')
-  .option('--motion [target]', 'open the Motion window, which plays multipart art in Phaser')
-  .option('--no-nested', 'do not serve the ukiyo.json files below this project')
-  .action(async (configs: string[], opts: { port: string; open: boolean; nested: boolean; motion?: string | true }) => {
+  .command('proof [targets...]')
+  .description('draw the art that waits for review into numbered PNG boards and GIFs in art/proofs/. Also covers each ukiyo.json below this project')
+  .option('--group <group>', 'only targets of this group (repeatable, or comma-separated)', collect)
+  .option('--status <status>', 'pending, rejected, approved or all (default: pending; all when targets are named)')
+  .option('--only <kinds>', `only these reviews: ${PROOF_KINDS.join(', ')}`, collect)
+  .option('--limit <n>', 'the most numbers in one proof, newest art first; 0 for no limit', '48')
+  .option('--details', 'a details board for every target: the generated image with its cut boxes, and the references')
+  .option('--packed', 'multipart GIFs from the packed atlas as well (default status: all)')
+  .option('--no-nested', 'leave out the ukiyo.json files below this project')
+  .option('--json', 'machine-readable')
+  .action(async (targets: string[], opts: { group?: string[]; status?: string; only?: string[]; limit: string; details?: boolean; packed?: boolean; nested: boolean; json?: boolean }) => {
     try {
-      const { config, manifest } = ctx();
-      if (typeof opts.motion === 'string' && !manifest.some((t) => t.target === opts.motion && isMultipart(t))) throw new Error(`${opts.motion} is not a multipart target`);
-      const paths = [...(opts.nested ? findNestedConfigs(config.root) : []), ...configs.map((c) => path.resolve(c))];
-      const others = [...new Set(paths)].filter((p) => path.dirname(p) !== config.root).map((p) => {
-        const other = loadConfig(p);
-        return { config: other, manifest: loadManifest(other.manifestPath) };
-      });
-      const projects = [{ config, manifest }, ...others];
-      const { url } = await startReviewServer(projects, Number(opts.port), (project, change) => {
-        console.log(`${change.redo ? 'redo' : change.status}  ${projects.length > 1 ? `${project.config.project.name}: ` : ''}${change.target}/${change.asset}${change.note ? `  — ${change.note}` : ''}`);
-      });
-      const page = opts.motion ? `${url}#${new URLSearchParams({ tab: 'motion', status: 'all', ...(typeof opts.motion === 'string' ? { motion: opts.motion } : {}) })}` : url;
-      console.log(`review page: ${page}  (${projects.map((p) => p.config.project.name).join(', ')}; ctrl-c to stop)`);
-      if (opts.open) await open(page);
+      const statuses = ['pending', 'rejected', 'approved', 'all'];
+      if (opts.status !== undefined && !statuses.includes(opts.status)) throw new Error(`--status expects ${statuses.join(', ')}, got "${opts.status}"`);
+      const wrong = opts.only?.find((kind) => !(PROOF_KINDS as readonly string[]).includes(kind));
+      if (wrong) throw new Error(`--only expects ${PROOF_KINDS.join(', ')}, got "${wrong}"`);
+      if (!/^\d+$/.test(opts.limit)) throw new Error(`--limit expects a whole number, got "${opts.limit}"`);
+      const result = await makeProof(reviewProjects(opts.nested), { targets, groups: opts.group, status: opts.status as ReviewStatus | 'all' | undefined, only: opts.only as ProofKind[] | undefined, limit: Number(opts.limit), details: opts.details, packed: opts.packed });
+      if (opts.json) {
+        console.log(JSON.stringify(result, null, 2));
+        return;
+      }
+      if (result.proof) {
+        console.log(`proof ${result.proof.id}: ${result.proof.items.length} to review`);
+        for (const file of result.proof.files) console.log(`  ${path.relative(process.cwd(), path.join(result.dir!, file))}`);
+        if (result.proof.items.length) console.log(`Approve with \`ukiyo approve --proof ${result.proof.id} <numbers>\`, reject with \`ukiyo reject --proof ${result.proof.id} <numbers> --note "<text>"\`.`);
+      } else console.log('nothing to review');
+      if (result.hidden) console.log(`${result.hidden} more not shown (--limit ${opts.limit})`);
+      if (result.notReady.length) console.log(`no final yet: ${result.notReady.join(', ')}`);
     } catch (error) {
       fail(error);
     }
@@ -454,20 +541,20 @@ program
 
 program
   .command('status')
-  .description('table of every target; exit 1 when anything is pending or rejected')
+  .description('table of every target; exit 1 when an asset or a part plan is pending or rejected')
   .option('--json', 'machine-readable')
   .action((opts: { json?: boolean }) => {
     try {
       const { config, manifest } = ctx();
       const rows = createPipeline(config, manifest, () => {}).status();
-      const blocked = rows.some((r) => r.review.pending > 0 || r.review.rejected > 0);
+      const blocked = rows.some((r) => r.review.pending > 0 || r.review.rejected > 0 || (r.plan && r.plan !== 'approved'));
       if (opts.json) console.log(JSON.stringify(rows, null, 2));
       else {
         const app = render(<StatusTable rows={rows} />);
         app.unmount();
       }
       if (blocked) {
-        console.error('review gate: pending or rejected assets remain');
+        console.error('review gate: pending or rejected assets or part plans remain');
         process.exitCode = 1;
       }
     } catch (error) {

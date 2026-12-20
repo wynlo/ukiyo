@@ -25,7 +25,7 @@ import { loadManifest } from '../src/manifest.js';
 import { readMeta, stagePath, writeMeta } from '../src/meta.js';
 import { createPipeline, type PipelineEvent } from '../src/pipeline.js';
 import type { ImageProvider } from '../src/providers/types.js';
-import { applyPlanChange } from '../src/review/server.js';
+import { applyPlanChange } from '../src/review/apply.js';
 import { renderStyle, starterStyle } from '../src/style.js';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukiyo-approved-check-'));

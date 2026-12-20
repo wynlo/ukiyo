@@ -20,8 +20,8 @@ the queue. Wait, then run the same command again. It only does missing work.
 
 ## Detected N components, expected M
 
-Open `art/generated/<target>/sheet.html` or the review page and look at the
-boxes on `raw.png`.
+Run `ukiyo proof <target> --details` and look at the boxes on the generated
+image.
 
 - Too many boxes: two parts of one asset are separated (a cup and its saucer).
   Raise `cutout.mergeGap` (14 → 24) and `ukiyo cut <target> --force`.
@@ -81,10 +81,10 @@ walking character, feet will move. Set the kind anchor to `bottom-center`.
 `pack` reports `(overflow)` for frames that did not fit `atlas.maxSize`.
 Raise `maxSize` to 8192 or split the group with a different `game` value.
 
-## Review page shows nothing
+## Proof shows nothing
 
-`ukiyo review` serves from `art/generated`. Run `ukiyo cut` first. The page
-lists targets that have a `meta.json` or a `raw.png`.
+`ukiyo proof` shows pending art that has a final. Run `ukiyo final` first. Name
+a target, or use `--status all`, to see approved art.
 
 ## Layer: weak registration or no new pixels
 

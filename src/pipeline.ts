@@ -5,7 +5,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import type { ResolvedConfig } from './config.js';
 import { assetNames, drawnFloor, type Manifest, type Target } from './manifest.js';
-import { blockingGate, rawPath, readMeta, removeOutputs, resetReview, stagePath, targetDir, targetStatus, writeMeta, type AssetMeta, type Complexity, type EffectsReview, type PartMeta, type PartRig, type TargetStatus } from './meta.js';
+import { blockingGate, rawPath, readMeta, removeOutputs, resetReview, stagePath, targetDir, targetStatus, writeMeta, type AssetMeta, type Complexity, type EffectsReview, type PartMeta, type PartRig, type ReviewStatus, type TargetStatus } from './meta.js';
 import { coerceCount, detectComponents, dropEdgeRegions, type Component } from './ops/autocrop.js';
 import { cutout, type UnmixOptions } from './ops/cutout.js';
 import { alphaBounds, anchorFraction, fitTo, trimAndAlign } from './ops/crop.js';
@@ -15,7 +15,8 @@ import { setStroke, supersample, supersampleFactor } from './ops/stroke.js';
 import { packAtlas, packedFrameNames, resampleInputs, shippedFrames, shipScaleOf, type PackInput } from './ops/pack.js';
 import { aspectPad, declaredAspect, matchesAspect, padToAspect, pngSize } from './ops/aspect.js';
 import { colorDistance, estimateBackground, parseHex, readRaster, toSharp, writePng, type Raster } from './ops/raster.js';
-import { contactSheet, framePlayer, type SheetEntry } from './ops/sheet.js';
+import { reviewAssets } from './review/apply.js';
+import { contactSheet, type SheetEntry } from './ops/sheet.js';
 import { composeEditPrompt, composeLayerPrompt, composePrompt, composeFacePrompt, composePuppetPrompt, composeSplitPrompt, defaultSize, framePoseInstruction } from './prompt/compose.js';
 import { assignSoftEdges, band, jointCap, moveIslands, moveThinStrips, blendFill, clear, cutToFinal, dilate, emptyRaster, masked, newPixels, opaqueOutside, rebuildError, resampleEdit, selectPiece } from './ops/split.js';
 import { bodyCore, bodyDrift } from './ops/body.js';
@@ -32,7 +33,7 @@ import { DEFAULT_LIGHT_RULES, detectLights, findLitCopies, type LightPoint, type
 import { templatesFor } from './prompt/compose.js';
 import { createProvider, RateLimitError, type ImageProvider, type LimitScope } from './providers/index.js';
 import { createReferenceResolver, referenceRecords, type ReferenceInput, type ReferenceRequest } from './references.js';
-import { approvedOf, approvedPath, clearStale, fileSha, markSplitsStale, protectApproved, settleRejected, snapshotApproved } from './approved.js';
+import { approvedOf, approvedPath, clearStale, fileSha, markSplitsStale, protectApproved, settleRejected } from './approved.js';
 import { backupTarget, restoreTarget } from './backup.js';
 import { runGates } from './gates.js';
 import { layerFloors, sizeReport } from './size.js';
@@ -2450,11 +2451,10 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         const m = await sharp(files[i]!).metadata();
         entries.push({ name: outputs[i]!, file: files[i]!, width: m.width ?? 0, height: m.height ?? 0 });
       }
-      const dir = targetDir(config, target.target);
-      await contactSheet(entries, path.join(dir, 'sheet.png'), config.styleGuide.canvas.backgroundColor);
-      framePlayer(entries, path.join(dir, 'sheet.html'), config.styleGuide.canvas.backgroundColor);
-      written.push(path.join(dir, 'sheet.html'));
-      emit({ type: 'done', step: 'sheet', target: target.target, message: `sheet.html (${stage})` });
+      const file = path.join(targetDir(config, target.target), 'sheet.png');
+      await contactSheet(entries, file, config.styleGuide.canvas.backgroundColor);
+      written.push(file);
+      emit({ type: 'done', step: 'sheet', target: target.target, message: `sheet.png (${stage})` });
     }
     return written;
   };
@@ -2745,6 +2745,8 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
   const redo = (name: string, asset?: string) => {
     const target = byName.get(name);
     if (!target) throw new Error(`Unknown target "${name}"`);
+    // The name becomes a file path, so it is checked before anything is removed.
+    if (asset !== undefined && !assetNames(target).includes(asset)) throw new Error(`"${name}" has no asset "${asset}"`);
     // Keep a copy first: a failed gen after a redo used to lose the art for good.
     protectApproved(config, target);
     const backup = backupTarget(config, name);
@@ -2763,26 +2765,11 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     emit({ type: 'done', step: 'restore', target: name, message: 'restored the outputs from before the last redo' });
   };
 
-  /** Sets the review status of assets, as the review page does. No assets: every asset of the target. */
-  const review = (name: string, assets: string[], status: 'approved' | 'rejected' | 'pending', note?: string) => {
-    const target = byName.get(name);
-    if (!target) throw new Error(`Unknown target "${name}"`);
-    const meta = readMeta(config, target);
-    const all = assetNames(target).filter((a) => !meta.assets[a]?.missing);
-    const chosen = assets.length ? assets : all;
-    const unknown = chosen.filter((a) => !all.includes(a));
-    if (unknown.length) throw new Error(`"${name}" has no asset ${unknown.map((a) => `"${a}"`).join(', ')}`);
-    const failedGate = status === 'approved' && blockingGate(meta);
-    if (failedGate) throw new Error(`"${name}" failed its gate; fix the art and run \`ukiyo final ${name}\` again before approving it.`);
-    const now = new Date().toISOString();
-    for (const a of chosen) {
-      meta.assets[a] = { ...meta.assets[a]!, status, reviewedAt: status === 'pending' ? undefined : now, note: note ?? (status === 'pending' ? undefined : meta.assets[a]!.note) };
-      // An approved candidate becomes the approved art.
-      if (status === 'approved') snapshotApproved(config, target, meta, a);
-    }
-    writeMeta(config, meta);
-    emit({ type: 'done', step: 'review', target: name, message: `${chosen.length} asset${chosen.length === 1 ? '' : 's'} ${status}` });
-    if (status === 'rejected') settle(target, 'review');
+  /** Sets the review status of assets. No assets: every asset of the target. */
+  const review = (name: string, assets: string[], status: ReviewStatus, note?: string) => {
+    const { changed, lines } = reviewAssets(config, manifest, { target: name, assets, status, note });
+    emit({ type: 'done', step: 'review', target: name, message: `${changed.length} asset${changed.length === 1 ? '' : 's'} ${status}` });
+    for (const line of lines) emit({ type: 'warn', step: 'review', target: name, message: line });
   };
 
   const all = async (names?: string[]) => {
@@ -2792,7 +2779,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     await sheet(names);
     const pending = status().filter((s) => s.review.pending > 0 || s.review.rejected > 0);
     if (pending.length > 0) {
-      emit({ type: 'log', message: `Review gate: ${pending.length} target${pending.length === 1 ? '' : 's'} with pending or rejected assets. Run \`ukiyo review\`.` });
+      emit({ type: 'log', message: `Review gate: ${pending.length} target${pending.length === 1 ? '' : 's'} with pending or rejected assets. Run \`ukiyo proof\`.` });
       return;
     }
     await pack();
