@@ -344,8 +344,8 @@ hand. A game draws one glow per point.
 
   A locked entry replaces what is found. `points: []` says the output gives
   no light.
-- Review: the Plans tab draws the points, numbered, on the part plan and in
-  the live preview. An asset with lights and no split has a light card; a
+- Review: the Plans tab draws the points, numbered, on the part
+  plan. An asset with lights and no split has a light card; a
   rejected card packs no lights.
 
 #### Wind and light review
@@ -530,7 +530,7 @@ for each view, and set `turn` on the front view:
 - Set `pivot` of the side view to the middle of its body.
 - The mirrored side view has its colour patches on the other side.
 - Run `ukiyo final` on the front view again after the side view changes.
-- Check the `turn` button in `preview.html` of the front view.
+- Check the `turn` clip in `motion.gif` of the front view.
 
 #### Bending tail
 
@@ -567,7 +567,24 @@ tail. The tail stays in the `body` image, so it has no joint and no seam.
 - `registered/joints.png` shows the approved character, the rest pose, and the
   limbs turned 25 degrees each way (a `bend` at 60). The review page shows it too. Check it for
   gaps before you approve.
-- `preview.html` plays the clips, and you can turn each joint by hand.
+- `motion.gif` plays the clips. See "Motion preview".
+
+## Motion preview
+
+`ukiyo final` writes `<target>/motion.gif` for each puppet, rigged `parts`
+target and `split`. It plays every clip in turn, with the clip name below. Art
+with no clips plays the rest motion of its materials. Art with no motion gets
+no GIF.
+
+- The GIF is for confirmation only. `pack` does not read it.
+- `final` renders it again only when the art or its placement changed.
+- `ukiyo motion [targets...]` always renders it again.
+- The GIF of a front view with a `turn` needs the side view's finals.
+
+`ukiyo review --motion [target]` opens the Motion window. It draws the same art
+with Phaser 4.2.1, with a button for each clip, a time slider, the speed and a
+slider for each joint. `Packed atlas` shows the shipped frames instead of the
+finals. The window needs WebGL. Without it, the window shows the GIF.
 
 ## Kinds (in `ukiyo.json`)
 
@@ -735,7 +752,7 @@ art/generated/<target>/
   final/<name>.png   trimmed, aligned, resized, padded to the declared aspect
   meta.json          prompt, references, boxes, sizes, anchors, content boxes, review status, notes
   registered/joints.png  joint check of a puppet
-  preview.html       clips and joints of a puppet
+  motion.gif         every clip of a puppet, a rigged `parts` target or a split
   sheet.png          contact sheet
   sheet.html         frame player
 ```

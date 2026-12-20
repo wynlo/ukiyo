@@ -1,12 +1,17 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { ResolvedConfig } from '../config.js';
 import { assetNames, loadManifest, slugify, type Manifest } from '../manifest.js';
 import { clearStale, fileSha, markSplitsStale, protectApproved, settleRejected, snapshotApproved } from '../approved.js';
 import { backupTarget } from '../backup.js';
 import { blockingGate, rawPath, readMeta, removeOutputs, stagePath, targetDir, writeMeta, type EffectsReview, type ReferenceRecord, type ReviewStatus } from '../meta.js';
 import { fileHash } from '../references.js';
+import { motionGifPath, previewBackground } from '../motion/gif.js';
+import { finalScene, isMultipart, packedScene } from '../motion/scene.js';
+import { MOTION_PAGE } from './motion/page.js';
+import type { MotionData } from './motion/player.js';
 
 export type ReviewChange = { target: string; asset: string; status: ReviewStatus; note?: string; redo?: boolean };
 /** A review of a split target's part plan as a whole. */
@@ -62,6 +67,10 @@ type ReviewTarget = {
   raw: string | null;
   /** Puppet targets: the approved character, the rest pose, and the limbs turned each way (`registered/joints.png`). */
   joints: string | null;
+  /** Drawn from more than one frame: it has an entry in the Motion tab. */
+  multipart: boolean;
+  /** The confirmation GIF (`motion.gif`). */
+  motion: string | null;
   warnings: string[];
   prompt?: string;
   tint?: string;
@@ -85,6 +94,33 @@ function mtime(file: string): number {
   }
 }
 
+function motionUrl(config: ResolvedConfig, target: string, hash: string | undefined, prefix: string): string | null {
+  return fs.existsSync(motionGifPath(config, target)) ? `${prefix}/file/${target}/motion.gif?v=${hash ?? ''}` : null;
+}
+
+/** The data of the Motion window: the poses of a target and where its art is. */
+function motionData(project: Served, name: string, from: 'final' | 'atlas'): MotionData {
+  const { config, manifest } = project;
+  const target = manifest.find((t) => t.target === name);
+  if (!target || !isMultipart(target)) throw new Error(`${name} is not a multipart target`);
+  const prefix = `/p/${project.id}`;
+  const packed = packedScene(config, target);
+  const common = { target: name, from, background: previewBackground(config), gif: motionUrl(config, name, readMeta(config, target).motion, prefix), hasAtlas: Boolean(packed) };
+  if (from === 'atlas') return packed ? { ...common, scene: packed.scene, art: packed.art, image: `${prefix}/atlas/${encodeURIComponent(path.basename(packed.image))}` } : common;
+  const final = finalScene(config, manifest, target);
+  if (!final) return common;
+  const urls = (files: Record<string, string>) => Object.fromEntries(Object.entries(files).map(([id, file]) => [id, `${prefix}/file/${path.relative(config.outDir, file).split(path.sep).map(encodeURIComponent).join('/')}`]));
+  return { ...common, scene: final.scene, art: { view: urls(final.art.view), side: urls(final.art.side) } };
+}
+
+/** The scripts of the Motion window, by URL. From source they come from the last build, because a browser cannot run TypeScript. */
+function appScript(pathname: string): string | undefined {
+  const root = fileURLToPath(new URL('../../', import.meta.url));
+  if (pathname === '/app/phaser.js') return path.join(root, 'vendor', 'phaser.min.js');
+  if (pathname === '/app/review/motion/player.js' || pathname === '/app/motion/pose.js') return path.join(root, 'dist', pathname.slice('/app/'.length));
+  return undefined;
+}
+
 function snapshot(project: Served): ReviewTarget[] {
   const { config, manifest } = project;
   const prefix = `/p/${project.id}`;
@@ -102,6 +138,8 @@ function snapshot(project: Served): ReviewTarget[] {
       generatedAt: meta.generatedAt,
       raw: fs.existsSync(raw) ? `${prefix}/file/${target.target}/raw.png` : null,
       joints: target.compose === 'puppet' && fs.existsSync(path.join(config.outDir, target.target, 'registered', 'joints.png')) ? `${prefix}/file/${target.target}/registered/joints.png` : null,
+      multipart: isMultipart(target),
+      motion: motionUrl(config, target.target, meta.motion, prefix),
       warnings: meta.warnings,
       prompt: meta.prompt,
       tint: target.tint,
@@ -362,7 +400,7 @@ const PAGE = `<!doctype html>
 </style>
 <header>
   <h1 id="title">ukiyo review</h1>
-  <nav class="tabs"><button data-tab="assets">Assets</button><button data-tab="plans">Plans</button><button data-tab="effects">Wind &amp; light</button><button data-tab="combos">Combinations</button></nav>
+  <nav class="tabs"><button data-tab="assets">Assets</button><button data-tab="motion">Motion</button><button data-tab="plans">Plans</button><button data-tab="effects">Wind &amp; light</button><button data-tab="combos">Combinations</button></nav>
   <input id="q" class="search" type="search" placeholder="Search targets, assets, groups   ( / )">
 </header>
 <aside id="side"></aside>
@@ -372,7 +410,7 @@ const PAGE = `<!doctype html>
 <script>
 let DATA = { projects: [], targets: [] };
 const PROJ = new Map();
-const DEFAULTS = { tab: 'assets', project: '', family: '', group: '', status: 'pending', sort: 'new', q: '', thumb: '160' };
+const DEFAULTS = { tab: 'assets', project: '', family: '', group: '', status: 'pending', sort: 'new', q: '', thumb: '160', motion: '' };
 const S = { ...DEFAULTS };
 // The focused asset (its key), the drawer, and the list of visible assets in display order.
 let CUR = null;
@@ -383,7 +421,7 @@ let LAST = 0;
 function readHash() {
   const hash = location.hash.slice(1);
   // Old links: #combos, #effects, #plans, #plans=<target>.
-  if (['combos', 'effects', 'plans'].includes(hash)) { S.tab = hash; return; }
+  if (['combos', 'effects', 'plans', 'motion'].includes(hash)) { S.tab = hash; return; }
   if (hash.startsWith('plans=')) { S.tab = 'plans'; S.q = decodeURIComponent(hash.slice(6)); S.status = 'all'; return; }
   const p = new URLSearchParams(hash);
   for (const k of Object.keys(DEFAULTS)) if (p.has(k)) S[k] = p.get(k);
@@ -473,6 +511,7 @@ function draw() {
   if (S.tab === 'combos') renderCombos();
   else if (S.tab === 'effects') renderEffects();
   else if (S.tab === 'plans') renderPlans();
+  else if (S.tab === 'motion') renderMotion();
   else renderAssets();
   main.scrollTop = top;
   renderDetail();
@@ -482,6 +521,7 @@ function draw() {
 
 // The review statuses of the current tab, for every target in scope.
 function tabStatuses(t) {
+  if (S.tab === 'motion' && !t.multipart) return [];
   if (S.tab === 'plans') return [t.plan ? t.plan.status : null, ...(t.lights || []).map((l) => l.status)].filter(Boolean);
   if (S.tab === 'effects') return t.assets.filter((a) => a.effects && matches(t, a)).map((a) => a.effects.status);
   return t.assets.filter((a) => matches(t, a)).map((a) => a.status);
@@ -738,6 +778,36 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 
+/* ---- motion: one multipart target at a time, in a frame that runs Phaser ---- */
+
+function renderMotion() {
+  const main = $('main');
+  const targets = DATA.targets.filter((t) => t.multipart && inScope(t) && matches(t) && tabStatuses(t).some(statusOk));
+  if (!targets.length) { main.replaceChildren(h('div', { class: 'empty' }, 'No ' + (S.status === 'all' ? '' : S.status + ' ') + 'multipart art here. ', S.status !== 'all' ? h('button', { class: 'link', onclick: () => set({ status: 'all' }) }, 'Show all') : null)); return; }
+  const t = targets.find((x) => x.target === S.motion) || targets[0];
+  const old = $('note');
+  const note = h('input', { class: 'note', id: 'note', placeholder: 'note: why, or what to change', value: old && old.dataset.of === t.project + '|' + t.target ? old.value : '', 'data-of': t.project + '|' + t.target });
+  const post = async (status) => {
+    for (const a of t.assets) if (!(await api('/api/status', { project: t.project, target: t.target, asset: a.name, status, note: note.value || a.note || '' }))) break;
+    await load();
+  };
+  const counts = ['pending', 'rejected', 'approved'].map((s) => [s, t.assets.filter((a) => a.status === s).length]).filter(([, n]) => n);
+  const top = h('div', { id: 'motion-top' },
+    h('div', { class: 'toolbar' }, targets.map((x) => h('button', { class: x === t ? 'on' : '', onclick: () => set({ motion: x.target, project: S.project || (DATA.projects.length > 1 ? x.project : '') }) }, x.target))),
+    t.warnings.length ? h('p', { class: 'warn' }, t.warnings.join(' ')) : null,
+    h('div', { class: 'actions', style: 'margin-bottom:10px' },
+      counts.map(([s, n]) => h('span', { class: 'pill ' + s }, n + ' ' + s)),
+      h('button', { class: 'ok', onclick: () => post('approved') }, 'Approve all ' + t.assets.length + ' outputs'),
+      h('button', { class: 'bad', onclick: () => post('rejected') }, 'Reject all'),
+      note,
+      t.motion ? h('a', { href: t.motion, target: '_blank' }, 'motion.gif') : h('span', { class: 'muted' }, 'no GIF: run ukiyo final')));
+  // A redraw keeps the frame, so the clip does not start again. New art has a new GIF, which loads it again.
+  const src = '/motion?' + new URLSearchParams({ project: t.project, target: t.target, v: t.motion || '' });
+  const frame = $('motion-frame');
+  if (frame && frame.getAttribute('src') === src) { $('motion-top').replaceWith(top); return; }
+  main.replaceChildren(top, h('iframe', { id: 'motion-frame', src, title: 'Motion of ' + t.target, style: 'width:100%;height:calc(100vh - 190px);min-height:420px;border:1px solid var(--line);border-radius:12px' }));
+}
+
 /* ---- plans, wind and light ---- */
 
 function renderPlans() {
@@ -925,8 +995,7 @@ function rawView(t, only) {
 }
 /*
  * A part plan: the base with each piece outlined in its own colour and its
- * joint marked, next to a live preview that swings, flutters, glows and spins
- * the pieces about their joints with their rest motion.
+ * joint marked, next to the GIF of its rest motion.
  */
 const PLAN_COLORS = ['#d9412e', '#2f7fd6', '#2e9e57', '#c77a12', '#8a4fd1', '#1c9aa6', '#c2408f', '#6b8a1e'];
 function planCard(t) {
@@ -936,7 +1005,6 @@ function planCard(t) {
   const zoom = Math.min(2, 360 / Math.max(1, plan.width));
   const W = Math.round(plan.width * zoom), H = Math.round(plan.height * zoom);
   const outline = h('canvas', { width: W, height: H, style: 'background:var(--bg);border-radius:8px' });
-  const live = h('canvas', { width: W, height: H, style: 'background:var(--bg);border-radius:8px' });
   const legend = h('div', { class: 'muted', style: 'font-size:12px' });
   Promise.all([plan.base ? image(plan.base) : null, ...plan.pieces.map(p => image(p.url))]).then(([base, ...imgs]) => {
     const g = outline.getContext('2d');
@@ -957,11 +1025,10 @@ function planCard(t) {
     // Light points (docs: "Lights" in the manifest reference): one per lit region, numbered.
     drawLights(g, plan.lights, zoom);
     if (plan.lights.length) legend.append(h('span', { style: 'color:#b88a00;margin-right:10px' }, '✦ ' + plan.lights.length + ' light' + (plan.lights.length === 1 ? '' : 's') + ': ' + plan.lights.map((l, i) => (i + 1) + (l.piece ? ' on ' + l.piece : '')).join(', ')));
-    animatePlan(live, plan, base, imgs, zoom);
   });
   return h('div', { class: 'asset ' + plan.status, style: 'grid-column:1/-1' },
     h('h3', {}, h('span', {}, 'part plan · ' + plan.source + (plan.score != null ? ' · complexity ' + plan.score.toFixed(2) : '')), h('span', { class: 'pill ' + plan.status }, plan.status)),
-    h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap' }, h('figure', { style: 'margin:0' }, outline, h('figcaption', { class: 'muted' }, 'pieces, joints and lights')), h('figure', { style: 'margin:0' }, live, h('figcaption', { class: 'muted' }, 'live, rest motion, lights follow their piece'))),
+    h('div', { style: 'display:flex;gap:12px;flex-wrap:wrap' }, h('figure', { style: 'margin:0' }, outline, h('figcaption', { class: 'muted' }, 'pieces, joints and lights')), t.motion ? h('figure', { style: 'margin:0' }, h('img', { src: t.motion, style: 'display:block;border-radius:8px;max-width:420px' }), h('figcaption', { class: 'muted' }, 'motion.gif · ', h('button', { class: 'link', onclick: () => set({ tab: 'motion', motion: t.target, status: 'all' }) }, 'open in Motion'))) : h('p', { class: 'muted' }, 'No motion: no piece has a rest motion, or ukiyo final did not run.')),
     legend,
     plan.note ? h('p', { class: 'muted' }, 'note: ' + plan.note) : null,
     h('div', { class: 'actions' },
@@ -973,10 +1040,9 @@ function planCard(t) {
   );
 }
 /* A light point: a ring at the lit region's size, a dot at its centre and its number. */
-function drawLights(g, lights, zoom, transformFor) {
+function drawLights(g, lights, zoom) {
   lights.forEach((l, i) => {
     g.save();
-    if (transformFor) transformFor(l);
     const x = l.x * zoom, y = l.y * zoom;
     g.strokeStyle = '#ffd400'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, Math.max(3, l.radius * zoom), 0, Math.PI * 2); g.stroke();
     g.fillStyle = '#1a1a1a'; g.beginPath(); g.arc(x, y, 3.5, 0, Math.PI * 2); g.fill();
@@ -1005,50 +1071,6 @@ function lightCard(t, card) {
 }
 async function postPlan(t, status, note) {
   if (await api('/api/plan', { project: t.project, target: t.target, status, note })) await load();
-}
-function seededUnit(text) { let h0 = 2166136261; for (let i = 0; i < text.length; i++) { h0 ^= text.charCodeAt(i); h0 = Math.imul(h0, 16777619); } return ((h0 >>> 0) % 10000) / 10000; }
-function animatePlan(canvas, plan, base, imgs, zoom) {
-  const g = canvas.getContext('2d');
-  const byId = new Map(plan.pieces.map((p, i) => [p.id, { p, img: imgs[i] }]));
-  const angleOf = (p, t) => {
-    if (!p.rest) return 0;
-    const a = (p.rest.amount[0] + p.rest.amount[1]) / 2, per = p.rest.periodMs ? (p.rest.periodMs[0] + p.rest.periodMs[1]) / 2 : 3000, ph = seededUnit(p.id) * Math.PI * 2;
-    if (p.rest.kind === 'spin') return (t / 1000) * a;
-    if (p.rest.kind === 'swing' || p.rest.kind === 'sway') return a * Math.sin((t / per) * Math.PI * 2 + ph);
-    if (p.rest.kind === 'flutter') return a * (0.7 * Math.sin((t / per) * Math.PI * 2 + ph) + 0.3 * Math.sin((t / (per / 2.7)) * Math.PI * 2 + ph * 2));
-    return 0;
-  };
-  function place(p, t) {
-    // The parent's turn first, then this piece's own turn about its joint.
-    const chain = []; let at = p; while (at) { chain.unshift(at); at = at.parent ? byId.get(at.parent)?.p : null; }
-    chain.forEach(q => { const jx = (q.x + q.joint.x) * zoom, jy = (q.y + q.joint.y) * zoom; g.translate(jx, jy); g.rotate(angleOf(q, t) * Math.PI / 180); g.translate(-jx, -jy); });
-  }
-  function frame(t) {
-    g.clearRect(0, 0, canvas.width, canvas.height);
-    if (plan.baseIsPlate && base) g.drawImage(base, 0, 0, canvas.width, canvas.height);
-    plan.pieces.forEach((p, i) => {
-      const img = imgs[i]; if (!img) return;
-      g.save();
-      if (p.role === 'piece') place(p, t);
-      if (p.rest && (p.rest.kind === 'glow' || p.rest.kind === 'shimmer')) {
-        g.drawImage(img, p.x * zoom, p.y * zoom, p.w * zoom, p.h * zoom);
-        g.globalCompositeOperation = 'lighter'; g.globalAlpha = ((p.rest.amount[0] + p.rest.amount[1]) / 2) * (0.5 + 0.5 * Math.sin(t / 400 + seededUnit(p.id) * 6));
-      }
-      let sy = 1;
-      if (p.rest && (p.rest.kind === 'flicker' || p.rest.kind === 'stretch')) sy = 1 + ((p.rest.amount[0] + p.rest.amount[1]) / 2) * (0.5 + 0.5 * Math.sin(t / 160 + seededUnit(p.id) * 6));
-      const jy = (p.y + p.joint.y) * zoom;
-      g.translate(0, jy); g.scale(1, sy); g.translate(0, -jy);
-      g.drawImage(img, p.x * zoom, p.y * zoom, p.w * zoom, p.h * zoom);
-      g.restore();
-      g.save();
-      if (p.role === 'piece') place(p, t);
-      drawLights(g, plan.lights.filter((l) => l.piece === p.id), zoom);
-      g.restore();
-    });
-    drawLights(g, plan.lights.filter((l) => !l.piece), zoom);
-    if (canvas.isConnected) requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
 }
 
 for (const b of document.querySelectorAll('nav.tabs button')) b.addEventListener('click', () => { OPEN = false; set({ tab: b.dataset.tab }); });
@@ -1149,6 +1171,25 @@ export function startReviewServer(projects: ReviewProject[], port: number, onCha
         res.end(JSON.stringify({ projects: served.map(info), targets: served.flatMap(snapshot) }));
         return;
       }
+      if (req.method === 'GET' && url.pathname === '/motion') {
+        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+        res.end(MOTION_PAGE);
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/motion') {
+        const project = url.searchParams.get('project');
+        const p = served.find((s) => s.id === project) ?? (served.length === 1 ? served[0] : undefined);
+        if (!p) throw new Error(`Unknown project ${project}`);
+        const data = motionData(p, url.searchParams.get('target') ?? '', url.searchParams.get('from') === 'atlas' ? 'atlas' : 'final');
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(data));
+        return;
+      }
+      const script = req.method === 'GET' ? appScript(url.pathname) : undefined;
+      if (script) {
+        await sendFile(res, script, 'text/javascript; charset=utf-8');
+        return;
+      }
       if (req.method === 'POST' && url.pathname.startsWith('/api/')) {
         const body = JSON.parse(await readBody(req)) as { project?: string };
         const p = served.find((s) => s.id === body.project) ?? (served.length === 1 ? served[0] : undefined);
@@ -1169,7 +1210,7 @@ export function startReviewServer(projects: ReviewProject[], port: number, onCha
         res.end('{"ok":true}');
         return;
       }
-      const match = req.method === 'GET' ? /^\/p\/([^/]+)\/(file|root)\/(.+)$/.exec(url.pathname) : null;
+      const match = req.method === 'GET' ? /^\/p\/([^/]+)\/(file|root|atlas)\/(.+)$/.exec(url.pathname) : null;
       const p = match ? served.find((s) => s.id === match[1]) : undefined;
       if (match && p) {
         const rel = decodeURIComponent(match[3]!);
@@ -1180,10 +1221,16 @@ export function startReviewServer(projects: ReviewProject[], port: number, onCha
             await sendFile(res, file, /\.png$/i.test(file) ? 'image/png' : /\.webp$/i.test(file) ? 'image/webp' : 'image/jpeg');
             return;
           }
+        } else if (match[2] === 'atlas') {
+          const file = path.resolve(p.config.atlasDir, rel);
+          if (file.startsWith(p.config.atlasDir + path.sep) && /\.png$/i.test(file)) {
+            await sendFile(res, file, 'image/png');
+            return;
+          }
         } else {
           const file = path.resolve(p.config.outDir, rel);
           if (file.startsWith(p.config.outDir + path.sep) && fs.existsSync(file)) {
-            await sendFile(res, file, 'image/png');
+            await sendFile(res, file, /\.gif$/i.test(file) ? 'image/gif' : 'image/png');
             return;
           }
         }

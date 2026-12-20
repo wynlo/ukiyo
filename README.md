@@ -58,7 +58,8 @@ ukiyo skill install   # optional: Claude Code skill
 ukiyo init --name "My Game"   # ukiyo.json, art/style.md, art/manifest.json
 ukiyo doctor
 ukiyo all                     # gen, cut, final, sheet; stops at review
-ukiyo review                  # approve, reject or redo in the browser
+ukiyo motion                  # GIFs of every clip of multipart art (final writes them too)
+ukiyo review                  # approve, reject or redo in the browser; --motion plays multipart art in Phaser
 ukiyo pack                    # approved assets only
 ```
 
@@ -78,9 +79,10 @@ Run `ukiyo` with no arguments for the dashboard.
 | `edit <target> <asset> "<text>"` | Change one asset. |
 | `cut [targets]` | Cut out sprites and remove the background. |
 | `final [targets]` | Trim, align and resize. The longest side is at least `drawn` x 3 px when the target sets `drawn`. Fails a target whose source has too little detail for it. |
+| `motion [targets]` | Render `motion.gif` again: every clip of a puppet, rigged parts or a split, to confirm the motion. `final` writes it too. |
 | `sheet [targets]` | Contact sheet and frame player. |
 | `plan [targets]` | Plan multipart props. |
-| `review [configs]` | Serve the review page for this project, each `ukiyo.json` below it, and each config given. |
+| `review [configs]` | Serve the review page for this project, each `ukiyo.json` below it, and each config given. `--motion [target]` opens the Motion window, which plays multipart art in Phaser. |
 | `status` | Status table. Exits 1 while anything is pending. |
 | `pack [groups]` | Write atlases. Refuses a frame under its target's `drawn` x 3 px. |
 | `size [targets] [--all]` | Estimate the px each frame gets from one image (`provider.limits`) and check it against `drawn` x 3. Exits 1 when a frame is too small. |

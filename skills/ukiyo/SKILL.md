@@ -100,7 +100,7 @@ the schema. Rules:
   `faces` for a blink, and `turn` for a turn between a side view and a front
   view. It uses one image, and one more for each face and each limb with `draw`. Use it for a new character rig, and keep
   `parts` for held items and hats. Check `registered/joints.png` and
-  `preview.html` before approval.
+  `motion.gif` before approval.
 - `split`: moving pieces of an approved asset (a lantern on a hook, paper
   strips, a canopy), cut by mask so they keep its pixels. Set a `joint` per
   piece. Use `plate` for a piece with art behind it, `add` for a new piece.
@@ -241,6 +241,13 @@ page also serves each `ukiyo.json` below the project (`--no-nested` turns this
 off). The page state is in the URL hash, for example
 `#group=shrine-props&status=all`. Take screenshots of the page (one per target
 group is enough) and send them to the user. Then stop the turn.
+
+Multipart art (`puppet`, rigged `parts`, `split`) also needs its GIF. `ukiyo
+final` writes `<target>/motion.gif`, which plays every clip in turn. Look at it,
+then send each new one to the user with the screenshots. Do not ask for approval
+of multipart art without its GIF. If `final` warns that there is no motion
+preview, fix the cause and run `ukiyo motion <target>`. `ukiyo review --motion
+<target>` plays the same art in Phaser, with a slider for each joint.
 
 When the user approves or rejects on the page, `meta.json` is updated. For a
 rejection with a note:

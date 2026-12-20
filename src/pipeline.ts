@@ -20,9 +20,11 @@ import { composeEditPrompt, composeLayerPrompt, composePrompt, composeFacePrompt
 import { assignSoftEdges, band, jointCap, moveIslands, moveThinStrips, blendFill, clear, cutToFinal, dilate, emptyRaster, masked, newPixels, opaqueOutside, rebuildError, resampleEdit, selectPiece } from './ops/split.js';
 import { bodyCore, bodyDrift } from './ops/body.js';
 import { limbTraits, matchLimbs } from './ops/limbs.js';
-import { bendRaster, type BendLine } from './ops/bend.js';
+import { bendRaster } from './ops/bend.js';
+import type { BendLine } from './motion/pose.js';
+import { motionGifPath, writeMotionGif } from './motion/gif.js';
+import { isMultipart } from './motion/scene.js';
 import { headOf, presetClip, turnClips } from './ops/motion.js';
-import { puppetPage } from './review/puppetPage.js';
 import { coveredBy, contactWith, cutLimb, estimateJoint, faceOn, flipRaster, limbPixels, lockBody, markBody, pickMarker, posePuppet, registerBody, removedArt, shareOverBody, type LimbRegion, type RemovedArt, type PuppetPart } from './ops/puppet.js';
 import { measureComplexity } from './ops/complexity.js';
 import { planPieces, type KeptPiece, type Label } from './ops/plan.js';
@@ -36,7 +38,7 @@ import { runGates } from './gates.js';
 import { layerFloors, sizeReport } from './size.js';
 import { createLimiter } from './limiter.js';
 
-export type StepName = 'gen' | 'animate' | 'edit' | 'cut' | 'final' | 'sheet' | 'pack' | 'redo' | 'restore' | 'review' | 'import' | 'plan';
+export type StepName = 'gen' | 'animate' | 'edit' | 'cut' | 'final' | 'sheet' | 'pack' | 'redo' | 'restore' | 'review' | 'import' | 'plan' | 'motion';
 
 export type PipelineEvent =
   | { type: 'start'; step: StepName; target: string; message?: string }
@@ -1337,10 +1339,8 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         },
       };
     }
-    const sideView = target.turn ? turnOf(target, meta) : undefined;
+    if (target.turn) turnOf(target, meta);
     if (marker) meta.marker = marker;
-    const pageParts = (name: string, from: ReturnType<typeof readMeta>, ids: string[]) => ids.map((id) => ({ ...from.assets[id]!.part!, id, src: `data:image/png;base64,${fs.readFileSync(stagePath(config, name, 'final', id)).toString('base64')}` }));
-    fs.writeFileSync(path.join(targetDir(config, target.target), 'preview.html'), puppetPage(target.target, pageParts(target.target, meta, assetNames(target)), sideView && pageParts(target.turn!.side, sideView, assetNames(byName.get(target.turn!.side)!))));
     meta.warnings = [...meta.warnings.filter((w) => !w.startsWith('puppet ')), ...warnings.map((w) => `puppet ${w}`)];
     for (const warning of warnings) emit({ type: 'warn', step: 'final', target: target.target, message: warning });
   };
@@ -2167,6 +2167,36 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     }
   };
 
+  /** The confirmation GIF of multipart art. The finals stay valid when it fails. */
+  const previewMotion = async (target: Target): Promise<void> => {
+    try {
+      const made = await writeMotionGif(config, manifest, target);
+      if (made === 'written') emit({ type: 'done', step: 'final', target: target.target, message: `motion preview: ${path.relative(config.root, motionGifPath(config, target.target))}` });
+    } catch (error) {
+      emit({ type: 'warn', step: 'final', target: target.target, message: `no motion preview: ${error instanceof Error ? error.message : String(error)}` });
+    }
+  };
+
+  /** Writes the confirmation GIFs again and returns their paths. */
+  const motion = async (names?: string[]): Promise<string[]> => {
+    const files: string[] = [];
+    for (const target of pick(names).filter(isMultipart)) {
+      emit({ type: 'start', step: 'motion', target: target.target });
+      try {
+        const file = motionGifPath(config, target.target);
+        if ((await writeMotionGif(config, manifest, target, true)) === 'none') {
+          emit({ type: 'skip', step: 'motion', target: target.target, message: 'no motion, or final/ is not complete' });
+          continue;
+        }
+        files.push(file);
+        emit({ type: 'done', step: 'motion', target: target.target, message: path.relative(config.root, file) });
+      } catch (error) {
+        emit({ type: 'error', step: 'motion', target: target.target, message: error instanceof Error ? error.message : String(error) });
+      }
+    }
+    return files;
+  };
+
   const finalize = async (names?: string[], force = false) => {
     // Splits and puppets are built on their base's final: finalize every base first.
     const picked = pick(names);
@@ -2202,6 +2232,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           emit({ type: 'done', step: 'final', target: target.target, message: `${assetNames(target).length} outputs on the base canvas${changed ? `, ${changed} changed` : ''}${lit ? `, ${lit} light${lit === 1 ? '' : 's'}` : ''}` });
           if (meta.stale) emit({ type: 'warn', step: 'final', target: target.target, message: `stale: ${meta.stale.base} changed; redo ${meta.stale.redo.join(', ')} before pack ships these outputs` });
           await gateTarget(target);
+          await previewMotion(target);
         } catch (error) {
           emit({ type: 'error', step: 'final', target: target.target, message: error instanceof Error ? error.message : String(error) });
         }
@@ -2394,6 +2425,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
       const beforeSha = new Map(assetNames(target).map((n) => [n, fileSha(stagePath(config, target.target, 'final', n))] as const));
       protectApproved(config, target);
       await finalizeOne();
+      await previewMotion(target);
       for (const [n, old] of beforeSha) {
         const now = fileSha(stagePath(config, target.target, 'final', n));
         if (now && now !== old) for (const line of markSplitsStale(config, manifest, `${target.target}/${n}`, now, old)) emit({ type: 'warn', step: 'final', target: target.target, message: line });
@@ -2766,5 +2798,5 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     await pack();
   };
 
-  return { provider, references, plan, gen, importFile, animate, edit, cut, finalize, sheet, pack, status, redo, restore, review, all, pick };
+  return { provider, references, plan, gen, importFile, animate, edit, cut, finalize, motion, sheet, pack, status, redo, restore, review, all, pick };
 }

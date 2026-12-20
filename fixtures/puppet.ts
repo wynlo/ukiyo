@@ -36,7 +36,8 @@ import { readMeta, stagePath, targetDir } from '../src/meta.js';
 import { bodyCore, bodyDrift } from '../src/ops/body.js';
 import { matchLimbs } from '../src/ops/limbs.js';
 import { resampleInputs } from '../src/ops/pack.js';
-import { bendRaster, bentSpine } from '../src/ops/bend.js';
+import { bentSpine } from '../src/motion/pose.js';
+import { bendRaster } from '../src/ops/bend.js';
 import { MOTION_PRESETS, presetClip, turnClips, type Clip, type TurnView } from '../src/ops/motion.js';
 import { coveredBy, cutLimb, limbPixels, lockBody, removedArt } from '../src/ops/puppet.js';
 import { readRaster, type Raster } from '../src/ops/raster.js';
@@ -481,8 +482,25 @@ async function main() {
     assert.deepEqual({ ...list2[0], t: 0 }, { ...list2.at(-1), t: 0 }, `${name}/${id} ends in its first pose`);
   }
   assert.ok(clips.wave!.keys['right-arm']!.some((k) => k.a === -38), 'the right arm waves up');
-  const preview = fs.readFileSync(path.join(targetDir(config, 'hero-auto'), 'preview.html'), 'utf8');
-  assert.match(preview, /"id":"right-arm"/);
+  const gif = path.join(targetDir(config, 'hero-auto'), 'motion.gif');
+  const played = Object.values(clips).reduce((sum, clip) => sum + (clip.loop ? clip.durationMs * (clip.durationMs < 1500 ? 2 : 1) : clip.durationMs + 300), 0);
+  const gifMeta = await sharp(gif, { animated: true }).metadata();
+  const shown = gifMeta.delay!.reduce((sum, ms) => sum + ms, 0);
+  assert.ok(Math.abs(shown - played) <= 250, `the GIF plays every clip (${shown} ms of ${played})`);
+  assert.ok(!fs.existsSync(path.join(targetDir(config, 'hero-auto'), 'preview.html')));
+  const made = fs.statSync(gif).mtimeMs;
+  await autoPipe.finalize(['hero-auto']);
+  assert.equal(fs.statSync(gif).mtimeMs, made, 'final with the same art keeps the GIF');
+  // A folder in the place of the file: the render fails, the finals stay.
+  fs.rmSync(gif);
+  fs.mkdirSync(path.join(gif, 'x'), { recursive: true });
+  const metaFile = path.join(targetDir(config, 'hero-auto'), 'meta.json');
+  fs.writeFileSync(metaFile, fs.readFileSync(metaFile, 'utf8').replace(/"motion": "\w+"/, '"motion": "old"'));
+  events.length = 0;
+  await autoPipe.finalize(['hero-auto']);
+  assert.ok(of('warn').some((m) => m.startsWith('no motion preview')) && of('error').length === 0, 'a failed render is a warning');
+  assert.ok(fs.existsSync(stagePath(config, 'hero-auto', 'final', 'right-arm')));
+  fs.rmSync(gif, { recursive: true });
   events.length = 0;
   const manyPipe = createPipeline(config, load([manifest[0]!, { ...manifest[1]!, target: 'hero-auto', limbs: ['left-hand', 'boot', 'right-arm', 'tail'], animations: undefined }]), (e) => events.push(e), provider);
   await manyPipe.finalize(['hero-auto']);

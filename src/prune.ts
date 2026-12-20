@@ -15,7 +15,7 @@ import { targetDir } from './meta.js';
  *   output of its target (an asset that was renamed or removed).
  * - `intermediate` (only with `intermediates`): files that `ukiyo sheet` and
  *   `ukiyo final` write again: `sheet.png`, `sheet.html`, `plan-grid.png`,
- *   `preview.html`, `registered/`.
+ *   `motion.gif`, `registered/`, and `preview.html` from older versions.
  *
  * `raw.png`, `ref.png`, `frames/`, `meta.json` and `plan-labels.json` of a
  * manifest target are never moved: they cost a generation call to make again.
@@ -32,7 +32,7 @@ export type PruneEntry = {
 export type PruneOptions = { intermediates?: boolean };
 
 const STAGE_DIRS = ['cut', 'final', 'registered'] as const;
-const INTERMEDIATE_FILES = ['sheet.png', 'sheet.html', 'plan-grid.png', 'preview.html'];
+const INTERMEDIATE_FILES = ['sheet.png', 'sheet.html', 'plan-grid.png', 'motion.gif', 'preview.html'];
 const IGNORED = new Set(['.DS_Store']);
 
 /** The names a target may have in `cut/`, `final/` and `registered/`. */

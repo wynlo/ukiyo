@@ -99,8 +99,9 @@ curve:
 "bend": { "id": "tail", "from": { "x": 633, "y": 298 }, "to": { "x": 38, "y": 260 }, "lagMs": 220 }
 ```
 
-`from` and `to` are in the frame's px. Draw the body as a mesh with columns
-across the line `from` -> `to` (24 columns are enough). Art before `from` does
+`from` and `to` are in the frame's px. Draw the body as a
+`Rope` with 48 columns along the line `from` -> `to`, and write its `vertices`
+(Phaser 4 has no `Mesh`). A Rope needs WebGL. Art before `from` does
 not move. For each column, add its share of the turn, then step along the new
 direction:
 

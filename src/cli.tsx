@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { CONFIG_FILE, defaultConfig, findConfigPath, findNestedConfigs, loadConfig, writeConfig, type ResolvedConfig } from './config.js';
+import { isMultipart } from './motion/scene.js';
 import { runDoctor } from './doctor.js';
 import { exampleManifest, loadManifest, writeManifest, type Manifest } from './manifest.js';
 import { createPipeline, type Emit, type Pipeline, type PipelineOptions } from './pipeline.js';
@@ -321,6 +322,11 @@ program
   .action((targets: string[], opts: { force?: boolean; gates?: boolean }) => runInk('final', pipelineTask((p) => p.finalize(names(targets), opts.force), { noGates: opts.gates === false })).catch(fail));
 
 program
+  .command('motion [targets...]')
+  .description('write motion.gif again for puppets, rigged parts and splits: every clip in turn, for confirmation (final writes it too)')
+  .action((targets: string[]) => runInk('motion', pipelineTask(async (p) => void (await p.motion(names(targets))))).catch(fail));
+
+program
   .command('sheet [targets...]')
   .description('write sheet.png and sheet.html (frame player) per target')
   .option('--open', 'open the first sheet in the browser')
@@ -403,10 +409,12 @@ program
   .description('serve the review page: approve, reject, redo per asset. Also serves each ukiyo.json below this project and each config given')
   .option('--port <n>', 'port', '4177')
   .option('--no-open', 'do not open the browser')
+  .option('--motion [target]', 'open the Motion window, which plays multipart art in Phaser')
   .option('--no-nested', 'do not serve the ukiyo.json files below this project')
-  .action(async (configs: string[], opts: { port: string; open: boolean; nested: boolean }) => {
+  .action(async (configs: string[], opts: { port: string; open: boolean; nested: boolean; motion?: string | true }) => {
     try {
       const { config, manifest } = ctx();
+      if (typeof opts.motion === 'string' && !manifest.some((t) => t.target === opts.motion && isMultipart(t))) throw new Error(`${opts.motion} is not a multipart target`);
       const paths = [...(opts.nested ? findNestedConfigs(config.root) : []), ...configs.map((c) => path.resolve(c))];
       const others = [...new Set(paths)].filter((p) => path.dirname(p) !== config.root).map((p) => {
         const other = loadConfig(p);
@@ -416,8 +424,9 @@ program
       const { url } = await startReviewServer(projects, Number(opts.port), (project, change) => {
         console.log(`${change.redo ? 'redo' : change.status}  ${projects.length > 1 ? `${project.config.project.name}: ` : ''}${change.target}/${change.asset}${change.note ? `  — ${change.note}` : ''}`);
       });
-      console.log(`review page: ${url}  (${projects.map((p) => p.config.project.name).join(', ')}; ctrl-c to stop)`);
-      if (opts.open) await open(url);
+      const page = opts.motion ? `${url}#${new URLSearchParams({ tab: 'motion', status: 'all', ...(typeof opts.motion === 'string' ? { motion: opts.motion } : {}) })}` : url;
+      console.log(`review page: ${page}  (${projects.map((p) => p.config.project.name).join(', ')}; ctrl-c to stop)`);
+      if (opts.open) await open(page);
     } catch (error) {
       fail(error);
     }

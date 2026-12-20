@@ -8,7 +8,8 @@
  * 3. A redo with a path as the asset name removes nothing.
  * 4. The page refuses to approve art whose gate failed, and a redo keeps a backup.
  * 5. A folder or a missing file gives 404, and the server keeps running.
- * 6. A command that fails exits with code 1.
+ * 6. The Motion window gets its page, scripts, poses and atlas, and nothing outside them.
+ * 7. A command that fails exits with code 1.
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -85,10 +86,16 @@ async function main() {
     assert.equal(fs.existsSync(pot), false, 'the redo removes the final');
     assert.ok(restoreTarget(config, 'pot') && fs.existsSync(pot), 'the redo kept a backup');
 
-    for (const url of ['/p/review-check/file/pot/final', '/p/review-check/file/pot/final/gone.png', '/p/review-check/root/art', '/p/review-check/root/art/gone.png']) {
+    for (const url of ['/p/review-check/file/pot/final', '/p/review-check/file/pot/final/gone.png', '/p/review-check/root/art', '/p/review-check/root/art/gone.png', '/app/cli.js', '/app/..%2Fpackage.json', '/app/review/server.js', '/p/review-check/atlas/..%2Fukiyo.json', '/p/review-check/atlas/..%2F..%2Fart%2Fx.png', '/p/review-check/atlas/gone.png']) {
       assert.equal(await send('GET', url, own), 404, url);
     }
     assert.equal(await send('GET', '/p/review-check/file/pot/final/pot.png', own), 200, 'a file, after the failed requests');
+    for (const url of ['/motion', '/app/phaser.js', '/app/review/motion/player.js', '/app/motion/pose.js', '/api/motion?target=cup-puppet', '/api/motion?target=cup-puppet&from=atlas']) {
+      assert.equal(await send('GET', url, own), 200, url);
+      assert.equal(await send('GET', url, { host: 'evil.example' }), 403, `${url} through another host`);
+    }
+    assert.equal(await send('GET', '/api/motion?target=cup', own), 400, 'a target with one frame');
+    assert.equal(await send('GET', '/api/motion?target=../cup', own), 400, 'a path as the target');
   } finally {
     server.close();
   }

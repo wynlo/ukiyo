@@ -240,6 +240,8 @@ export type TargetMeta = {
   expected?: number;
   warnings: string[];
   assets: Record<string, AssetMeta>;
+  /** Multipart targets: the hash of the art and placement that `motion.gif` shows. */
+  motion?: string;
   /** Puppet targets: the marker colour the limbs were drawn on. */
   marker?: string;
   /** Puppet targets: the hash of the base cut the body was drawn from. */
