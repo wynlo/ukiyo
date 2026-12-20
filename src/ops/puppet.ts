@@ -549,12 +549,29 @@ export function posePuppet(parts: readonly PuppetPart[], degrees: number): Raste
   return out;
 }
 
-/** The regions of a mask that have at least `min` pixels. */
+/**
+ * The regions of a mask that have at least `min` pixels, each in breadth-first
+ * order from its first pixel. `cutLimb` starts at the first contact pixel, so
+ * the order sets the joints (`eachRegion` has another order).
+ */
 function regions(mask: Uint8Array, width: number, height: number, min: number): number[][] {
+  const seen = new Uint8Array(mask.length);
   const out: number[][] = [];
-  eachRegion(width, height, 4, (p) => Boolean(mask[p]), (pixels) => {
-    if (pixels.length >= min) out.push(pixels);
-  });
+  for (let start = 0; start < mask.length; start += 1) {
+    if (!mask[start] || seen[start]) continue;
+    const list = [start];
+    seen[start] = 1;
+    for (let i = 0; i < list.length; i += 1) {
+      const p = list[i]!;
+      const x = p % width;
+      for (const q of [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p - width, p + width]) {
+        if (q < 0 || q >= mask.length || !mask[q] || seen[q]) continue;
+        seen[q] = 1;
+        list.push(q);
+      }
+    }
+    if (list.length >= min) out.push(list);
+  }
   return out;
 }
 
