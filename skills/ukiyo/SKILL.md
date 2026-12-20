@@ -96,7 +96,9 @@ the schema. Rules:
   when the game colours it at runtime.
 - `puppet`: a character whose limbs move. Set `base` to the approved character,
   list its `limbs` by id (`left-arm`, `right-leg`, `tail`), and pick presets in
-  `animations`. It uses one image. Use it for a new character rig, and keep
+  `animations`. Set `bend` for a fish tail that curves with no joint,
+  `faces` for a blink, and `turn` for a turn between a side view and a front
+  view. It uses one image, and one more for each face and each limb with `draw`. Use it for a new character rig, and keep
   `parts` for held items and hats. Check `registered/joints.png` and
   `preview.html` before approval.
 - `split`: moving pieces of an approved asset (a lantern on a hook, paper

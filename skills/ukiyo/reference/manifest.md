@@ -473,12 +473,17 @@ where the limb is:
 | `limbs[].label` | from the id | What the edit removes, for example "the front arm with its hand". |
 | `limbs[].z` | automatic | Draw order. The body is 0. The default is behind the body, or in front when most of the limb lies over the body. |
 | `limbs[].cut` | none | Box `[x, y, width, height]` around the limb, as fractions (0 to 1) of the base's final PNG. Set it when the id does not find the limb. |
-| `limbs[].draw` | `false` | Draw the limb in an edit of its own. Use it only for a limb that another part hides. |
+| `limbs[].draw` | `false` | Draw the limb in an edit of its own. Use it for a limb that another part hides, or that lies over a body of the same colour. |
+| `limbs[].mirror` | none | The id of a limb with `draw`. This limb is a copy of it, flipped left to right, and uses no image. Use it for a character seen from the front. Set `joint` on both limbs. |
 | `limbs[].floating` | automatic | The limb does not touch the body, for example a floating hand. |
 | `limbs[].parent` | the body | The limb that this limb is attached to. |
 | `limbs[].planted` | `false` | The limb does not move with the body, for example a foot on the ground. |
 | `limbs[].joint` | automatic | Joint position as fractions (0 to 1) of the base's final PNG. |
 | `limbs[].material`, `limbs[].motion` | none | Same as a `split` piece. |
+| `pivot` | bottom centre | Where the body turns and squashes, as fractions (0 to 1) of the base's final PNG. |
+| `bend` | none | One end of the body that bends. See "Bending tail". |
+| `faces` | none | Other art for a limb. See "Faces". |
+| `turn` | none | The turn between a side view and this view. See "Turn". |
 | `marker` | automatic | For `draw` limbs: the colour the body is shown in, `#RRGGBB`. The default is the colour farthest from the character's colours. |
 | `diffThreshold` | `64` | For `draw` limbs: colour distance from the marker above which a pixel belongs to the limb. |
 | `animations` | `{ "idle": "breathe" }` | Clips by name. A value is a preset, or keys in the format of `rig.animations`. Use `body` for the body. |
@@ -490,6 +495,63 @@ where the limb is:
 | `walk` | loop | Legs and arms swing in turn and the body bobs. |
 | `wave` | once | One arm waves. The right arm is used if there is one. |
 | `hop` | once | The body squashes and jumps, and the limbs spread. |
+| `flip` | once | One backward somersault of a character that faces right. Limbs and tail drag behind. Set `pivot` to the middle of the body. |
+
+#### Faces
+
+`faces` gives a limb other art in the same place, for example closed eyes:
+
+```json
+"faces": [{ "id": "blink", "label": "both eyes closed, each one a short curved line" }]
+```
+
+- Each face is one edit of the approved character, so it uses one image.
+- `limb` is the limb that shows it. The default is `head`.
+- Only the pixels that the edit changed are used. The rest is the limb's own art.
+- A clip shows a face with `"faces": { "head": [{ "t": 100, "id": "blink" }, { "t": 220, "id": null }] }`. `null` shows the limb's own art.
+
+#### Turn
+
+`turn` connects a front view and a side view of one character. Make one puppet
+for each view, and set `turn` on the front view:
+
+```json
+"turn": { "side": "cat-side-puppet", "face": "blink", "durationMs": 960 }
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `turn.side` | required | The puppet target of the side view. It must come first in the manifest. |
+| `turn.face` | none | The face that both views show when they change. Both puppets must have it. |
+| `turn.durationMs` | `960` | Length of the turn. |
+
+- Both puppets need a limb with `head` in its id.
+- Set `height` on the two approved characters so that the heads have the same width.
+- Set `pivot` of the side view to the middle of its body.
+- The mirrored side view has its colour patches on the other side.
+- Run `ukiyo final` on the front view again after the side view changes.
+- Check the `turn` button in `preview.html` of the front view.
+
+#### Bending tail
+
+Use `bend` for a long tail that is one shape with the body, such as a fish
+tail. The tail stays in the `body` image, so it has no joint and no seam.
+
+```json
+"pivot": [0.56, 0.55],
+"bend": { "id": "tail", "from": [0.48, 0.64], "to": [0.03, 0.59], "lagMs": 220 }
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `bend.from` | required | Where the bend starts, as fractions (0 to 1) of the base's final PNG. |
+| `bend.to` | required | The tip of the tail, in the same fractions. |
+| `bend.id` | `tail` | Name of the tail in `animations`. It is not an output. In a key, `a` is the turn at the tip in degrees. The other channels have no effect. |
+| `bend.lagMs` | `220` | How much later the tip moves than the start. |
+
+- Every preset moves the tail when `bend` is set.
+- Do not list the same tail in `limbs`.
+- Limbs do not follow the bend. Attach them before `from`.
 
 - Generate the base with the limbs held away from the body and from each other.
   Two limbs that touch are one area, so each needs a `cut` box.
@@ -503,7 +565,7 @@ where the limb is:
 - If you redo the body, also redo each `draw` limb, because it was drawn on the
   old body. `ukiyo gen --force <target>` does both.
 - `registered/joints.png` shows the approved character, the rest pose, and the
-  limbs turned 25 degrees each way. The review page shows it too. Check it for
+  limbs turned 25 degrees each way (a `bend` at 60). The review page shows it too. Check it for
   gaps before you approve.
 - `preview.html` plays the clips, and you can turn each joint by hand.
 

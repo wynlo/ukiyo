@@ -1,0 +1,71 @@
+{
+  "target": "catkoi-side",
+  "compose": "single",
+  "kind": "character",
+  "game": "pet",
+  "warnings": [],
+  "assets": {
+    "catkoi-side": {
+      "name": "catkoi-side",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/refs/style-anchor.png",
+          "role": "style",
+          "source": "anchor",
+          "sha256": "093433a797d8a9a0"
+        }
+      ],
+      "cutFrom": "589533796d359776",
+      "width": 1322,
+      "height": 768,
+      "detail": 0.902,
+      "sourceScale": 0.902,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 1322,
+        "height": 768
+      },
+      "reviewedAt": "2026-12-20T09:36:55.708Z",
+      "approved": {
+        "sha256": "3913f09f3f037d8c",
+        "at": "2026-12-20T09:36:55.714Z",
+        "scale": 3,
+        "width": 1322,
+        "height": 768,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 1322,
+          "height": 768
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "detail": 0.902,
+        "sourceScale": 0.902
+      }
+    }
+  },
+  "prompt": "TASK:\nCreate one production-ready game sprite: a cute baby mer-cat pet, half calico cat and half koi fish, swimming to the right, seen exactly from the side. The body is a level, horizontal shape: cat at the right, fish tail at the left. A very large soft round cat head at the right end, turned a little to the viewer so that both small round dark eyes show, with two rounded triangle ears, a tiny coral nose and a happy open smile, no whiskers. A short plump cat chest with two short stubby front legs with round paws that hang down, apart from each other, with a clear background gap between them and below the head. There are no back legs: behind the front legs the cat body tapers smoothly with no line or step into a long, thick, gently curved koi fish tail. The tail ends in one large soft flowing fan fin with two rounded lobes. One small rounded koi fin on the back. Creamy white all over, with a few large soft round orange patches and one plum patch on the head, the back and the tail, like a calico cat and a koi. The fins are pale coral.\n\nPROJECT CONTEXT:\nCat Koi Pet: A cute swimming pet: a calico cat in front, a koi fish behind. It flips and turns.\n\nSTYLE:\nSTYLE LOCK: Soft lineless art for a cute virtual pet game.\n\nPRIMARY GOAL: A plush, squishy pet with a readable face and short limbs that can move separately.\n\nEDGES: No outlines. Every form is opaque and has a clean edge.\n\nPALETTE:\nOrange #FFA45C (fill), Orange Shade #EB7F3C (shade), Cream #FFF1DF (fill), Cream Shade #EBCDB4 (shade), Coral #FF8FA0 (fill), Coral Shade #E56A84 (shade), Plum #4A2C4F (fill)\n\nSHAPE LANGUAGE:\ncutesy chibi proportions, big head, small body, short stubby limbs, rounded everything, simple clean silhouettes\n\nRENDERING RULES:\n- no outlines\n- opaque solid forms with crisp clean edges\n- one gentle gradient per form\n- crisp high-resolution raster\n\nCANVAS AND LAYOUT:\nOutput size 1024x1024. Solid flat background #00FF00 with no texture, no vignette, no border. Nothing in the picture may use a colour close to the background colour.\nOne asset only, centred, filling about 80% of the canvas, fully inside the frame.\nFront-facing view. No ground line, no scene, no labels, no text.\n\nSPRITE RULES:\nStrong rounded silhouette, readable when shrunk.\nNo outlines: no outlines; forms are separated by colour and soft shading.\nSoft airbrushed shading: each form has one gentle gradient from its base colour to a slightly darker shade of the same hue at its edge. No hard highlights.\n\nNEGATIVE PROMPT:\noutlines, black outlines, line art, sticker outline, realism, 3D render, photoreal, texture, scales, transparency, glow, scene background, ground shadow, bubbles, text, labels, watermark, clutter\n\nFINAL CHECK:\nExactly one asset, complete, isolated, and crop-safe.\n\nADDITIONAL DETAILS:\nThis asset is a side view: it replaces the front-facing rule. The body is in profile and faces right. Use the cream, orange, plum and coral palette above, not the lilac of the reference image",
+  "promptVersion": "v1",
+  "references": [
+    {
+      "n": 1,
+      "path": "art/refs/style-anchor.png",
+      "role": "style",
+      "source": "anchor",
+      "sha256": "093433a797d8a9a0"
+    }
+  ],
+  "generatedAt": "2026-12-20T09:31:44.436Z",
+  "provider": "codex",
+  "finalScale": 3
+}

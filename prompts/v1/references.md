@@ -1,12 +1,15 @@
 REFERENCE IMAGES:
 {{#if input}}
-Image 1 is the image to edit. {{#if character}}The other attached images are references. Copy the character only from image {{character}}. Do not copy the subjects of the other references into the new image.{{else}}The other attached images are references only. Do not copy their subjects into the new image.{{/if}}
+Image 1 is the image to edit. {{#if part}}The other attached images are references. Take only the part to add from image {{part}}. Do not copy the subjects of the other references into the new image.{{else if character}}The other attached images are references. Copy the character only from image {{character}}. Do not copy the subjects of the other references into the new image.{{else}}The other attached images are references only. Do not copy their subjects into the new image.{{/if}}
 {{else}}
 {{#if character}}The attached images are references. Draw the character of image {{character}}. Do not copy the subjects of the other references into the new image.{{else}}The attached images are references only. Do not copy their subjects into the new image.{{/if}}
 {{/if}}
 {{#each refs}}
 {{#if character}}
 - Image {{n}} ({{name}}) is the approved character. Draw this exact character: the same head and body shape, the same body width and height, the same proportions between head, body and limbs, the same face, clothes, colours and edge treatment. Do not redesign it.
+{{/if}}
+{{#if part}}
+- Image {{n}} ({{name}}) shows the finished character. Use it only to see the place, pose, size and colours of the one part to add. Do not copy its head, its body or its body colours.
 {{/if}}
 {{#if style}}
 - Image {{n}} ({{name}}) is a style reference. Match its palette, edge treatment, shading and level of detail.

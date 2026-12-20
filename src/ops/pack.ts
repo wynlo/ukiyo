@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { MaxRectsPacker } from 'maxrects-packer';
 import sharp from 'sharp';
-import type { PartMeta } from '../meta.js';
+import type { PartMeta, RigClip } from '../meta.js';
 import { atlasLights, type LightPoint } from './lights.js';
 
 export type PackInput = {
@@ -306,17 +306,12 @@ function shipContent(c: NonNullable<PackInput['content']>, grid: { x: number; y:
 
 /** A part's px fields scaled by `factor`: its place (the snapped `edges`), joint, base size and the `dx`/`dy` of its clips. */
 function scalePart(part: PartMeta, factor: number, edges: { x0: number; y0: number }): PartMeta {
-  const animations = part.animations
-    ? Object.fromEntries(
-        Object.entries(part.animations).map(([name, clip]) => [
-          name,
-          {
-            ...clip,
-            keys: Object.fromEntries(Object.entries(clip.keys).map(([piece, keys]) => [piece, keys.map((key) => ({ ...key, ...(key.dx !== undefined ? { dx: scaled(key.dx, factor) } : {}), ...(key.dy !== undefined ? { dy: scaled(key.dy, factor) } : {}) }))])),
-          },
-        ]),
-      )
-    : undefined;
+  const onScale = (clip: RigClip): RigClip => ({
+    ...clip,
+    keys: Object.fromEntries(Object.entries(clip.keys).map(([piece, keys]) => [piece, keys.map((key) => ({ ...key, ...(key.dx !== undefined ? { dx: scaled(key.dx, factor) } : {}), ...(key.dy !== undefined ? { dy: scaled(key.dy, factor) } : {}) }))])),
+  });
+  const animations = part.animations ? Object.fromEntries(Object.entries(part.animations).map(([name, clip]) => [name, onScale(clip)])) : undefined;
+  const onFrame = (at: { x: number; y: number }) => ({ x: scaled(part.x + at.x, factor) - edges.x0, y: scaled(part.y + at.y, factor) - edges.y0 });
   return {
     ...part,
     baseWidth: shipSide(part.baseWidth, factor),
@@ -324,8 +319,10 @@ function scalePart(part: PartMeta, factor: number, edges: { x0: number; y0: numb
     x: edges.x0,
     y: edges.y0,
     // The joint stays on the same point of the base canvas.
-    joint: { x: scaled(part.x + part.joint.x, factor) - edges.x0, y: scaled(part.y + part.joint.y, factor) - edges.y0 },
+    joint: onFrame(part.joint),
     ...(animations ? { animations } : {}),
+    ...(part.bend ? { bend: { ...part.bend, from: onFrame(part.bend.from), to: onFrame(part.bend.to) } } : {}),
+    ...(part.turn ? { turn: { ...part.turn, offset: { x: scaled(part.turn.offset.x, factor), y: scaled(part.turn.offset.y, factor) }, clips: { side: onScale(part.turn.clips.side), front: onScale(part.turn.clips.front) } } } : {}),
   };
 }
 

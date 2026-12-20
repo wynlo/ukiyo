@@ -1,0 +1,89 @@
+{
+  "target": "catkoi-front",
+  "compose": "single",
+  "kind": "character",
+  "game": "pet",
+  "warnings": [],
+  "assets": {
+    "catkoi-front": {
+      "name": "catkoi-front",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/refs/style-anchor.png",
+          "role": "style",
+          "source": "anchor",
+          "sha256": "093433a797d8a9a0"
+        },
+        {
+          "n": 2,
+          "id": "catkoi-side/catkoi-side",
+          "path": "art/generated/catkoi-side/final/catkoi-side.png",
+          "role": "proportions",
+          "source": "explicit",
+          "status": "approved",
+          "sha256": "3913f09f3f037d8c"
+        }
+      ],
+      "cutFrom": "9ab8eabb9eac6c42",
+      "width": 624,
+      "height": 1137,
+      "detail": 1,
+      "sourceScale": 1.066,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 624,
+        "height": 1137
+      },
+      "reviewedAt": "2026-12-20T11:53:01.943Z",
+      "approved": {
+        "sha256": "97fce81c1f4f7261",
+        "at": "2026-12-20T11:53:01.950Z",
+        "scale": 3,
+        "width": 624,
+        "height": 1137,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 624,
+          "height": 1137
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "detail": 1,
+        "sourceScale": 1.066
+      }
+    }
+  },
+  "prompt": "TASK:\nCreate one production-ready game sprite: the same cute baby mer-cat pet as the catkoi-side reference, half calico cat and half koi fish, seen from the front, floating upright with its long tail below it. A large soft round cat head with two rounded triangle ears with coral inside. A calm, sweet, gentle baby face: two small round dark plum eyes set low on the face and close to the nose, about one and a half eye widths of space on each side of the nose, a tiny coral nose, and one very small soft happy smile just under the nose, barely open, no wider than the space between the eyes. No whiskers. Below the head a plump, rounded cream cat body, about two thirds as wide as the head, with two short stubby front legs with round paws that hang from the chest, apart from each other. There are no back legs: the plump body tapers slowly and smoothly with no line, no step and no pinched waist into a long, thick koi fish tail. The tail hangs down in the middle and ends in one large soft flowing fan fin with two rounded lobes, one to the left and one to the right, almost as wide as the head. The body and tail with the fin are clearly longer than the head is tall: about one and a half head heights below the chin. Creamy white all over. One large orange patch on the top of the head at the viewer's left, one large plum patch on the top of the head at the viewer's right, one plum patch and two orange patches on the body and the tail. The fins are pale coral.\n\nPROJECT CONTEXT:\nCat Koi Pet: A cute swimming pet: a calico cat in front, a koi fish behind. It flips and turns.\n\nSTYLE:\nSTYLE LOCK: Soft lineless art for a cute virtual pet game.\n\nPRIMARY GOAL: A plush, squishy pet with a readable face and short limbs that can move separately.\n\nEDGES: No outlines. Every form is opaque and has a clean edge.\n\nPALETTE:\nOrange #FFA45C (fill), Orange Shade #EB7F3C (shade), Cream #FFF1DF (fill), Cream Shade #EBCDB4 (shade), Coral #FF8FA0 (fill), Coral Shade #E56A84 (shade), Plum #4A2C4F (fill)\n\nSHAPE LANGUAGE:\ncutesy chibi proportions, big head, small body, short stubby limbs, rounded everything, simple clean silhouettes\n\nRENDERING RULES:\n- no outlines\n- opaque solid forms with crisp clean edges\n- one gentle gradient per form\n- crisp high-resolution raster\n\nCANVAS AND LAYOUT:\nOutput size 1024x1024. Solid flat background #00FF00 with no texture, no vignette, no border. Nothing in the picture may use a colour close to the background colour.\nOne asset only, centred, filling about 80% of the canvas, fully inside the frame.\nFront-facing view. No ground line, no scene, no labels, no text.\n\nSPRITE RULES:\nStrong rounded silhouette, readable when shrunk.\nNo outlines: no outlines; forms are separated by colour and soft shading.\nSoft airbrushed shading: each form has one gentle gradient from its base colour to a slightly darker shade of the same hue at its edge. No hard highlights.\n\nNEGATIVE PROMPT:\noutlines, black outlines, line art, sticker outline, realism, 3D render, photoreal, texture, scales, transparency, glow, scene background, ground shadow, bubbles, text, labels, watermark, clutter\n\nFINAL CHECK:\nExactly one asset, complete, isolated, and crop-safe.\n\nADDITIONAL DETAILS:\nKeep the character of the catkoi-side reference: the same head shape, ears, patch colours, paws, plump body, thick tail and shading. Change the view from the side to the front, and make the face calmer: no wide staring eyes, no wide open mouth, no big grin. Use the cream, orange, plum and coral palette above, not the lilac of the style reference image",
+  "promptVersion": "v1",
+  "references": [
+    {
+      "n": 1,
+      "path": "art/refs/style-anchor.png",
+      "role": "style",
+      "source": "anchor",
+      "sha256": "093433a797d8a9a0"
+    },
+    {
+      "n": 2,
+      "id": "catkoi-side/catkoi-side",
+      "path": "art/generated/catkoi-side/final/catkoi-side.png",
+      "role": "proportions",
+      "source": "explicit",
+      "status": "approved",
+      "sha256": "3913f09f3f037d8c"
+    }
+  ],
+  "generatedAt": "2026-12-20T11:44:11.856Z",
+  "provider": "codex",
+  "finalScale": 3
+}

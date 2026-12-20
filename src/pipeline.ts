@@ -16,13 +16,14 @@ import { packAtlas, packedFrameNames, resampleInputs, shippedFrames, shipScaleOf
 import { aspectPad, declaredAspect, matchesAspect, padToAspect, pngSize } from './ops/aspect.js';
 import { colorDistance, estimateBackground, parseHex, readRaster, toSharp, writePng, type Raster } from './ops/raster.js';
 import { contactSheet, framePlayer, type SheetEntry } from './ops/sheet.js';
-import { composeEditPrompt, composeLayerPrompt, composePrompt, composePuppetPrompt, composeSplitPrompt, defaultSize, framePoseInstruction } from './prompt/compose.js';
+import { composeEditPrompt, composeLayerPrompt, composePrompt, composeFacePrompt, composePuppetPrompt, composeSplitPrompt, defaultSize, framePoseInstruction } from './prompt/compose.js';
 import { assignSoftEdges, band, jointCap, moveIslands, moveThinStrips, blendFill, clear, cutToFinal, dilate, emptyRaster, masked, newPixels, opaqueOutside, rebuildError, resampleEdit, selectPiece } from './ops/split.js';
 import { bodyCore, bodyDrift } from './ops/body.js';
 import { limbTraits, matchLimbs } from './ops/limbs.js';
-import { presetClip } from './ops/motion.js';
+import { bendRaster, type BendLine } from './ops/bend.js';
+import { headOf, presetClip, turnClips } from './ops/motion.js';
 import { puppetPage } from './review/puppetPage.js';
-import { contactWith, cutLimb, estimateJoint, limbPixels, lockBody, markBody, pickMarker, posePuppet, registerBody, removedArt, shareOverBody, type LimbRegion, type RemovedArt, type PuppetPart } from './ops/puppet.js';
+import { coveredBy, contactWith, cutLimb, estimateJoint, faceOn, flipRaster, limbPixels, lockBody, markBody, pickMarker, posePuppet, registerBody, removedArt, shareOverBody, type LimbRegion, type RemovedArt, type PuppetPart } from './ops/puppet.js';
 import { measureComplexity } from './ops/complexity.js';
 import { planPieces, type KeptPiece, type Label } from './ops/plan.js';
 import { DEFAULT_LIGHT_RULES, detectLights, findLitCopies, type LightPoint, type LightRules } from './ops/lights.js';
@@ -1079,10 +1080,18 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
       emit({ type: 'error', step: 'gen', target: target.target, message: `body: ${error instanceof Error ? error.message : String(error)}` });
       return false;
     }
-    if (!marker) return false;
+    const drawFaces = async (): Promise<boolean> => {
+      for (const face of target.faces) {
+        if (fs.existsSync(frameOf(face.id)) && !force) emit({ type: 'skip', step: 'gen', target: target.target, message: `frames/${face.id}.png exists` });
+        else if (manual) emit({ type: 'skip', step: 'gen', target: target.target, message: `manual provider: edit ${path.relative(config.root, characterFile)} with the "${face.id}" prompt, then \`ukiyo import <file> --target ${target.target} --asset ${face.id}\`` });
+        else if (!(await draw(face.id, composeFacePrompt(config, target, face.label), characterFile))) return limited;
+      }
+      return false;
+    };
+    if (!marker) return drawFaces();
     if (manual) {
       emit({ type: 'skip', step: 'gen', target: target.target, message: `manual provider: for each limb with "draw", edit ${path.relative(config.root, markerFile)} with the limb's prompt and attach ${path.relative(config.root, characterFile)} as the character, then \`ukiyo import <file> --target ${target.target} --asset <limb>\`` });
-      return false;
+      return drawFaces();
     }
     const bodySha = fileSha(bodyCut);
     for (const limb of drawn) {
@@ -1094,7 +1103,27 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
       }
       if (!(await draw(limb.id, composePuppetPrompt(config, target, limb, marker), markerFile, path.relative(config.root, characterFile)))) return limited;
     }
-    return false;
+    return drawFaces();
+  };
+
+  /** Writes `turn` on the body of a front view. Returns the meta of its side view. */
+  const turnOf = (target: PuppetTarget, meta: ReturnType<typeof readMeta>) => {
+    const turn = target.turn!;
+    const side = byName.get(turn.side) as PuppetTarget;
+    const sideMeta = readMeta(config, side);
+    const missing = assetNames(side).filter((id) => !sideMeta.assets[id]?.part || !fs.existsSync(stagePath(config, side.target, 'final', id)));
+    if (missing.length > 0) throw new Error(`turn: ${side.target} has no final for ${missing.join(', ')}. Run \`ukiyo final ${side.target}\` first.`);
+    const view = (of: PuppetTarget, from: ReturnType<typeof readMeta>) => {
+      const limbs = of.limbs.map((limb) => limb.id);
+      const body = from.assets.body!.part!;
+      const head = from.assets[headOf(limbs)!]!;
+      const part = head.part!;
+      const content = head.content ?? { x: 0, y: 0, width: head.width!, height: head.height! };
+      const [x, y] = [part.x - body.joint.x, part.y - body.joint.y];
+      return { limbs, bend: of.bend?.id, face: turn.face, joint: { x: x + part.joint.x, y: y + part.joint.y }, centre: { x: x + content.x + content.width / 2, y: y + content.y + content.height / 2 } };
+    };
+    meta.assets.body!.part!.turn = { side: frameNameOf(`${side.target}/body`), durationMs: turn.durationMs, ...turnClips(view(side, sideMeta), view(target, meta), turn.durationMs) };
+    return sideMeta;
   };
 
   /**
@@ -1106,8 +1135,9 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     const [baseName, baseAsset] = splitRef(target.base);
     const baseFinalFile = stagePath(config, baseName, 'final', baseAsset);
     if (!fs.existsSync(baseFinalFile)) throw new Error(`base ${target.base} has no final yet; run \`ukiyo final ${baseName}\` first`);
-    const cutFromArt = new Set(target.limbs.filter((limb) => !limb.draw).map((limb) => limb.id));
-    const missing = assetNames(target).filter((id) => !cutFromArt.has(id) && !fs.existsSync(stagePath(config, target.target, 'cut', id)));
+    const cutFromArt = new Set(target.limbs.filter((limb) => !limb.draw && !limb.mirror).map((limb) => limb.id));
+    const mirrored = new Set(target.limbs.filter((limb) => limb.mirror).map((limb) => limb.id));
+    const missing = assetNames(target).filter((id) => !cutFromArt.has(id) && !mirrored.has(id) && !fs.existsSync(stagePath(config, target.target, 'cut', id)));
     if (missing.length > 0) throw new Error(`no cut edit for ${missing.join(', ')}. The existing finals are kept. Run \`ukiyo gen ${target.target}\` and \`ukiyo cut ${target.target}\` first.`);
     const warnings: string[] = [];
     const base = await readRaster(baseFinalFile);
@@ -1124,7 +1154,8 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
 
     // The choice between the approved pixels and the whole edit was made on the canvas the limbs were drawn on.
     const { changed, outside, redrawn } = canvasBody;
-    const body = lockBody(approved, resampleEdit(bodyEdit, transform, map, width, height), { redrawn }).raster;
+    const bodyOnFinal = resampleEdit(bodyEdit, transform, map, width, height);
+    const body = lockBody(approved, bodyOnFinal, { redrawn }).raster;
     meta.assets.body = { ...meta.assets.body!, registration: { iou: Number(transform.iou.toFixed(3)), scale: Number(transform.scale.toFixed(4)), coverage: Number(changed.toFixed(3)) } };
     // The limbs are the difference to the body, so a new drawing of the body gives wrong limbs.
     if (redrawn && cutFromArt.size > 0) throw new Error(`body: the edit drew the body again (${Math.round(changed * 100)}% of the character changed, ${Math.round(outside * 100)}% is outside it), so the limbs cannot be cut from the approved art. The existing finals are kept. Run \`ukiyo gen --force ${target.target}\`.`);
@@ -1151,7 +1182,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
       if (art.regions.length === 0) throw new Error(`${limb.id}: the body edit removed nothing inside its "cut" box. The existing finals are kept. Check the box, or redo the body.`);
       limbArt.set(limb.id, { art, regions: art.regions });
     }
-    const named = target.limbs.filter((limb) => !limb.draw && !limb.cut).map((limb) => limb.id);
+    const named = target.limbs.filter((limb) => !limb.draw && !limb.cut && !limb.mirror).map((limb) => limb.id);
     if (named.length > 0) {
       const art = removedArt(approved, body, (x, y) => !boxes.some((box) => inBox(box, x, y)));
       const match = matchLimbs(approved, body, art, named);
@@ -1162,7 +1193,8 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     }
     // A limb that hangs from another limb is cut after it, and its joint and root are on that limb.
     const limbOf = new Map(target.limbs.map((limb) => [limb.id, limb]));
-    const depth = (id: string): number => (limbOf.get(id)!.parent ? 1 + depth(limbOf.get(id)!.parent!) : 0);
+    // A mirrored limb comes after the limb it copies.
+    const depth = (id: string): number => Math.max(0, ...[limbOf.get(id)!.parent, limbOf.get(id)!.mirror].flatMap((next) => (next ? [1 + depth(next)] : [])));
     for (const limb of [...target.limbs].sort((a, b) => depth(a.id) - depth(b.id))) {
       const own = limbArt.get(limb.id);
       if (own) {
@@ -1179,6 +1211,16 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         meta.assets[limb.id] = kept;
         continue;
       }
+      if (limb.mirror) {
+        const source = limbOf.get(limb.mirror)!;
+        order.set(limb.id, limb.z ?? order.get(source.id)!);
+        // The mirror line runs between the two joints, so the flipped joint lies on this limb's joint.
+        const line = limb.joint && source.joint ? [(limb.joint[0] + source.joint[0]) / 2, limb.joint[1] - source.joint[1]] : [0.5, 0];
+        rasters.set(limb.id, flipRaster(rasters.get(source.id)!, line[0]! * base.width + margin, Math.round(line[1]! * base.height)));
+        const { registration: _registration, drawnOn: _drawnOn, ...kept } = meta.assets[limb.id] ?? { name: limb.id, status: 'pending' as const };
+        meta.assets[limb.id] = kept;
+        continue;
+      }
       order.set(limb.id, limb.z ?? 1);
       const edit = await readRaster(stagePath(config, target.target, 'cut', limb.id));
       let fit: ReturnType<typeof register>;
@@ -1188,19 +1230,25 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         throw new Error(`${limb.id}: the edit does not show the body in the marker colour. The existing finals are kept. Redo it, or remove "draw" to take the limb from the approved art.`);
       }
       if (fit.iou < 0.8) warnings.push(`${limb.id}: the body in this edit does not match the approved body (overlap ${fit.iou.toFixed(2)}). The limb may have the wrong size or place: redo it.`);
-      const raster = limbPixels(resampleEdit(edit, fit, map, width, height), marker!, body, target.diffThreshold);
+      const raster = limbPixels(resampleEdit(edit, fit, map, width, height), marker!, body, target.diffThreshold, order.get(limb.id)! < 0);
       rasters.set(limb.id, raster);
       meta.assets[limb.id] = { ...meta.assets[limb.id]!, registration: { iou: Number(fit.iou.toFixed(3)), scale: Number(fit.scale.toFixed(4)), coverage: 0 } };
       if (meta.assets[limb.id]!.drawnOn && meta.assets[limb.id]!.drawnOn !== fileSha(stagePath(config, target.target, 'cut', 'body'))) warnings.push(`${limb.id}: drawn on an older body; redo it.`);
     }
+    // A drawn limb shows where it covered the body, so no shade of it stays there.
+    const drawnLimbs = target.limbs.filter((limb) => limb.draw || limb.mirror).map((limb) => rasters.get(limb.id)!);
+    if (drawnLimbs.length > 0 && !redrawn) rasters.set('body', lockBody(approved, bodyOnFinal, { redrawn, covered: coveredBy(drawnLimbs) }).raster);
     const blank = target.limbs.filter((limb) => !alphaBounds(rasters.get(limb.id)!, 0));
     if (blank.length > 0) throw new Error(`the edit of ${blank.map((limb) => limb.id).join(', ')} shows no new part. The existing finals are kept. Run \`ukiyo redo ${target.target} ${blank[0]!.id}\` and gen again.`);
     const baseSha = fileSha(stagePath(config, baseName, 'cut', baseAsset));
     if (meta.drawnFrom && baseSha && meta.drawnFrom !== baseSha) warnings.push(`${target.base} changed after the body was drawn; run \`ukiyo gen --force ${target.target}\`.`);
 
     // Joints, on the final canvas.
-    const bodyBox = alphaBounds(body)!;
-    const parts: PuppetPart[] = [{ id: 'body', raster: body, z: 0, joint: [bodyBox.x + bodyBox.width / 2, bodyBox.y + bodyBox.height] }];
+    const finalBody = rasters.get('body')!;
+    const bodyBox = alphaBounds(finalBody)!;
+    const onCanvas = ([x, y]: readonly [number, number]): [number, number] => [x * base.width + margin, y * base.height + margin];
+    const bend: BendLine | null = target.bend ? { from: onCanvas(target.bend.from), to: onCanvas(target.bend.to) } : null;
+    const parts: PuppetPart[] = [{ id: 'body', raster: finalBody, z: 0, joint: target.pivot ? onCanvas(target.pivot) : [bodyBox.x + bodyBox.width / 2, bodyBox.y + bodyBox.height] }];
     for (const limb of target.limbs) {
       const raster = rasters.get(limb.id)!;
       const found = estimateJoint(raster, rasters.get(limb.parent ?? 'body')!)!;
@@ -1216,12 +1264,27 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
 
     const registeredDir = path.join(targetDir(config, target.target), 'registered');
     fs.mkdirSync(registeredDir, { recursive: true });
-    // Approved, rest pose, and every limb turned 25 degrees each way.
-    const panels = [approved, posePuppet(parts, 0), posePuppet(parts, -25), posePuppet(parts, 25)];
+    // Approved, rest pose, and every limb turned 25 degrees each way, with the bending end at 60.
+    const bent = (degrees: number) => (bend ? parts.map((part) => (part.id === 'body' ? { ...part, raster: bendRaster(part.raster, bend, degrees) } : part)) : parts);
+    const panels = [approved, posePuppet(parts, 0), posePuppet(bent(-60), -25), posePuppet(bent(60), 25)];
     await sharp({ create: { width: width * panels.length, height, channels: 4, background: '#8a8f98' } })
       .composite(await Promise.all(panels.map(async (panel, i) => ({ input: await toSharp(panel).png().toBuffer(), left: i * width, top: 0 }))))
       .png()
       .toFile(path.join(registeredDir, 'joints.png'));
+
+    // A face is its limb with the px that the face edit changed on it.
+    const faceOf = new Map(target.faces.map((face) => [face.id, face.limb]));
+    for (const face of target.faces) {
+      const limb = parts.find((part) => part.id === face.limb)!;
+      const edit = await readRaster(stagePath(config, target.target, 'cut', face.id));
+      const fit = registerBody(character, edit);
+      if (fit.iou < 0.9) warnings.push(`${face.id}: the character in this edit does not match the approved one (overlap ${fit.iou.toFixed(2)}). Redo it.`);
+      const { raster, changed: share } = faceOn(limb.raster, resampleEdit(edit, fit, map, width, height));
+      if (share < 0.001) warnings.push(`${face.id}: the edit changed nothing on ${face.limb}. Redo it.`);
+      if (share > 0.35) warnings.push(`${face.id}: the edit changed ${Math.round(share * 100)}% of ${face.limb}, so it is a new drawing. Redo it.`);
+      parts.push({ ...limb, id: face.id, raster });
+      meta.assets[face.id] = { ...meta.assets[face.id]!, registration: { iou: Number(fit.iou.toFixed(3)), scale: Number(fit.scale.toFixed(4)), coverage: Number(share.toFixed(3)) } };
+    }
 
     // Every output is cropped to its art and padded to the declared aspect.
     const declared = declaredAspect(config, target);
@@ -1230,7 +1293,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     const anchorPoint = anchorFraction(kindAnchor);
     const placed = { x: 0, y: 0, width: 0, height: 0 };
     const limbIds = target.limbs.map((limb) => limb.id);
-    const animations = Object.fromEntries(Object.entries(target.animations).map(([name, clip]) => [name, typeof clip === 'string' ? presetClip(clip, limbIds, bodyBox.height) : clip]));
+    const animations = Object.fromEntries(Object.entries(target.animations).map(([name, clip]) => [name, typeof clip === 'string' ? presetClip(clip, limbIds, bodyBox.height, target.bend?.id) : clip]));
     for (const part of parts) {
       const isBody = part.id === 'body';
       const bounds = alphaBounds(part.raster, 0)!;
@@ -1248,7 +1311,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
       const x = left - pad.dx;
       const y = top - pad.dy;
       if (isBody) Object.assign(placed, { x, y, width: pad.width, height: pad.height });
-      const limb = target.limbs.find((l) => l.id === part.id);
+      const limb = target.limbs.find((l) => l.id === (faceOf.get(part.id) ?? part.id));
       if (limb?.material && !config.rig?.materials[limb.material]) warnings.push(`${limb.id}: material "${limb.material}" is not in rig.materials`);
       const motion = partRig(limb?.material, limb?.motion);
       meta.assets[part.id] = {
@@ -1267,14 +1330,17 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           joint: { x: part.joint[0] - x, y: part.joint[1] - y },
           z: part.z,
           role: isBody ? 'plate' : 'piece',
+          ...(isBody && target.bend && bend ? { bend: { id: target.bend.id, from: { x: bend.from[0] - x, y: bend.from[1] - y }, to: { x: bend.to[0] - x, y: bend.to[1] - y }, lagMs: target.bend.lagMs } } : {}),
           ...(isBody ? { animations } : limb?.planted ? {} : { parent: limb?.parent ?? 'body' }),
+          ...(faceOf.has(part.id) ? { face: faceOf.get(part.id)! } : {}),
           ...(motion ? { rig: motion } : {}),
         },
       };
     }
+    const sideView = target.turn ? turnOf(target, meta) : undefined;
     if (marker) meta.marker = marker;
-    const source = (id: string) => `data:image/png;base64,${fs.readFileSync(stagePath(config, target.target, 'final', id)).toString('base64')}`;
-    fs.writeFileSync(path.join(targetDir(config, target.target), 'preview.html'), puppetPage(target.target, parts.map(({ id }) => ({ ...meta.assets[id]!.part!, id, src: source(id) }))));
+    const pageParts = (name: string, from: ReturnType<typeof readMeta>, ids: string[]) => ids.map((id) => ({ ...from.assets[id]!.part!, id, src: `data:image/png;base64,${fs.readFileSync(stagePath(config, name, 'final', id)).toString('base64')}` }));
+    fs.writeFileSync(path.join(targetDir(config, target.target), 'preview.html'), puppetPage(target.target, pageParts(target.target, meta, assetNames(target)), sideView && pageParts(target.turn!.side, sideView, assetNames(byName.get(target.turn!.side)!))));
     meta.warnings = [...meta.warnings.filter((w) => !w.startsWith('puppet ')), ...warnings.map((w) => `puppet ${w}`)];
     for (const warning of warnings) emit({ type: 'warn', step: 'final', target: target.target, message: warning });
   };

@@ -470,21 +470,24 @@ export function clear(raster: Raster, mask: Uint8Array): void {
 }
 
 export function dilate(mask: Uint8Array, width: number, height: number, reach: number): Uint8Array {
-  const out = new Uint8Array(mask);
-  if (reach <= 0) return out;
-  for (let p = 0; p < mask.length; p += 1) {
-    if (!mask[p]) continue;
-    const x = p % width;
-    const y = (p - x) / width;
-    for (let oy = -reach; oy <= reach; oy += 1) {
-      for (let ox = -reach; ox <= reach; ox += 1) {
-        const nx = x + ox;
-        const ny = y + oy;
-        if (nx >= 0 && ny >= 0 && nx < width && ny < height) out[ny * width + nx] = 1;
+  if (reach <= 0) return new Uint8Array(mask);
+  // The square is grown along the rows and then along the columns, so the time does not depend on `reach`.
+  const grow = (from: Uint8Array, lines: number, length: number, line: number, step: number): Uint8Array => {
+    const out = new Uint8Array(from.length);
+    for (let l = 0; l < lines; l += 1) {
+      const start = l * line;
+      // `end`: the last place on this line that is filled so far.
+      let end = -1;
+      for (let i = 0; i < length; i += 1) {
+        if (!from[start + i * step]) continue;
+        const last = Math.min(length - 1, i + reach);
+        for (let k = Math.max(end + 1, i - reach); k <= last; k += 1) out[start + k * step] = 1;
+        end = last;
       }
     }
-  }
-  return out;
+    return out;
+  };
+  return grow(grow(mask, height, width, width, 1), width, height, 1, width);
 }
 
 /**

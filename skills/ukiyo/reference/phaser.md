@@ -92,6 +92,51 @@ const jx = (part.joint.x - frame.w / 2) * k;
 const jy = (part.joint.y - frame.h / 2) * k;
 ```
 
+The `body` of a puppet can also carry `part.bend`, an end that bends along a
+curve:
+
+```json
+"bend": { "id": "tail", "from": { "x": 633, "y": 298 }, "to": { "x": 38, "y": 260 }, "lagMs": 220 }
+```
+
+`from` and `to` are in the frame's px. Draw the body as a mesh with columns
+across the line `from` -> `to` (24 columns are enough). Art before `from` does
+not move. For each column, add its share of the turn, then step along the new
+direction:
+
+```ts
+let { x, y } = bend.from;
+let turn = 0; // radians
+const dx = (bend.to.x - bend.from.x) / n;
+const dy = (bend.to.y - bend.from.y) / n;
+for (let i = 0; i < n; i++) {
+  // angleAt: the clip's `a` for bend.id, in degrees. Wrap a negative time in a loop, and use 0 in a one-shot clip.
+  const step = (angleAt(time - (bend.lagMs * (i + 0.5)) / n) * Math.PI) / 180 / n;
+  const mid = turn + step / 2;
+  x += dx * Math.cos(mid) - dy * Math.sin(mid);
+  y += dx * Math.sin(mid) + dy * Math.cos(mid);
+  turn += step;
+  // Column i + 1 is at (x, y). Turn its vertices about that point by `turn`.
+}
+```
+
+A frame with `part.face` is other art for the limb with that id, in the same
+place. Do not draw it as a part of its own. When a clip has
+`faces[limb]`, take the last entry with `t` at or before the clip time and
+draw that frame in place of the limb. An `id` of `null` is the limb's own frame.
+
+A clip with `linear: true` has straight lines between its keys. Other clips
+ease each key with a cosine.
+
+The `body` of a front view can carry `part.turn`, the turn from the side view:
+
+- `turn.side` is the `body` frame of the side view puppet.
+- Play `turn.clips.side` on the side view and `turn.clips.front` on the front view, with the same clock.
+- Show the side view before `turn.swap[0]` and from `turn.swap[1]`. Show the front view between them.
+- Put the joint of the front body at the joint of the side body plus `turn.offset`.
+- The side view ends mirrored (`sx` is -1). Then flip its container, and stop the clip.
+- For the turn back, play the same clips from the end to the start, with no flip.
+
 A piece with a `material` also carries `part.rig`: its material's motion
 bands and chain lag, so a game can move it with no per-prop code:
 

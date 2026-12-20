@@ -1,0 +1,1084 @@
+{
+  "target": "catkoi-side-puppet",
+  "compose": "puppet",
+  "kind": "character",
+  "game": "pet",
+  "warnings": [],
+  "assets": {
+    "body": {
+      "name": "body",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "id": "catkoi-side/catkoi-side",
+          "path": "art/generated/catkoi-side-puppet/base-character.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "4f22a6406c7e79e3"
+        },
+        {
+          "n": 2,
+          "path": "art/refs/style-anchor.png",
+          "role": "style",
+          "source": "anchor",
+          "sha256": "093433a797d8a9a0"
+        }
+      ],
+      "registration": {
+        "iou": 0.532,
+        "scale": 1.2224,
+        "coverage": 0.405
+      },
+      "width": 1160,
+      "height": 501,
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 1160,
+        "height": 501
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      },
+      "part": {
+        "base": "catkoi-side-puppet/body",
+        "baseWidth": 1160,
+        "baseHeight": 501,
+        "x": 0,
+        "y": 0,
+        "joint": {
+          "x": 740.3200000000002,
+          "y": 231.4000000000001
+        },
+        "z": 0,
+        "role": "plate",
+        "bend": {
+          "id": "tail",
+          "from": {
+            "x": 634.56,
+            "y": 300.52
+          },
+          "to": {
+            "x": 39.65999999999997,
+            "y": 262.12
+          },
+          "lagMs": 220
+        },
+        "animations": {
+          "idle": {
+            "durationMs": 2400,
+            "loop": true,
+            "keys": {
+              "body": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 1200,
+                  "sx": 0.985,
+                  "sy": 1.03
+                },
+                {
+                  "t": 2400
+                }
+              ],
+              "head": [
+                {
+                  "t": 0,
+                  "a": 0
+                },
+                {
+                  "t": 1200,
+                  "a": 4
+                },
+                {
+                  "t": 2400,
+                  "a": 0
+                }
+              ],
+              "near-paw": [
+                {
+                  "t": 0,
+                  "a": 0
+                },
+                {
+                  "t": 1200,
+                  "a": 4
+                },
+                {
+                  "t": 2400,
+                  "a": 0
+                }
+              ],
+              "far-paw": [
+                {
+                  "t": 0,
+                  "a": 0
+                },
+                {
+                  "t": 1200,
+                  "a": 4
+                },
+                {
+                  "t": 2400,
+                  "a": 0
+                }
+              ],
+              "tail": [
+                {
+                  "t": 0,
+                  "a": -14
+                },
+                {
+                  "t": 1200,
+                  "a": 14
+                },
+                {
+                  "t": 2400,
+                  "a": -14
+                }
+              ]
+            }
+          },
+          "swim": {
+            "durationMs": 1400,
+            "loop": true,
+            "keys": {
+              "body": [
+                {
+                  "t": 0,
+                  "a": -2
+                },
+                {
+                  "t": 350,
+                  "dy": -9.9
+                },
+                {
+                  "t": 700,
+                  "a": 2
+                },
+                {
+                  "t": 1050,
+                  "dy": -9.9
+                },
+                {
+                  "t": 1400,
+                  "a": -2
+                }
+              ],
+              "head": [
+                {
+                  "t": 0,
+                  "a": -4
+                },
+                {
+                  "t": 700,
+                  "a": 5
+                },
+                {
+                  "t": 1400,
+                  "a": -4
+                }
+              ],
+              "near-paw": [
+                {
+                  "t": 0,
+                  "a": 10
+                },
+                {
+                  "t": 350,
+                  "a": -8
+                },
+                {
+                  "t": 700,
+                  "a": 10
+                },
+                {
+                  "t": 1050,
+                  "a": -8
+                },
+                {
+                  "t": 1400,
+                  "a": 10
+                }
+              ],
+              "far-paw": [
+                {
+                  "t": 0,
+                  "a": 10
+                },
+                {
+                  "t": 350,
+                  "a": -8
+                },
+                {
+                  "t": 700,
+                  "a": 10
+                },
+                {
+                  "t": 1050,
+                  "a": -8
+                },
+                {
+                  "t": 1400,
+                  "a": 10
+                }
+              ],
+              "tail": [
+                {
+                  "t": 0,
+                  "a": -42
+                },
+                {
+                  "t": 700,
+                  "a": 42
+                },
+                {
+                  "t": 1400,
+                  "a": -42
+                }
+              ]
+            }
+          },
+          "flip": {
+            "durationMs": 1400,
+            "loop": false,
+            "keys": {
+              "body": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 200,
+                  "a": 12,
+                  "sx": 1.04,
+                  "sy": 0.95
+                },
+                {
+                  "t": 1050,
+                  "a": -372
+                },
+                {
+                  "t": 1400,
+                  "a": -360
+                }
+              ],
+              "head": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 200,
+                  "a": 8
+                },
+                {
+                  "t": 550,
+                  "a": -14
+                },
+                {
+                  "t": 1100,
+                  "a": 5
+                },
+                {
+                  "t": 1400
+                }
+              ],
+              "near-paw": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 200,
+                  "a": -10
+                },
+                {
+                  "t": 650,
+                  "a": 34
+                },
+                {
+                  "t": 1100,
+                  "a": -8
+                },
+                {
+                  "t": 1400
+                }
+              ],
+              "far-paw": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 200,
+                  "a": -10
+                },
+                {
+                  "t": 650,
+                  "a": 34
+                },
+                {
+                  "t": 1100,
+                  "a": -8
+                },
+                {
+                  "t": 1400
+                }
+              ],
+              "tail": [
+                {
+                  "t": 0
+                },
+                {
+                  "t": 220,
+                  "a": -25
+                },
+                {
+                  "t": 650,
+                  "a": 85
+                },
+                {
+                  "t": 1100,
+                  "a": -22
+                },
+                {
+                  "t": 1400
+                }
+              ]
+            }
+          }
+        }
+      },
+      "builtOn": "3913f09f3f037d8c",
+      "reviewedAt": "2026-12-20T11:40:03.931Z",
+      "approved": {
+        "sha256": "2dc6b3a8a9eeb5d6",
+        "at": "2026-12-20T11:40:03.940Z",
+        "scale": 3,
+        "width": 1160,
+        "height": 501,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 1160,
+          "height": 501
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "part": {
+          "base": "catkoi-side-puppet/body",
+          "baseWidth": 1160,
+          "baseHeight": 501,
+          "x": 0,
+          "y": 0,
+          "joint": {
+            "x": 740.3200000000002,
+            "y": 231.4000000000001
+          },
+          "z": 0,
+          "role": "plate",
+          "bend": {
+            "id": "tail",
+            "from": {
+              "x": 634.56,
+              "y": 300.52
+            },
+            "to": {
+              "x": 39.65999999999997,
+              "y": 262.12
+            },
+            "lagMs": 220
+          },
+          "animations": {
+            "idle": {
+              "durationMs": 2400,
+              "loop": true,
+              "keys": {
+                "body": [
+                  {
+                    "t": 0
+                  },
+                  {
+                    "t": 1200,
+                    "sx": 0.985,
+                    "sy": 1.03
+                  },
+                  {
+                    "t": 2400
+                  }
+                ],
+                "head": [
+                  {
+                    "t": 0,
+                    "a": 0
+                  },
+                  {
+                    "t": 1200,
+                    "a": 4
+                  },
+                  {
+                    "t": 2400,
+                    "a": 0
+                  }
+                ],
+                "near-paw": [
+                  {
+                    "t": 0,
+                    "a": 0
+                  },
+                  {
+                    "t": 1200,
+                    "a": 4
+                  },
+                  {
+                    "t": 2400,
+                    "a": 0
+                  }
+                ],
+                "far-paw": [
+                  {
+                    "t": 0,
+                    "a": 0
+                  },
+                  {
+                    "t": 1200,
+                    "a": 4
+                  },
+                  {
+                    "t": 2400,
+                    "a": 0
+                  }
+                ],
+                "tail": [
+                  {
+                    "t": 0,
+                    "a": -14
+                  },
+                  {
+                    "t": 1200,
+                    "a": 14
+                  },
+                  {
+                    "t": 2400,
+                    "a": -14
+                  }
+                ]
+              }
+            },
+            "swim": {
+              "durationMs": 1400,
+              "loop": true,
+              "keys": {
+                "body": [
+                  {
+                    "t": 0,
+                    "a": -2
+                  },
+                  {
+                    "t": 350,
+                    "dy": -9.9
+                  },
+                  {
+                    "t": 700,
+                    "a": 2
+                  },
+                  {
+                    "t": 1050,
+                    "dy": -9.9
+                  },
+                  {
+                    "t": 1400,
+                    "a": -2
+                  }
+                ],
+                "head": [
+                  {
+                    "t": 0,
+                    "a": -4
+                  },
+                  {
+                    "t": 700,
+                    "a": 5
+                  },
+                  {
+                    "t": 1400,
+                    "a": -4
+                  }
+                ],
+                "near-paw": [
+                  {
+                    "t": 0,
+                    "a": 10
+                  },
+                  {
+                    "t": 350,
+                    "a": -8
+                  },
+                  {
+                    "t": 700,
+                    "a": 10
+                  },
+                  {
+                    "t": 1050,
+                    "a": -8
+                  },
+                  {
+                    "t": 1400,
+                    "a": 10
+                  }
+                ],
+                "far-paw": [
+                  {
+                    "t": 0,
+                    "a": 10
+                  },
+                  {
+                    "t": 350,
+                    "a": -8
+                  },
+                  {
+                    "t": 700,
+                    "a": 10
+                  },
+                  {
+                    "t": 1050,
+                    "a": -8
+                  },
+                  {
+                    "t": 1400,
+                    "a": 10
+                  }
+                ],
+                "tail": [
+                  {
+                    "t": 0,
+                    "a": -42
+                  },
+                  {
+                    "t": 700,
+                    "a": 42
+                  },
+                  {
+                    "t": 1400,
+                    "a": -42
+                  }
+                ]
+              }
+            },
+            "flip": {
+              "durationMs": 1400,
+              "loop": false,
+              "keys": {
+                "body": [
+                  {
+                    "t": 0
+                  },
+                  {
+                    "t": 200,
+                    "a": 12,
+                    "sx": 1.04,
+                    "sy": 0.95
+                  },
+                  {
+                    "t": 1050,
+                    "a": -372
+                  },
+                  {
+                    "t": 1400,
+                    "a": -360
+                  }
+                ],
+                "head": [
+                  {
+                    "t": 0
+                  },
+                  {
+                    "t": 200,
+                    "a": 8
+                  },
+                  {
+                    "t": 550,
+                    "a": -14
+                  },
+                  {
+                    "t": 1100,
+                    "a": 5
+                  },
+                  {
+                    "t": 1400
+                  }
+                ],
+                "near-paw": [
+                  {
+                    "t": 0
+                  },
+                  {
+                    "t": 200,
+                    "a": -10
+                  },
+                  {
+                    "t": 650,
+                    "a": 34
+                  },
+                  {
+                    "t": 1100,
+                    "a": -8
+                  },
+                  {
+                    "t": 1400
+                  }
+                ],
+                "far-paw": [
+                  {
+                    "t": 0
+                  },
+                  {
+                    "t": 200,
+                    "a": -10
+                  },
+                  {
+                    "t": 650,
+                    "a": 34
+                  },
+                  {
+                    "t": 1100,
+                    "a": -8
+                  },
+                  {
+                    "t": 1400
+                  }
+                ],
+                "tail": [
+                  {
+                    "t": 0
+                  },
+                  {
+                    "t": 220,
+                    "a": -25
+                  },
+                  {
+                    "t": 650,
+                    "a": 85
+                  },
+                  {
+                    "t": 1100,
+                    "a": -22
+                  },
+                  {
+                    "t": 1400
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "builtOn": "3913f09f3f037d8c"
+      }
+    },
+    "head": {
+      "name": "head",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "id": "catkoi-side/catkoi-side",
+          "path": "art/generated/catkoi-side-puppet/base-marker.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "ecdf2d3680d41f3a"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/catkoi-side-puppet/base-character.png",
+          "role": "character",
+          "source": "explicit",
+          "sha256": "4f22a6406c7e79e3"
+        },
+        {
+          "n": 3,
+          "path": "art/refs/style-anchor.png",
+          "role": "style",
+          "source": "anchor",
+          "sha256": "093433a797d8a9a0"
+        }
+      ],
+      "drawnOn": "101d06c952a25711",
+      "registration": {
+        "iou": 0.989,
+        "scale": 1.2211,
+        "coverage": 0
+      },
+      "width": 629,
+      "height": 617,
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 629,
+        "height": 617
+      },
+      "anchor": {
+        "x": -0.18441971383147854,
+        "y": 0.720421393841167
+      },
+      "part": {
+        "base": "catkoi-side-puppet/body",
+        "baseWidth": 1160,
+        "baseHeight": 501,
+        "x": 696,
+        "y": -194,
+        "joint": {
+          "x": 150.07999999999993,
+          "y": 479.15999999999997
+        },
+        "z": 2,
+        "role": "piece",
+        "parent": "body"
+      },
+      "builtOn": "3913f09f3f037d8c",
+      "builtBody": "2dc6b3a8a9eeb5d6",
+      "reviewedAt": "2026-12-20T11:40:03.931Z",
+      "approved": {
+        "sha256": "3bb0a86997c8498b",
+        "at": "2026-12-20T11:40:03.948Z",
+        "scale": 3,
+        "width": 629,
+        "height": 617,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 629,
+          "height": 617
+        },
+        "anchor": {
+          "x": -0.18441971383147854,
+          "y": 0.720421393841167
+        },
+        "part": {
+          "base": "catkoi-side-puppet/body",
+          "baseWidth": 1160,
+          "baseHeight": 501,
+          "x": 696,
+          "y": -194,
+          "joint": {
+            "x": 150.07999999999993,
+            "y": 479.15999999999997
+          },
+          "z": 2,
+          "role": "piece",
+          "parent": "body"
+        },
+        "builtOn": "3913f09f3f037d8c",
+        "builtBody": "2dc6b3a8a9eeb5d6"
+      }
+    },
+    "near-paw": {
+      "name": "near-paw",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "id": "catkoi-side/catkoi-side",
+          "path": "art/generated/catkoi-side-puppet/base-marker.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "ecdf2d3680d41f3a"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/catkoi-side-puppet/base-character.png",
+          "role": "character",
+          "source": "explicit",
+          "sha256": "4f22a6406c7e79e3"
+        },
+        {
+          "n": 3,
+          "path": "art/refs/style-anchor.png",
+          "role": "style",
+          "source": "anchor",
+          "sha256": "093433a797d8a9a0"
+        }
+      ],
+      "drawnOn": "101d06c952a25711",
+      "registration": {
+        "iou": 0.994,
+        "scale": 1.2264,
+        "coverage": 0
+      },
+      "width": 170,
+      "height": 205,
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 170,
+        "height": 205
+      },
+      "anchor": {
+        "x": -0.9705882352941176,
+        "y": -0.5926829268292683
+      },
+      "part": {
+        "base": "catkoi-side-puppet/body",
+        "baseWidth": 1160,
+        "baseHeight": 501,
+        "x": 745,
+        "y": 372,
+        "joint": {
+          "x": 94.47000000000003,
+          "y": 51.40000000000009
+        },
+        "z": 1,
+        "role": "piece",
+        "parent": "body"
+      },
+      "builtOn": "3913f09f3f037d8c",
+      "builtBody": "2dc6b3a8a9eeb5d6",
+      "reviewedAt": "2026-12-20T11:40:03.931Z",
+      "approved": {
+        "sha256": "a293b3c0401841aa",
+        "at": "2026-12-20T11:40:03.958Z",
+        "scale": 3,
+        "width": 170,
+        "height": 205,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 170,
+          "height": 205
+        },
+        "anchor": {
+          "x": -0.9705882352941176,
+          "y": -0.5926829268292683
+        },
+        "part": {
+          "base": "catkoi-side-puppet/body",
+          "baseWidth": 1160,
+          "baseHeight": 501,
+          "x": 745,
+          "y": 372,
+          "joint": {
+            "x": 94.47000000000003,
+            "y": 51.40000000000009
+          },
+          "z": 1,
+          "role": "piece",
+          "parent": "body"
+        },
+        "builtOn": "3913f09f3f037d8c",
+        "builtBody": "2dc6b3a8a9eeb5d6"
+      }
+    },
+    "far-paw": {
+      "name": "far-paw",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "id": "catkoi-side/catkoi-side",
+          "path": "art/generated/catkoi-side-puppet/base-marker.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "ecdf2d3680d41f3a"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/catkoi-side-puppet/base-character.png",
+          "role": "character",
+          "source": "explicit",
+          "sha256": "4f22a6406c7e79e3"
+        },
+        {
+          "n": 3,
+          "path": "art/refs/style-anchor.png",
+          "role": "style",
+          "source": "anchor",
+          "sha256": "093433a797d8a9a0"
+        }
+      ],
+      "drawnOn": "101d06c952a25711",
+      "registration": {
+        "iou": 0.991,
+        "scale": 1.2187,
+        "coverage": 0
+      },
+      "width": 158,
+      "height": 155,
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 158,
+        "height": 155
+      },
+      "anchor": {
+        "x": -2.2341772151898733,
+        "y": -1.0548387096774194
+      },
+      "part": {
+        "base": "catkoi-side-puppet/body",
+        "baseWidth": 1160,
+        "baseHeight": 501,
+        "x": 933,
+        "y": 414,
+        "joint": {
+          "x": 84.94000000000005,
+          "y": 9.400000000000091
+        },
+        "z": -1,
+        "role": "piece",
+        "parent": "body"
+      },
+      "builtOn": "3913f09f3f037d8c",
+      "builtBody": "2dc6b3a8a9eeb5d6",
+      "reviewedAt": "2026-12-20T11:40:03.931Z",
+      "approved": {
+        "sha256": "74a4df68836f52fc",
+        "at": "2026-12-20T11:40:03.964Z",
+        "scale": 3,
+        "width": 158,
+        "height": 155,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 158,
+          "height": 155
+        },
+        "anchor": {
+          "x": -2.2341772151898733,
+          "y": -1.0548387096774194
+        },
+        "part": {
+          "base": "catkoi-side-puppet/body",
+          "baseWidth": 1160,
+          "baseHeight": 501,
+          "x": 933,
+          "y": 414,
+          "joint": {
+            "x": 84.94000000000005,
+            "y": 9.400000000000091
+          },
+          "z": -1,
+          "role": "piece",
+          "parent": "body"
+        },
+        "builtOn": "3913f09f3f037d8c",
+        "builtBody": "2dc6b3a8a9eeb5d6"
+      }
+    },
+    "blink": {
+      "name": "blink",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "id": "catkoi-side/catkoi-side",
+          "path": "art/generated/catkoi-side-puppet/base-character.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "4f22a6406c7e79e3"
+        },
+        {
+          "n": 2,
+          "path": "art/refs/style-anchor.png",
+          "role": "style",
+          "source": "anchor",
+          "sha256": "093433a797d8a9a0"
+        }
+      ],
+      "drawnOn": "101d06c952a25711",
+      "registration": {
+        "iou": 0.926,
+        "scale": 1.224,
+        "coverage": 0.051
+      },
+      "width": 629,
+      "height": 617,
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 629,
+        "height": 617
+      },
+      "anchor": {
+        "x": -0.18441971383147854,
+        "y": 0.720421393841167
+      },
+      "part": {
+        "base": "catkoi-side-puppet/body",
+        "baseWidth": 1160,
+        "baseHeight": 501,
+        "x": 696,
+        "y": -194,
+        "joint": {
+          "x": 150.07999999999993,
+          "y": 479.15999999999997
+        },
+        "z": 2,
+        "role": "piece",
+        "parent": "body",
+        "face": "head"
+      },
+      "builtOn": "3913f09f3f037d8c",
+      "builtBody": "2dc6b3a8a9eeb5d6",
+      "reviewedAt": "2026-12-20T13:12:12.271Z",
+      "approved": {
+        "sha256": "1395bdc2c668134a",
+        "at": "2026-12-20T13:12:12.280Z",
+        "scale": 3,
+        "width": 629,
+        "height": 617,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 629,
+          "height": 617
+        },
+        "anchor": {
+          "x": -0.18441971383147854,
+          "y": 0.720421393841167
+        },
+        "part": {
+          "base": "catkoi-side-puppet/body",
+          "baseWidth": 1160,
+          "baseHeight": 501,
+          "x": 696,
+          "y": -194,
+          "joint": {
+            "x": 150.07999999999993,
+            "y": 479.15999999999997
+          },
+          "z": 2,
+          "role": "piece",
+          "parent": "body",
+          "face": "head"
+        },
+        "builtOn": "3913f09f3f037d8c",
+        "builtBody": "2dc6b3a8a9eeb5d6"
+      }
+    }
+  },
+  "marker": "#20D8F0",
+  "prompt": "## body\nTASK:\nRedraw the attached character EXACTLY, with one change: remove these parts of it:\n- the whole cat head with both ears and the face\n- the front leg nearest to the tail, with its paw\n- the front leg at the right, below the chin, with its paw\n\nThe attached image is a cute calico cat with a koi fish tail, swimming to the right, seen from the side.\n\nRULES:\n- Keep everything that is not on the list exactly the same, with the body and the clothes: shape, size, position, colours, shading and camera. Do not move, resize, rotate or redesign anything.\n- Where a removed part covered the body, continue the body and its clothes behind it in the same style, as one smooth closed shape. Leave no stump, hole, socket, cut line or shadow of the removed part.\n- Where the head is removed, draw a short neck and round shoulders that reach up well behind the place of the chin. The body ends there in a rounded top, never in a cut along the chin line.\n- Where a removed part was next to the body, show only the background.\n- Keep the solid flat background #00FF00.\n- No text, no labels, no second character, no new items.\n\nSTYLE:\nSTYLE LOCK: Soft lineless art for a cute virtual pet game.\n\nPRIMARY GOAL: A plush, squishy pet with a readable face and short limbs that can move separately.\n\nEDGES: No outlines. Every form is opaque and has a clean edge.\n\nPALETTE:\nOrange #FFA45C (fill), Orange Shade #EB7F3C (shade), Cream #FFF1DF (fill), Cream Shade #EBCDB4 (shade), Coral #FF8FA0 (fill), Coral Shade #E56A84 (shade), Plum #4A2C4F (fill)\n\nSHAPE LANGUAGE:\ncutesy chibi proportions, big head, small body, short stubby limbs, rounded everything, simple clean silhouettes\n\nRENDERING RULES:\n- no outlines\n- opaque solid forms with crisp clean edges\n- one gentle gradient per form\n- crisp high-resolution raster\n\nFINAL CHECK:\nThe same character in the same place, with only the listed parts removed. The body is whole, smooth and closed.\n\nADDITIONAL DETAILS:\nThis asset is a side view in profile, facing right. The body is a short plump chest at the right that tapers into the koi tail at the left, with one fin on its back\n\n## head\nTASK:\nRedraw the attached image EXACTLY, and add one part of the character: the whole cat head with both ears and the face.\n\nImage 1 is the body of a cute calico cat with a koi fish tail, swimming to the right, seen from the side, drawn in shades of the marker colour #20D8F0. The character reference image shows the finished character in the same place and at the same size.\n\nRULES:\n- The body in image 1 is flat #20D8F0 on purpose. It stays in #20D8F0 in the result: a body in the character's real colours is wrong.\n- Keep the body's shape, size, position and camera exactly the same, with its edges. Do not move, resize, rotate or recolour it.\n- Draw the whole cat head with both ears and the face in the place, pose, size and proportions it has on the finished character, with the finished character's real colours. Small limbs stay small. Do not make the part longer, thicker or more detailed.\n- The part grows out of the body. Its root lies OVER the marker body with a soft rounded end, and overlaps it by about the width of the part. Draw the whole part in front of the body, also where the finished character hides it.\n- The root has the same colour and shading as the part itself. No flat cut end, no ball joint, no socket, no seam line and no gap at the body.\n- Add only this part. The character's other missing parts stay missing.\n- Cast no shadow of the part on the body.\n- No outlines: no outlines; forms are separated by colour and soft shading.\n- Keep the solid flat background #00FF00. The new part may not use a colour close to it or to #20D8F0.\n- No text, no labels, no second character, no extra props.\n\nSTYLE:\nSTYLE LOCK: Soft lineless art for a cute virtual pet game.\n\nPRIMARY GOAL: A plush, squishy pet with a readable face and short limbs that can move separately.\n\nEDGES: No outlines. Every form is opaque and has a clean edge.\n\nPALETTE:\nOrange #FFA45C (fill), Orange Shade #EB7F3C (shade), Cream #FFF1DF (fill), Cream Shade #EBCDB4 (shade), Coral #FF8FA0 (fill), Coral Shade #E56A84 (shade), Plum #4A2C4F (fill)\n\nSHAPE LANGUAGE:\ncutesy chibi proportions, big head, small body, short stubby limbs, rounded everything, simple clean silhouettes\n\nRENDERING RULES:\n- no outlines\n- opaque solid forms with crisp clean edges\n- one gentle gradient per form\n- crisp high-resolution raster\n\nFINAL CHECK:\nSame body, same place, still entirely in #20D8F0 shades, with exactly one added part: the whole cat head with both ears and the face, as on the finished character.\n\nADDITIONAL DETAILS:\nThis asset is a side view in profile, facing right. The body is a short plump chest at the right that tapers into the koi tail at the left, with one fin on its back\n\n## near-paw\nTASK:\nRedraw the attached image EXACTLY, and add one part of the character: the front leg nearest to the tail, with its paw.\n\nImage 1 is the body of a cute calico cat with a koi fish tail, swimming to the right, seen from the side, drawn in shades of the marker colour #20D8F0. The character reference image shows the finished character in the same place and at the same size.\n\nRULES:\n- The body in image 1 is flat #20D8F0 on purpose. It stays in #20D8F0 in the result: a body in the character's real colours is wrong.\n- Keep the body's shape, size, position and camera exactly the same, with its edges. Do not move, resize, rotate or recolour it.\n- Draw the front leg nearest to the tail, with its paw in the place, pose, size and proportions it has on the finished character, with the finished character's real colours. Small limbs stay small. Do not make the part longer, thicker or more detailed.\n- The part grows out of the body. Its root lies OVER the marker body with a soft rounded end, and overlaps it by about the width of the part. Draw the whole part in front of the body, also where the finished character hides it.\n- The root has the same colour and shading as the part itself. No flat cut end, no ball joint, no socket, no seam line and no gap at the body.\n- Add only this part. The character's other missing parts stay missing.\n- Cast no shadow of the part on the body.\n- No outlines: no outlines; forms are separated by colour and soft shading.\n- Keep the solid flat background #00FF00. The new part may not use a colour close to it or to #20D8F0.\n- No text, no labels, no second character, no extra props.\n\nSTYLE:\nSTYLE LOCK: Soft lineless art for a cute virtual pet game.\n\nPRIMARY GOAL: A plush, squishy pet with a readable face and short limbs that can move separately.\n\nEDGES: No outlines. Every form is opaque and has a clean edge.\n\nPALETTE:\nOrange #FFA45C (fill), Orange Shade #EB7F3C (shade), Cream #FFF1DF (fill), Cream Shade #EBCDB4 (shade), Coral #FF8FA0 (fill), Coral Shade #E56A84 (shade), Plum #4A2C4F (fill)\n\nSHAPE LANGUAGE:\ncutesy chibi proportions, big head, small body, short stubby limbs, rounded everything, simple clean silhouettes\n\nRENDERING RULES:\n- no outlines\n- opaque solid forms with crisp clean edges\n- one gentle gradient per form\n- crisp high-resolution raster\n\nFINAL CHECK:\nSame body, same place, still entirely in #20D8F0 shades, with exactly one added part: the front leg nearest to the tail, with its paw, as on the finished character.\n\nADDITIONAL DETAILS:\nThis asset is a side view in profile, facing right. The body is a short plump chest at the right that tapers into the koi tail at the left, with one fin on its back\n\n## far-paw\nTASK:\nRedraw the attached image EXACTLY, and add one part of the character: the front leg at the right, below the chin, with its paw.\n\nImage 1 is the body of a cute calico cat with a koi fish tail, swimming to the right, seen from the side, drawn in shades of the marker colour #20D8F0. The character reference image shows the finished character in the same place and at the same size.\n\nRULES:\n- The body in image 1 is flat #20D8F0 on purpose. It stays in #20D8F0 in the result: a body in the character's real colours is wrong.\n- Keep the body's shape, size, position and camera exactly the same, with its edges. Do not move, resize, rotate or recolour it.\n- Draw the front leg at the right, below the chin, with its paw in the place, pose, size and proportions it has on the finished character, with the finished character's real colours. Small limbs stay small. Do not make the part longer, thicker or more detailed.\n- The part grows out of the body. Its root lies OVER the marker body with a soft rounded end, and overlaps it by about the width of the part. Draw the whole part in front of the body, also where the finished character hides it.\n- The root has the same colour and shading as the part itself. No flat cut end, no ball joint, no socket, no seam line and no gap at the body.\n- Add only this part. The character's other missing parts stay missing.\n- Cast no shadow of the part on the body.\n- No outlines: no outlines; forms are separated by colour and soft shading.\n- Keep the solid flat background #00FF00. The new part may not use a colour close to it or to #20D8F0.\n- No text, no labels, no second character, no extra props.\n\nSTYLE:\nSTYLE LOCK: Soft lineless art for a cute virtual pet game.\n\nPRIMARY GOAL: A plush, squishy pet with a readable face and short limbs that can move separately.\n\nEDGES: No outlines. Every form is opaque and has a clean edge.\n\nPALETTE:\nOrange #FFA45C (fill), Orange Shade #EB7F3C (shade), Cream #FFF1DF (fill), Cream Shade #EBCDB4 (shade), Coral #FF8FA0 (fill), Coral Shade #E56A84 (shade), Plum #4A2C4F (fill)\n\nSHAPE LANGUAGE:\ncutesy chibi proportions, big head, small body, short stubby limbs, rounded everything, simple clean silhouettes\n\nRENDERING RULES:\n- no outlines\n- opaque solid forms with crisp clean edges\n- one gentle gradient per form\n- crisp high-resolution raster\n\nFINAL CHECK:\nSame body, same place, still entirely in #20D8F0 shades, with exactly one added part: the front leg at the right, below the chin, with its paw, as on the finished character.\n\nADDITIONAL DETAILS:\nThis asset is a side view in profile, facing right. The body is a short plump chest at the right that tapers into the koi tail at the left, with one fin on its back\n\n## blink\nTASK:\nRedraw the attached character EXACTLY, with one change to its face: both eyes are closed, each one a short soft curved plum line like a small smile turned upside down, and the mouth is one very small closed smile, a thin short coral curve just under the nose.\n\nThe attached image is a cute calico cat with a koi fish tail, swimming to the right, seen from the side.\n\nRULES:\n- Change only the eyes and the mouth that the change names. Erase the old ones completely: plain skin or fur in the same colour and shading is where they were.\n- Draw the new ones at the centre of the old ones, in the same colour and about the same width. Keep them simple and soft.\n- Keep everything else exactly the same: the head, the ears, the nose, the colour patches, the body, every limb, the shading, the size, the position and the camera. Do not move, resize, rotate or redesign anything.\n- Keep the solid flat background #00FF00.\n- No text, no labels, no second character, no new items.\n\nSTYLE:\nSTYLE LOCK: Soft lineless art for a cute virtual pet game.\n\nPRIMARY GOAL: A plush, squishy pet with a readable face and short limbs that can move separately.\n\nEDGES: No outlines. Every form is opaque and has a clean edge.\n\nPALETTE:\nOrange #FFA45C (fill), Orange Shade #EB7F3C (shade), Cream #FFF1DF (fill), Cream Shade #EBCDB4 (shade), Coral #FF8FA0 (fill), Coral Shade #E56A84 (shade), Plum #4A2C4F (fill)\n\nSHAPE LANGUAGE:\ncutesy chibi proportions, big head, small body, short stubby limbs, rounded everything, simple clean silhouettes\n\nRENDERING RULES:\n- no outlines\n- opaque solid forms with crisp clean edges\n- one gentle gradient per form\n- crisp high-resolution raster\n\nFINAL CHECK:\nThe same character in the same place. Only the face changed: both eyes are closed, each one a short soft curved plum line like a small smile turned upside down, and the mouth is one very small closed smile, a thin short coral curve just under the nose.\n\nADDITIONAL DETAILS:\nThis asset is a side view in profile, facing right. The body is a short plump chest at the right that tapers into the koi tail at the left, with one fin on its back",
+  "promptVersion": "v1",
+  "drawnFrom": "9e71443947e626dd",
+  "references": [
+    {
+      "n": 1,
+      "id": "catkoi-side/catkoi-side",
+      "path": "art/generated/catkoi-side-puppet/base-character.png",
+      "role": "input",
+      "source": "edit",
+      "sha256": "4f22a6406c7e79e3"
+    },
+    {
+      "n": 2,
+      "path": "art/refs/style-anchor.png",
+      "role": "style",
+      "source": "anchor",
+      "sha256": "093433a797d8a9a0"
+    }
+  ],
+  "generatedAt": "2026-12-20T12:09:25.462Z",
+  "provider": "codex",
+  "finalScale": 3
+}

@@ -211,7 +211,11 @@ function noiseRadius(character: Raster, most: number): number {
   return box ? Math.max(1, Math.min(most, Math.max(box.width, box.height) / 128)) : most;
 }
 
-/** The most the edit may draw outside the character, and change on it, before it counts as a new drawing. */
+/**
+ * The most the edit may draw outside the character, and change on the body it
+ * kept, before it counts as a new drawing. Art it removed does not count: the
+ * head of a chibi can be most of the character.
+ */
 const MAX_OUTSIDE = 0.04;
 const MAX_CHANGED = 0.6;
 
@@ -231,8 +235,10 @@ export type LockedBody = {
  * pixel, so the body keeps the approved look. When the edit drew the body
  * again in another shape, approved and new pixels do not fit together: then
  * the whole edit is the body. `redrawn` sets that choice instead of measuring.
+ * `covered` marks px a limb hid: they come from the edit also when the limb had
+ * the colour of the body, which the comparison does not see as a change.
  */
-export function lockBody(character: Raster, edit: Raster, options: { redrawn?: boolean; threshold?: number } = {}): LockedBody {
+export function lockBody(character: Raster, edit: Raster, options: { redrawn?: boolean; threshold?: number; covered?: Uint8Array } = {}): LockedBody {
   const threshold = options.threshold ?? 48;
   const { width, height } = character;
   const region = new Uint8Array(width * height);
@@ -269,11 +275,19 @@ export function lockBody(character: Raster, edit: Raster, options: { redrawn?: b
   // Slivers along an outline are a small misregistration, not a change.
   const core = openMask(region, width, height, noiseRadius(character, 1.5));
   let changed = 0;
-  for (let p = 0; p < core.length; p += 1) changed += core[p]!;
+  let kept = 0;
+  let repainted = 0;
+  for (let p = 0; p < core.length; p += 1) {
+    changed += core[p]!;
+    if ((edit.data[p * 4 + 3] ?? 0) < ALPHA_ON || (character.data[p * 4 + 3] ?? 0) < ALPHA_ON) continue;
+    kept += 1;
+    repainted += core[p]!;
+  }
   const share = { changed: changed / Math.max(1, solid), outside: outside / Math.max(1, solid) };
-  const redrawn = options.redrawn ?? (share.changed > MAX_CHANGED || share.outside > MAX_OUTSIDE);
+  const redrawn = options.redrawn ?? (repainted > kept * MAX_CHANGED || share.outside > MAX_OUTSIDE);
   const raster: Raster = { ...character, data: Buffer.from(redrawn ? edit.data : character.data) };
-  if (!redrawn && changed > 0) {
+  if (options.covered) for (let p = 0; p < core.length; p += 1) if (options.covered[p]) core[p] = 1;
+  if (!redrawn && (changed > 0 || options.covered)) {
     const region = dilate(core, width, height, 4);
     // The body can reach a little past a removed limb: take that edge from the edit too.
     const edge = dilate(core, width, height, Math.max(4, Math.round(Math.sqrt(solid) * 0.04)));
@@ -294,9 +308,10 @@ export function lockBody(character: Raster, edit: Raster, options: { redrawn?: b
  * The limb of a limb edit: every pixel that is not in the marker colour.
  * `body` is the silhouette of the body on the same canvas. A pixel on the
  * border between the limb and the marker mixes both colours, so it takes the
- * colour of the closest pure limb pixel.
+ * colour of the closest pure limb pixel. With `behind`, the body hides the
+ * limb's root, so a faded root stays solid.
  */
-export function limbPixels(edit: Raster, markerHex: string, body: Raster, threshold: number): Raster {
+export function limbPixels(edit: Raster, markerHex: string, body: Raster, threshold: number, behind = false): Raster {
   const { width, height } = edit;
   const marker = parseHex(markerHex);
   const count = width * height;
@@ -357,8 +372,131 @@ export function limbPixels(edit: Raster, markerHex: string, body: Raster, thresh
     edit.data.copy(out.data, i, from * 4, from * 4 + 3);
     out.data[i + 3] = Math.round((edit.data[i + 3] ?? 0) * keep[p]!);
   }
+  clearFade(out, edit, marked, marker, behind);
   keepLargeRegions(out, 0.1);
   return out;
+}
+
+/** Width in px of the soft edge between a limb and the marker. */
+const RIM = 5;
+
+/** For each px, the index of the nearest px of `from` (by steps), or -1 farther than `reach` steps. */
+function nearest(from: Uint8Array, width: number, height: number, reach: number): { source: Int32Array; steps: Int32Array } {
+  const source = new Int32Array(from.length).fill(-1);
+  const steps = new Int32Array(from.length).fill(-1);
+  const queue: number[] = [];
+  for (let p = 0; p < from.length; p += 1) {
+    if (!from[p]) continue;
+    source[p] = p;
+    steps[p] = 0;
+    queue.push(p);
+  }
+  for (let cursor = 0; cursor < queue.length; cursor += 1) {
+    const p = queue[cursor]!;
+    if (steps[p]! >= reach) continue;
+    const x = p % width;
+    for (const n of [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p - width, p + width]) {
+      if (n < 0 || n >= from.length || source[n] !== -1) continue;
+      source[n] = source[p]!;
+      steps[n] = steps[p]! + 1;
+      queue.push(n);
+    }
+  }
+  return { source, steps };
+}
+
+/**
+ * The model often fades the root of a limb into the marker body. A px of that
+ * fade mixes the limb's colour and the marker. The marker is taken out of it,
+ * and the share of the limb is its alpha, so the root fades into the real body.
+ * Only px that join the marker through other mixed px are part of a fade.
+ */
+function clearFade(limb: Raster, edit: Raster, marked: Uint8Array, marker: { r: number; g: number; b: number }, solid: boolean): void {
+  const { width, height } = limb;
+  const box = alphaBounds(limb);
+  if (!box) return;
+  const reach = Math.max(6, Math.round(Math.max(box.width, box.height) * 0.4));
+  // Soft px at an edge are mixed too: only clean marker px give the marker's shade.
+  const clean = new Uint8Array(marked.length);
+  for (let p = 0; p < clean.length; p += 1) {
+    const i = p * 4;
+    if (marked[p] && edit.data[i + 3]! >= 250 && markerDistance(edit.data[i]!, edit.data[i + 1]!, edit.data[i + 2]!, marker) < 12) clean[p] = 1;
+  }
+  const body = nearest(clean, width, height, reach);
+  // Limb px far from the marker have the limb's own colour.
+  const deep = new Uint8Array(marked.length);
+  for (let p = 0; p < deep.length; p += 1) if ((limb.data[p * 4 + 3] ?? 0) >= 250 && body.steps[p] === -1) deep[p] = 1;
+  const own = nearest(deep, width, height, width + height);
+  // At a hard edge, the limb can have another colour than farther in (a patch). There the px just inside the edge count.
+  const rim = nearest(marked, width, height, RIM);
+  const inside = new Uint8Array(marked.length);
+  for (let p = 0; p < inside.length; p += 1) if ((limb.data[p * 4 + 3] ?? 0) >= 250 && rim.steps[p] === -1) inside[p] = 1;
+  const local = nearest(inside, width, height, RIM * 3);
+
+  /** How far a px is a mix of the marker and the limb px `l`: the share of the limb, and the distance to a pure mix. */
+  const mix = (p: number, l: number): { share: number; off: number } => {
+    const m = body.source[p]! * 4;
+    let dot = 0;
+    let length = 0;
+    for (let c = 0; c < 3; c += 1) {
+      const span = limb.data[l * 4 + c]! - edit.data[m + c]!;
+      dot += (edit.data[p * 4 + c]! - edit.data[m + c]!) * span;
+      length += span * span;
+    }
+    const share = Math.max(0, Math.min(1, dot / Math.max(1, length)));
+    let off = 0;
+    for (let c = 0; c < 3; c += 1) off += (edit.data[p * 4 + c]! - edit.data[m + c]! - share * (limb.data[l * 4 + c]! - edit.data[m + c]!)) ** 2;
+    return { share, off: Math.sqrt(off) };
+  };
+  /** The limb px whose colour is mixed into `p`, with its share. Null when `p` is not a mix: it is a detail of the limb. */
+  const mixOf = (p: number): { share: number; l: number } | null => {
+    if (body.source[p]! < 0) return null;
+    // The limb's own colour comes first: in a soft fade, the px just inside the edge are mixed too.
+    for (const l of [own.source[p]!, rim.steps[p]! >= 0 ? local.source[p]! : -1]) {
+      if (l < 0) continue;
+      const { share, off } = mix(p, l);
+      if (off <= 48) return share <= 0.985 ? { share, l } : null;
+    }
+    return null;
+  };
+  const seen = Uint8Array.from(marked);
+  const queue: number[] = [];
+  for (let p = 0; p < marked.length; p += 1) if (marked[p]) queue.push(p);
+  const fade: { p: number; share: number; l: number }[] = [];
+  for (let cursor = 0; cursor < queue.length; cursor += 1) {
+    const p = queue[cursor]!;
+    const x = p % width;
+    for (const n of [x > 0 ? p - 1 : -1, x < width - 1 ? p + 1 : -1, p - width, p + width]) {
+      if (n < 0 || n >= seen.length || seen[n]) continue;
+      seen[n] = 1;
+      if (!limb.data[n * 4 + 3]) continue;
+      const found = mixOf(n);
+      if (!found) continue;
+      fade.push({ p: n, ...found });
+      queue.push(n);
+    }
+  }
+  const colors = fade.map(({ p, share, l }) => {
+    const m = body.source[p]! * 4;
+    // With little of the limb in it, a px says little about the limb's colour.
+    const trust = Math.max(0, Math.min(1, (share - 0.4) / 0.4));
+    return [0, 1, 2].map((c) => {
+      const unmixed = Math.max(0, Math.min(255, (edit.data[p * 4 + c]! - (1 - share) * edit.data[m + c]!) / Math.max(0.05, share)));
+      return Math.round(unmixed * trust + limb.data[l * 4 + c]! * (1 - trust));
+    });
+  });
+  fade.forEach(({ p, share }, n) => {
+    for (let c = 0; c < 3; c += 1) limb.data[p * 4 + c] = colors[n]![c]!;
+    if (!solid) limb.data[p * 4 + 3] = Math.min(limb.data[p * 4 + 3]!, Math.round((edit.data[p * 4 + 3] ?? 0) * share));
+  });
+}
+
+/** The px that limbs cover, and a narrow band round them where they can cast a shade on the body. */
+export function coveredBy(limbs: readonly Raster[]): Uint8Array {
+  const { width, height } = limbs[0]!;
+  const mask = new Uint8Array(width * height);
+  for (const limb of limbs) for (let p = 0; p < mask.length; p += 1) if ((limb.data[p * 4 + 3] ?? 0) > 8) mask[p] = 1;
+  return dilate(mask, width, height, Math.max(4, Math.round(Math.max(width, height) * 0.012)));
 }
 
 export type JointEstimate = {
@@ -448,6 +586,100 @@ function regions(mask: Uint8Array, width: number, height: number, min: number): 
     if (list.length >= min) out.push(list);
   }
   return out;
+}
+
+/**
+ * A face: `limb` with the px that `edit` changed on it. The edit is a whole
+ * new image, so its head can lie some px from the limb. It is first moved and
+ * sized to the closest match, or the edges of the limb's own patches would
+ * count as changes. `changed` is the share of the limb that changed.
+ */
+export function faceOn(limb: Raster, edit: Raster): { raster: Raster; changed: number } {
+  const { width, height } = limb;
+  const box = alphaBounds(limb)!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const step = Math.max(1, Math.round(Math.max(box.width, box.height) / 160));
+  const error = (scale: number, dx: number, dy: number): number => {
+    let sum = 0;
+    for (let y = box.y; y < box.y + box.height; y += step) {
+      for (let x = box.x; x < box.x + box.width; x += step) {
+        const i = (y * width + x) * 4;
+        if (limb.data[i + 3]! < 250) continue;
+        const ex = Math.round(cx + (x - cx) * scale + dx);
+        const ey = Math.round(cy + (y - cy) * scale + dy);
+        const j = (ey * width + ex) * 4;
+        // A limit per px, so the changed eyes do not pull the match.
+        if (ex < 0 || ey < 0 || ex >= width || ey >= height || edit.data[j + 3]! < ALPHA_ON) sum += 60;
+        else sum += Math.min(60, colorDistance(limb.data[i]!, limb.data[i + 1]!, limb.data[i + 2]!, edit.data[j]!, edit.data[j + 1]!, edit.data[j + 2]!));
+      }
+    }
+    return sum;
+  };
+  let best = { scale: 1, dx: 0, dy: 0 };
+  let least = error(1, 0, 0);
+  const reach = Math.max(2, Math.round(Math.max(box.width, box.height) * 0.02));
+  for (let move = reach, size = 0.01; move >= 0.5; move /= 2, size /= 2) {
+    for (let again = true; again; ) {
+      again = false;
+      const from = best;
+      for (const scale of [from.scale - size, from.scale, from.scale + size]) {
+        for (const dx of [from.dx - move, from.dx, from.dx + move]) {
+          for (const dy of [from.dy - move, from.dy, from.dy + move]) {
+            if (Math.abs(scale - 1) > 0.05 || Math.abs(dx) > reach * 2 || Math.abs(dy) > reach * 2) continue;
+            const e = error(scale, dx, dy);
+            if (e < least) {
+              least = e;
+              best = { scale, dx, dy };
+              again = true;
+            }
+          }
+        }
+      }
+    }
+  }
+  const seen: Raster = { ...limb, data: Buffer.alloc(limb.data.length) };
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const i = (y * width + x) * 4;
+      if (limb.data[i + 3] === 0) continue;
+      const fx = Math.min(width - 1.001, Math.max(0, cx + (x - cx) * best.scale + best.dx));
+      const fy = Math.min(height - 1.001, Math.max(0, cy + (y - cy) * best.scale + best.dy));
+      const x0 = Math.floor(fx);
+      const y0 = Math.floor(fy);
+      let alpha = 0;
+      const sum = [0, 0, 0];
+      for (const [ox, oy, w] of [[0, 0, (1 - fx + x0) * (1 - fy + y0)], [1, 0, (fx - x0) * (1 - fy + y0)], [0, 1, (1 - fx + x0) * (fy - y0)], [1, 1, (fx - x0) * (fy - y0)]] as const) {
+        const j = ((y0 + oy) * width + x0 + ox) * 4;
+        const a = w * edit.data[j + 3]!;
+        alpha += a;
+        for (let c = 0; c < 3; c += 1) sum[c]! += a * edit.data[j + c]!;
+      }
+      if (alpha > 0) for (let c = 0; c < 3; c += 1) seen.data[i + c] = Math.round(sum[c]! / alpha);
+      seen.data[i + 3] = Math.min(Math.round(alpha), limb.data[i + 3]!);
+    }
+  }
+  const { raster, changed } = lockBody(limb, seen, { redrawn: false });
+  for (let p = 3; p < raster.data.length; p += 4) raster.data[p] = limb.data[p]!;
+  return { raster, changed };
+}
+
+/** The raster flipped left to right about the vertical line at `x`, then moved down by `dy` px. */
+export function flipRaster(raster: Raster, x: number, dy = 0): Raster {
+  const { width, height } = raster;
+  const data = Buffer.alloc(raster.data.length);
+  const span = Math.round(x * 2) - 1;
+  for (let py = 0; py < height; py += 1) {
+    const ty = py + dy;
+    if (ty < 0 || ty >= height) continue;
+    for (let px = 0; px < width; px += 1) {
+      const tx = span - px;
+      if (tx < 0 || tx >= width) continue;
+      const from = (py * width + px) * 4;
+      raster.data.copy(data, (ty * width + tx) * 4, from, from + 4);
+    }
+  }
+  return { ...raster, data };
 }
 
 /** One connected piece of removed art. `contact`: its pixels that touch the body. */

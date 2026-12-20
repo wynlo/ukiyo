@@ -1,0 +1,61 @@
+{
+  "project": {
+    "name": "Cat Koi Pet",
+    "description": "A cute swimming pet: a calico cat in front, a koi fish behind. It flips and turns."
+  },
+  "style": {
+    "file": "art/style.md",
+    "additionalDetails": ""
+  },
+  "prompts": {
+    "version": "v1"
+  },
+  "manifest": "art/manifest.json",
+  "out": "art/generated",
+  "provider": {
+    "name": "codex",
+    "concurrency": 1,
+    "gapMs": 6000,
+    "model": "gpt-image-2",
+    "effort": "low",
+    "timeoutMs": 420000
+  },
+  "cutout": {
+    "mode": "flood",
+    "chroma": "#00FF00",
+    "threshold": 102,
+    "feather": 1.5,
+    "despill": true,
+    "detectThreshold": 34,
+    "minArea": 400,
+    "mergeGap": 14
+  },
+  "atlas": {
+    "dir": "atlas",
+    "groupBy": "game",
+    "scale": 3,
+    "groupScale": {},
+    "unit": 64,
+    "format": "phaser-hash",
+    "padding": 8,
+    "maxSize": 4096,
+    "quantize": false,
+    "pot": false,
+    "quality": 90
+  },
+  "kinds": {
+    "character": {
+      "height": 4,
+      "anchor": "center"
+    }
+  },
+  "references": {
+    "anchors": [
+      "art/refs/style-anchor.png"
+    ],
+    "firstTarget": false,
+    "auto": {
+      "max": 0
+    }
+  }
+}

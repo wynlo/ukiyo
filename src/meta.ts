@@ -197,12 +197,29 @@ export type PartMeta = {
   rig?: PartRig;
   /** On the root of a rigged parts target: keyframed clips, by name. */
   animations?: Record<string, RigClip>;
+  /** On the body of a puppet: the end that bends, in this frame's px. Its clip keys are under `id`. */
+  bend?: { id: string; from: { x: number; y: number }; to: { x: number; y: number }; lagMs: number };
+  /** Other art for this limb id, drawn in its place while a clip shows it. Not drawn otherwise. */
+  face?: string;
+  /** On the body of a front view puppet: the turn from its side view, through this view, to the mirrored side view. */
+  turn?: PartTurn;
 };
+
+/**
+ * Both clips start together. The side view shows before `swap[0]` and after
+ * `swap[1]`, this view shows between them. `offset`: this body's joint from the
+ * side body's joint, in px.
+ */
+export type PartTurn = { side: string; durationMs: number; swap: [number, number]; offset: { x: number; y: number }; clips: { side: RigClip; front: RigClip } };
 
 /** A keyframed clip: per part, poses at times in ms. Channels missing from a key are the rest pose. */
 export type RigClip = {
   durationMs: number;
   loop: boolean;
+  /** Straight lines between the keys. Default: each key eases in and out. */
+  linear?: boolean;
+  /** Per limb, the face it shows from `t` on. `null` is its own art. */
+  faces?: Record<string, { t: number; id: string | null }[]>;
   keys: Record<string, { t: number; a?: number; dx?: number; dy?: number; sx?: number; sy?: number }[]>;
 };
 

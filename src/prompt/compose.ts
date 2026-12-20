@@ -118,7 +118,7 @@ export function composePrompt(config: ResolvedConfig, target: Target): string {
       ].join('\n\n') || '(no generation: the pieces are cut from the base)';
 
     case 'puppet':
-      return [`## body\n${composePuppetPrompt(config, target)}`, ...target.limbs.filter((limb) => limb.draw).map((limb) => `## ${limb.id}\n${composePuppetPrompt(config, target, limb)}`)].join('\n\n');
+      return [`## body\n${composePuppetPrompt(config, target)}`, ...target.limbs.filter((limb) => limb.draw).map((limb) => `## ${limb.id}\n${composePuppetPrompt(config, target, limb)}`), ...target.faces.map((face) => `## ${face.id}\n${composeFacePrompt(config, target, face.label)}`)].join('\n\n');
 
     case 'parts':
       return templates.render('parts', {
@@ -170,6 +170,15 @@ export function composePuppetPrompt(config: ResolvedConfig, target: Extract<Targ
     background: target.background ?? (config.cutout.mode === 'chroma' ? config.cutout.chroma : config.styleGuide.canvas.backgroundColor),
     limbs: target.limbs.map((entry) => ({ label: entry.label.trim() })),
     ...(limb ? { label: limb.label.trim(), floating: Boolean(limb.floating), marker } : {}),
+  });
+}
+
+/** One edit for a face of a `puppet` target: the approved character with another face. */
+export function composeFacePrompt(config: ResolvedConfig, target: Extract<Target, { compose: 'puppet' }>, label: string): string {
+  return templatesFor(config).render('puppet-face', {
+    ...baseView(config, target),
+    background: target.background ?? (config.cutout.mode === 'chroma' ? config.cutout.chroma : config.styleGuide.canvas.backgroundColor),
+    label: label.trim(),
   });
 }
 

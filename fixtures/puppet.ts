@@ -22,6 +22,8 @@
  *    limbs on the wrong side, the rim of a root, joints of front limbs.
  * 11. A hand that hangs from an arm, a redrawn body, a puppet that does not
  *    match its base or body at `pack`, a ship scale, and a rate limit in `gen`.
+ * 12. A mirrored limb, a face, and the turn between two views: both views show
+ *    the head in the same place and size when they change.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -34,7 +36,9 @@ import { readMeta, stagePath, targetDir } from '../src/meta.js';
 import { bodyCore, bodyDrift } from '../src/ops/body.js';
 import { matchLimbs } from '../src/ops/limbs.js';
 import { resampleInputs } from '../src/ops/pack.js';
-import { cutLimb, lockBody, removedArt } from '../src/ops/puppet.js';
+import { bendRaster, bentSpine } from '../src/ops/bend.js';
+import { MOTION_PRESETS, presetClip, turnClips, type Clip, type TurnView } from '../src/ops/motion.js';
+import { coveredBy, cutLimb, limbPixels, lockBody, removedArt } from '../src/ops/puppet.js';
 import { readRaster, type Raster } from '../src/ops/raster.js';
 import { createPipeline, type PipelineEvent } from '../src/pipeline.js';
 import { composePrompt } from '../src/prompt/compose.js';
@@ -92,6 +96,8 @@ const provider: ImageProvider = {
     let art: Buffer;
     if (/remove these parts/.test(prompt)) {
       art = await sharp(svg(onCanvas(fault.redraw ? `<rect x="180" y="200" width="640" height="520" fill="#C03050"/><circle cx="500" cy="330" r="190" fill="${SKIN}"/>` : body), GREEN)).png().toBuffer();
+    } else if (/one change to its face/.test(prompt)) {
+      art = await sharp(svg(onCanvas(`<g transform="translate(5 4)">${character}<circle cx="740" cy="537" r="22" fill="#2A1A14"/></g>`), GREEN)).png().toBuffer();
     } else {
       const id = /one part of the character: the (\w+)/.exec(prompt)![1]!;
       const inner = fault.loose && id === 'arm' ? `<g transform="translate(130 60)">${limbs.arm}</g>` : limbs[id]!;
@@ -124,7 +130,120 @@ const rgbAt = (r: Raster, x: number, y: number) => [0, 1, 2].map((c) => r.data[(
 const near = (a: number[], b: number[], tolerance: number) => a.every((v, i) => Math.abs(v - b[i]!) <= tolerance);
 const hex = (h: string) => [1, 3, 5].map((i) => Number.parseInt(h.slice(i, i + 2), 16));
 
+/** A limb that fades into the marker body keeps no marker colour, and a body hidden by a limb of its own colour is clean. */
+function checkFade() {
+  const size = 200;
+  const paint = (at: (x: number, y: number) => number[]): Raster => {
+    const data = Buffer.alloc(size * size * 4);
+    for (let p = 0; p < size * size; p += 1) data.set(at(p % size, Math.floor(p / size)), p * 4);
+    return { width: size, height: size, data } as Raster;
+  };
+  const marker = [32, 216, 240];
+  const cream = [254, 238, 221];
+  const onBody = (y: number) => y < 120;
+  const body = paint((_x, y) => (onBody(y) ? [...cream, 255] : [0, 0, 0, 0]));
+  // The limb is a column from y 60 to 190. Its top 40 px fade into the marker.
+  const edit = paint((x, y) => {
+    const share = x >= 80 && x < 120 && y < 190 ? Math.max(0, Math.min(1, (y - 60) / 40)) : 0;
+    if (share === 0) return onBody(y) ? [...marker, 255] : [0, 0, 0, 0];
+    return [...cream.map((v, c) => Math.round(v * share + marker[c]! * (1 - share))), 255];
+  });
+  for (const behind of [false, true]) {
+    const limb = limbPixels(edit, '#20D8F0', body, 64, behind);
+    let worst = 0;
+    for (let p = 0; p < size * size; p += 1) if (limb.data[p * 4 + 3]! > 8) worst = Math.max(worst, ...cream.map((v, c) => Math.abs(v - limb.data[p * 4 + c]!)));
+    assert.ok(worst <= 12, `no marker colour stays in the limb (off by ${worst})`);
+    const half = limb.data[(80 * size + 100) * 4 + 3]!;
+    assert.ok(behind ? half > 240 : Math.abs(half - 128) < 12, `the root ${behind ? 'behind the body is solid' : 'fades'} (${half})`);
+    assert.ok(limb.data[(150 * size + 100) * 4 + 3]! > 250, 'the limb itself is solid');
+  }
+  // The approved art has a shade of the limb, close to the body's colour.
+  const approved = paint((x, y) => (onBody(y) ? (x >= 80 && x < 120 && y > 60 ? [240, 215, 195, 255] : [...cream, 255]) : [0, 0, 0, 0]));
+  const limb = paint((x, y) => (x >= 80 && x < 120 && y > 60 ? [...cream, 255] : [0, 0, 0, 0]));
+  const locked = lockBody(approved, body, { redrawn: false, covered: coveredBy([limb]) }).raster;
+  assert.deepEqual(rgbAt(locked, 100, 90), cream, 'the shade of the limb is gone from the body');
+}
+
+/** The bending end: its shape, its clips and its validation. */
+function checkBend(load: (list: object[]) => unknown) {
+  // A bar from x 20 to 180. Its left half bends.
+  const size = 240;
+  const bar = { width: size, height: size, data: Buffer.alloc(size * size * 4) } as Raster;
+  for (let y = 110; y < 130; y += 1) for (let x = 20; x < 180; x += 1) bar.data.set([200, 100, 50, 255], (y * size + x) * 4);
+  const line = { from: [100, 120] as [number, number], to: [20, 120] as [number, number] };
+  const area = (r: Raster) => { let n = 0; for (let p = 3; p < r.data.length; p += 4) n += r.data[p]! / 255; return n; };
+  assert.ok(Math.abs(area(bendRaster(bar, line, 0)) - area(bar)) < 1, 'no bend keeps the art');
+  const up = bendRaster(bar, line, 90);
+  const tip = bentSpine(line, () => 90).at(-1)!;
+  assert.ok(tip.y < 80 && tip.x > 20, 'a clockwise turn moves a tail on the left up');
+  assert.ok(alphaAt(up, tip.x, tip.y + 4) > 200, 'the art follows the spine');
+  assert.equal(alphaAt(up, 30, 120), 0, 'and leaves its old place');
+  assert.ok(alphaAt(up, 150, 120) > 250 && alphaAt(up, 99, 120) > 250, 'art before the bend stays');
+  assert.ok(Math.abs(area(up) / area(bar) - 1) < 0.03, 'the bend opens no gap');
+
+  for (const preset of MOTION_PRESETS) {
+    const keys = presetClip(preset, ['head', 'near-paw'], 100, 'tail').keys.tail!;
+    assert.ok(keys.some((key) => Math.abs(key.a ?? 0) > 10), `${preset} bends the tail`);
+    assert.equal(presetClip(preset, ['near-paw'], 100).keys.tail, undefined, `${preset} adds no tail to a body without a bend`);
+  }
+  const flip = presetClip('flip', ['head'], 100, 'tail');
+  assert.equal(flip.keys.body!.at(-1)!.a, -360, 'a flip is one whole turn');
+
+  const puppet = manifest[1]!;
+  const bend = { from: [0.5, 0.5], to: [0.1, 0.5] };
+  load([manifest[0]!, { ...puppet, bend, animations: { flip: 'flip', own: { durationMs: 100, keys: { tail: [{ t: 0 }] } } } }]);
+  assert.throws(() => load([manifest[0]!, { ...puppet, bend: { ...bend, id: 'arm' } }]), /the bend "arm" has the name of an output/);
+  assert.throws(() => load([manifest[0]!, { ...puppet, bend: { ...bend, to: bend.from } }]), /must be apart/);
+}
+
+/** Where a point of the head is, from the body's joint, with the body and the head moved by the clip at `t`. */
+function headAt(clip: Clip, view: TurnView, t: number, point: { x: number; y: number }): { x: number; y: number } {
+  const pose = (id: string) => {
+    const keys = clip.keys[id]!;
+    const next = keys.findIndex((key) => key.t >= t);
+    const [a, b] = [keys[Math.max(0, next - 1)]!, keys[next]!];
+    const u = b.t === a.t ? 0 : (t - a.t) / (b.t - a.t);
+    const mix = (c: 'a' | 'dx' | 'dy' | 'sx' | 'sy', rest: number) => (a[c] ?? rest) + ((b[c] ?? rest) - (a[c] ?? rest)) * u;
+    return { a: (mix('a', 0) * Math.PI) / 180, dx: mix('dx', 0), dy: mix('dy', 0), sx: mix('sx', 1), sy: mix('sy', 1) };
+  };
+  const move = (p: ReturnType<typeof pose>, joint: { x: number; y: number }, at: { x: number; y: number }) => {
+    const [x, y] = [(at.x - joint.x) * p.sx, (at.y - joint.y) * p.sy];
+    return { x: joint.x + p.dx + x * Math.cos(p.a) - y * Math.sin(p.a), y: joint.y + p.dy + x * Math.sin(p.a) + y * Math.cos(p.a) };
+  };
+  return move(pose('body'), { x: 0, y: 0 }, move(pose('head'), view.joint, point));
+}
+
+/** The turn: no jump of the head when the views change, for a side view that faces either way. */
+function checkTurn() {
+  for (const facing of [1, -1]) {
+    const side: TurnView = { limbs: ['head', 'paw'], bend: 'tail', face: 'blink', joint: { x: 106 * facing, y: 54 }, centre: { x: 270 * facing, y: -117 } };
+    const front: TurnView = { limbs: ['head', 'left-paw'], bend: 'tail', face: 'blink', joint: { x: 0, y: -114 }, centre: { x: 0, y: -364 } };
+    const turn = turnClips(side, front, 960);
+    assert.deepEqual(turn.swap, [320, 640]);
+    for (const t of turn.swap) {
+      // The middle, and the points 100 px beside it.
+      for (const along of [0, 100]) {
+        const mirror = t === turn.swap[1] ? -1 : 1;
+        const a = headAt(turn.clips.side, side, t, { x: side.centre.x + along * mirror, y: side.centre.y });
+        const b = headAt(turn.clips.front, front, t, { x: front.centre.x + along, y: front.centre.y });
+        assert.ok(Math.abs(a.x - b.x) < 4, `the head does not jump sideways at ${t} ms (${a.x.toFixed(1)}, ${b.x.toFixed(1)})`);
+        assert.ok(Math.abs(a.y - b.y - turn.offset.y) < 12, `the head does not jump up or down at ${t} ms (${a.y.toFixed(1)}, ${(b.y + turn.offset.y).toFixed(1)})`);
+      }
+    }
+    const body = turn.clips.side.keys.body!;
+    assert.deepEqual([body[0]!.sx, body.at(-1)!.sx], [1, -1], 'the side view ends mirrored');
+    for (const clip of Object.values(turn.clips)) {
+      const shown = clip.faces!.head!;
+      for (const t of turn.swap) assert.equal(shown.filter((key) => key.t <= t).at(-1)!.id, 'blink', 'the eyes are closed when the views change');
+      assert.equal(shown.at(-1)!.id, null, 'the eyes open again');
+      for (const keys of Object.values(clip.keys)) for (const key of keys) for (const v of Object.values(key)) assert.ok(Number.isFinite(v), 'every key is a number');
+    }
+  }
+}
+
 async function main() {
+  checkFade();
+  checkTurn();
   fs.mkdirSync(path.join(root, 'art'), { recursive: true });
   fs.writeFileSync(path.join(root, 'art/style.md'), renderStyle(starterStyle));
   const manifestPath = path.join(root, 'art/manifest.json');
@@ -136,6 +255,7 @@ async function main() {
     path.join(root, 'ukiyo.json'),
     JSON.stringify({ project: { name: 'puppet check' }, provider: { name: 'manual', gapMs: 0 }, kinds: { character: { height: 2, anchor: 'bottom-center' } }, atlas: { scale: 3, unit: 64 } }, null, 2),
   );
+  checkBend(load);
   const config = loadConfig(path.join(root, 'ukiyo.json'));
   const list = load(manifest);
   const target = (name: string) => list.find((t) => t.target === name)!;
@@ -160,7 +280,7 @@ async function main() {
   for (const call of calls.slice(1)) {
     assert.match(path.basename(call.image!), /base-marker/, 'a limb is drawn on the marked body');
     assert.match(path.basename(call.refs[0]!), /base-character/, 'the character is the first reference');
-    assert.match(call.prompt, /Image 2 \(.*base-character\.png\) is the approved character/);
+    assert.match(call.prompt, /Image 2 \(.*base-character\.png\) shows the finished character/);
     assert.doesNotMatch(call.prompt, /references only/);
   }
   assert.match(calls[1]!.prompt, /grows out of the body/);
@@ -428,7 +548,7 @@ async function main() {
   assert.ok(beforeRedraw.equals(fs.readFileSync(stagePath(config, 'hero-auto', 'final', 'boot'))), 'the finals are kept');
   fault.redraw = false;
 
-  const shipList = load([manifest[0]!, { ...manifest[1]!, target: 'hero-ship', limbs: ['left-hand', 'boot', 'right-arm'], animations: undefined }]);
+  const shipList = load([manifest[0]!, { ...manifest[1]!, target: 'hero-ship', pivot: [0.5, 0.5], bend: { from: [0.5, 0.6], to: [0.5, 0.95] }, limbs: ['left-hand', 'boot', 'right-arm'], animations: undefined }]);
   const ship = createPipeline(config, shipList, (e) => events.push(e), provider);
   const shipNow = async () => {
     events.length = 0;
@@ -457,8 +577,15 @@ async function main() {
   ship.review('hero', [], 'approved');
   assert.ok((await shipNow()).some((m) => /hero-ship\/body is made from another hero\/hero/.test(m)), 'a puppet of an older base does not pack');
 
+  const bentPart = readMeta(config, shipList[1]!).assets.body!.part!;
+  assert.equal(bentPart.bend!.id, 'tail', 'the bend is on the body, with its default name');
+  assert.equal(Math.round(bentPart.bend!.from.x), Math.round(bentPart.joint.x), 'the bend and the pivot use the same fractions');
+  assert.ok(bentPart.bend!.to.y > bentPart.bend!.from.y && bentPart.joint.y < bentPart.bend!.from.y);
   const parts = Object.entries(readMeta(config, shipList[1]!).assets).map(([id, a]) => ({ name: `hero-ship/${id}`, file: stagePath(config, 'hero-ship', 'final', id), width: a.width!, height: a.height!, anchor: { x: 0, y: 0 }, part: a.part! }));
   const plain2x = await resampleInputs(parts, 2 / 3, path.join(root, 'ship-a'));
+  const shipped = plain2x.find((part) => part.name === 'hero-ship/body')!.part!;
+  const onBase = (part: typeof bentPart) => [part.x + part.bend!.to.x, part.y + part.bend!.to.y];
+  onBase(bentPart).forEach((v, i) => assert.ok(Math.abs(onBase(shipped)[i]! - (v * 2) / 3) < 1, 'the bend scales with the art'));
   const seamed = await resampleInputs(parts, 2 / 3, path.join(root, 'ship-b'), (frame) => stagePath(config, 'hero-ship', 'final', frame.split('/')[1]!));
   for (let i = 0; i < parts.length; i += 1) assert.ok(fs.readFileSync(plain2x[i]!.file).equals(fs.readFileSync(seamed[i]!.file)), `${parts[i]!.name} keeps its colours at the ship scale`);
 
@@ -466,6 +593,61 @@ async function main() {
   assert.equal(sized({}), 0, 'the atlas matches its finals');
   assert.ok(sized({ shipScale: 2 }) > 0, 'a new ship scale makes the atlas stale');
 
+  // ---- 12. a mirrored limb, a face and a turn
+  const head = { id: 'head', label: 'the arm', z: 1, cut: boxOf(590, 430, 840, 610) };
+  const others = [{ id: 'boot', label: 'the boot', cut: boxOf(340, 700, 520, 840) }, { id: 'hand', label: 'the hand', floating: true, cut: boxOf(130, 500, 250, 620) }];
+  const blink = { id: 'blink', label: 'a dark spot' };
+  const view = (name: string, extra: object) => ({ ...manifest[1]!, target: name, animations: undefined, limbs: [head, ...others], faces: [blink], ...extra });
+  const turnList = load([manifest[0]!, view('hero-side', {}), view('hero-front', { turn: { side: 'hero-side', face: 'blink' } })]);
+  calls.length = 0;
+  events.length = 0;
+  const turnPipe = createPipeline(config, turnList, (e) => events.push(e), provider);
+  await turnPipe.gen(['hero-side', 'hero-front']);
+  assert.equal(calls.length, 4, 'a body and a face for each view');
+  assert.match(path.basename(calls[1]!.image!), /base-character/, 'a face is an edit of the approved character');
+  await turnPipe.cut(['hero-side', 'hero-front']);
+  await turnPipe.finalize(['hero-side', 'hero-front']);
+  assert.deepEqual([...of('error'), ...of('warn')], [], 'faces: no errors or warnings');
+  const frontMeta = readMeta(config, turnList[2]!).assets;
+  assert.equal(frontMeta.blink!.part!.face, 'head');
+  assert.deepEqual([frontMeta.blink!.width, frontMeta.blink!.height, frontMeta.blink!.part!.x, frontMeta.blink!.part!.y], [frontMeta.head!.width, frontMeta.head!.height, frontMeta.head!.part!.x, frontMeta.head!.part!.y], 'a face lies exactly on its limb');
+  const plainHead = await readRaster(stagePath(config, 'hero-front', 'final', 'head'));
+  const blinkHead = await readRaster(stagePath(config, 'hero-front', 'final', 'blink'));
+  let faceChanged = 0;
+  let dark = 0;
+  let solidHead = 0;
+  for (let p = 0; p < plainHead.width * plainHead.height; p += 1) {
+    assert.equal(blinkHead.data[p * 4 + 3], plainHead.data[p * 4 + 3], 'a face keeps the outline of its limb');
+    if (plainHead.data[p * 4 + 3]! < 200) continue;
+    solidHead += 1;
+    const px = [0, 1, 2].map((c) => blinkHead.data[p * 4 + c]!);
+    if (!near(px, [0, 1, 2].map((c) => plainHead.data[p * 4 + c]!), 6)) faceChanged += 1;
+    if (near(px, hex('#2A1A14'), 30)) dark += 1;
+  }
+  assert.ok(dark > 100, `the spot is on the face (${dark} px)`);
+  assert.ok(faceChanged < solidHead * 0.3 && faceChanged < dark * 3, `the rest is the limb's own art (${faceChanged} of ${solidHead} px changed)`);
+  const turn = frontMeta.body!.part!.turn!;
+  assert.equal(turn.side, 'hero-side/body');
+  const frontParts = Object.entries(frontMeta).map(([id, a]) => ({ name: `hero-front/${id}`, file: stagePath(config, 'hero-front', 'final', id), width: a.width!, height: a.height!, anchor: { x: 0, y: 0 }, part: a.part! }));
+  const smallTurn = (await resampleInputs(frontParts, 2 / 3, path.join(root, 'ship-c'))).find((part) => part.name === 'hero-front/body')!.part!.turn!;
+  const dx = (of: typeof turn) => of.clips.side.keys.head!.find((key) => key.t === 320)!.dx!;
+  assert.ok(Math.abs(dx(turn)) > 1 && Math.abs(dx(smallTurn) - (dx(turn) * 2) / 3) < 0.6, 'the turn scales with the art');
+
+  const mirrorList = load([manifest[0]!, { ...manifest[1]!, target: 'hero-mirror', animations: undefined, limbs: [{ id: 'left-arm', label: 'the other arm', mirror: 'arm', joint: [0.25, 0.5] }, { id: 'arm', label: 'the arm', z: 1, draw: true, joint: [0.75, 0.5] }] }]);
+  calls.length = 0;
+  events.length = 0;
+  const mirrorPipe = createPipeline(config, mirrorList, (e) => events.push(e), provider);
+  await mirrorPipe.gen(['hero-mirror']);
+  await mirrorPipe.cut(['hero-mirror']);
+  await mirrorPipe.finalize(['hero-mirror']);
+  assert.equal(calls.length, 2, 'a mirrored limb uses no image');
+  assert.deepEqual(of('error'), []);
+  const own = await readRaster(stagePath(config, 'hero-mirror', 'final', 'arm'));
+  const copy = await readRaster(stagePath(config, 'hero-mirror', 'final', 'left-arm'));
+  assert.deepEqual([copy.width, copy.height], [own.width, own.height]);
+  for (let y = 0; y < own.height; y += 7) for (let x = 0; x < own.width; x += 7) assert.equal(alphaAt(copy, own.width - 1 - x, y), alphaAt(own, x, y), 'the copy is the limb flipped left to right');
+
+  // The rate limit stays in force for the provider, so this comes after every other gen.
   const limitList = load([manifest[0]!, ...['one', 'two'].map((id) => ({ ...manifest[1]!, target: id, limbs: ['boot'], animations: undefined }))]);
   fault.limit = true;
   calls.length = 0;
@@ -480,6 +662,13 @@ async function main() {
   const fails = (change: object, pattern: RegExp) => assert.throws(() => load([manifest[0]!, { ...puppet, ...change }]), pattern);
   fails({ limbs: [{ id: 'a', draw: true, cut: [0, 0, 1, 1] }], animations: undefined }, /"draw" or "cut", not both/);
   fails({ animations: { idle: 'dance' } }, /idle/);
+  fails({ limbs: [{ id: 'a', mirror: 'b' }, { id: 'b' }], animations: undefined }, /not a limb with "draw"/);
+  fails({ limbs: [{ id: 'a', mirror: 'b' }, { id: 'b', draw: true, parent: 'a' }], animations: undefined }, /form a loop/);
+  fails({ faces: [{ id: 'blink', label: 'x' }] }, /which is not a limb/);
+  fails({ faces: [{ id: 'hand', label: 'x', limb: 'arm' }] }, /named twice/);
+  fails({ faces: [{ id: 'blink', label: 'x', limb: 'arm' }], animations: { w: { durationMs: 1, keys: {}, faces: { hand: [{ t: 0, id: 'blink' }] } } } }, /not a face of "hand"/);
+  fails({ turn: { side: 'nobody' } }, /must name a puppet target/);
+  assert.throws(() => load([manifest[0]!, { ...puppet, target: 'p' }, { ...puppet, turn: { side: 'p' } }]), /needs a limb with "head"/);
   fails({ base: 'nobody/x' }, /not in the manifest/);
   fails({ drawn: 40 }, /A puppet target takes the scale of its base/);
   fails({ limbs: [{ id: 'body', label: 'x' }], animations: undefined }, /named twice/);

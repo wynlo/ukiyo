@@ -326,12 +326,14 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
     return templatesFor(config).render('references', {
       input: Boolean(plan.input),
       // Only asset references carry a size to compare with.
-      character: plan.refs.find((r) => r.role === 'character')?.n,
+      [current.compose === 'puppet' ? 'part' : 'character']: plan.refs.find((r) => r.role === 'character')?.n,
       own: plan.refs.some((r) => r.framing) ? ownFraming(current) : undefined,
       refs: plan.refs.map((r) => ({
         n: r.n,
         name: r.id ?? r.path,
-        character: r.role === 'character',
+        character: r.role === 'character' && current.compose !== 'puppet',
+        // A limb edit adds one part to a body in the marker colour, so the character is only the model for that part.
+        part: r.role === 'character' && current.compose === 'puppet',
         style: r.role === 'style',
         proportions: r.role === 'proportions',
         family: r.role === 'family',

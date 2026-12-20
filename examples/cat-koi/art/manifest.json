@@ -1,0 +1,162 @@
+[
+  {
+    "target": "catkoi-side",
+    "kind": "character",
+    "compose": "single",
+    "game": "pet",
+    "height": 4,
+    "subject": "a cute baby mer-cat pet, half calico cat and half koi fish, swimming to the right, seen exactly from the side. The body is a level, horizontal shape: cat at the right, fish tail at the left. A very large soft round cat head at the right end, turned a little to the viewer so that both small round dark eyes show, with two rounded triangle ears, a tiny coral nose and a happy open smile, no whiskers. A short plump cat chest with two short stubby front legs with round paws that hang down, apart from each other, with a clear background gap between them and below the head. There are no back legs: behind the front legs the cat body tapers smoothly with no line or step into a long, thick, gently curved koi fish tail. The tail ends in one large soft flowing fan fin with two rounded lobes. One small rounded koi fin on the back. Creamy white all over, with a few large soft round orange patches and one plum patch on the head, the back and the tail, like a calico cat and a koi. The fins are pale coral",
+    "notes": "This asset is a side view: it replaces the front-facing rule. The body is in profile and faces right. Use the cream, orange, plum and coral palette above, not the lilac of the reference image"
+  },
+  {
+    "target": "catkoi-side-puppet",
+    "kind": "character",
+    "compose": "puppet",
+    "game": "pet",
+    "base": "catkoi-side/catkoi-side",
+    "height": 4,
+    "subject": "a cute calico cat with a koi fish tail, swimming to the right, seen from the side",
+    "notes": "This asset is a side view in profile, facing right. The body is a short plump chest at the right that tapers into the koi tail at the left, with one fin on its back",
+    "limbs": [
+      {
+        "id": "head",
+        "label": "the whole cat head with both ears and the face",
+        "draw": true,
+        "z": 2,
+        "joint": [
+          0.64,
+          0.62
+        ]
+      },
+      {
+        "id": "near-paw",
+        "label": "the front leg nearest to the tail, with its paw",
+        "draw": true,
+        "z": 1,
+        "joint": [
+          0.635,
+          0.8
+        ]
+      },
+      {
+        "id": "far-paw",
+        "label": "the front leg at the right, below the chin, with its paw",
+        "draw": true,
+        "z": -1,
+        "joint": [
+          0.77,
+          0.8
+        ]
+      }
+    ],
+    "animations": {
+      "idle": "breathe",
+      "swim": "swim",
+      "flip": "flip"
+    },
+    "pivot": [
+      0.56,
+      0.55
+    ],
+    "bend": {
+      "id": "tail",
+      "from": [
+        0.48,
+        0.64
+      ],
+      "to": [
+        0.03,
+        0.59
+      ]
+    },
+    "faces": [
+      {
+        "id": "blink",
+        "label": "both eyes are closed, each one a short soft curved plum line like a small smile turned upside down, and the mouth is one very small closed smile, a thin short coral curve just under the nose"
+      }
+    ]
+  },
+  {
+    "target": "catkoi-front",
+    "kind": "character",
+    "compose": "single",
+    "game": "pet",
+    "height": 5.92,
+    "references": [
+      "catkoi-side/catkoi-side"
+    ],
+    "subject": "the same cute baby mer-cat pet as the catkoi-side reference, half calico cat and half koi fish, seen from the front, floating upright with its long tail below it. A large soft round cat head with two rounded triangle ears with coral inside. A calm, sweet, gentle baby face: two small round dark plum eyes set low on the face and close to the nose, about one and a half eye widths of space on each side of the nose, a tiny coral nose, and one very small soft happy smile just under the nose, barely open, no wider than the space between the eyes. No whiskers. Below the head a plump, rounded cream cat body, about two thirds as wide as the head, with two short stubby front legs with round paws that hang from the chest, apart from each other. There are no back legs: the plump body tapers slowly and smoothly with no line, no step and no pinched waist into a long, thick koi fish tail. The tail hangs down in the middle and ends in one large soft flowing fan fin with two rounded lobes, one to the left and one to the right, almost as wide as the head. The body and tail with the fin are clearly longer than the head is tall: about one and a half head heights below the chin. Creamy white all over. One large orange patch on the top of the head at the viewer's left, one large plum patch on the top of the head at the viewer's right, one plum patch and two orange patches on the body and the tail. The fins are pale coral",
+    "notes": "Keep the character of the catkoi-side reference: the same head shape, ears, patch colours, paws, plump body, thick tail and shading. Change the view from the side to the front, and make the face calmer: no wide staring eyes, no wide open mouth, no big grin. Use the cream, orange, plum and coral palette above, not the lilac of the style reference image"
+  },
+  {
+    "target": "catkoi-front-puppet",
+    "kind": "character",
+    "compose": "puppet",
+    "game": "pet",
+    "base": "catkoi-front/catkoi-front",
+    "height": 5.92,
+    "subject": "a cute calico cat with a koi fish tail, seen from the front, floating upright",
+    "notes": "This asset is seen from the front. The body is a plump rounded chest at the top that tapers into the koi tail, which hangs straight down and ends in the fan fin",
+    "limbs": [
+      {
+        "id": "head",
+        "label": "the whole cat head with both ears and the face",
+        "draw": true,
+        "z": 2,
+        "joint": [
+          0.5,
+          0.45
+        ]
+      },
+      {
+        "id": "left-paw",
+        "label": "the front leg at the viewer's left, with its paw",
+        "z": 1,
+        "joint": [
+          0.3,
+          0.475
+        ],
+        "mirror": "right-paw"
+      },
+      {
+        "id": "right-paw",
+        "label": "the front leg at the viewer's right, with its paw",
+        "draw": true,
+        "z": 1,
+        "joint": [
+          0.7,
+          0.475
+        ]
+      }
+    ],
+    "animations": {
+      "idle": "breathe",
+      "swim": "swim"
+    },
+    "pivot": [
+      0.5,
+      0.55
+    ],
+    "bend": {
+      "id": "tail",
+      "from": [
+        0.5,
+        0.62
+      ],
+      "to": [
+        0.5,
+        0.97
+      ]
+    },
+    "turn": {
+      "side": "catkoi-side-puppet",
+      "face": "blink"
+    },
+    "faces": [
+      {
+        "id": "blink",
+        "label": "both eyes are closed, each one a short soft curved plum line like a small smile turned upside down, and the mouth is one very small closed smile, a thin short coral curve just under the nose"
+      }
+    ]
+  }
+]

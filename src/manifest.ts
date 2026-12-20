@@ -1,5 +1,5 @@
 import { limbLabel } from './ops/limbs.js';
-import { MOTION_PRESETS } from './ops/motion.js';
+import { headOf, MOTION_PRESETS } from './ops/motion.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
@@ -132,6 +132,8 @@ const rigClip = z.object({
     nameSchema,
     z.array(z.object({ t: z.number().min(0), a: z.number().optional(), dx: z.number().optional(), dy: z.number().optional(), sx: z.number().optional(), sy: z.number().optional() })).min(1),
   ),
+  /** Puppets only. Per limb, the face it shows from `t` on. `null` is its own art. */
+  faces: z.record(nameSchema, z.array(z.object({ t: z.number().min(0), id: nameSchema.nullable() })).min(1)).optional(),
 });
 
 const rigAnimations = z.record(z.string().min(1), rigClip);
@@ -305,6 +307,8 @@ export const targetSchema = z.discriminatedUnion('compose', [
           z: z.number().optional(),
           /** Draw the limb in an edit of its own instead of cutting it from the approved art. For a limb that another part hides. */
           draw: z.boolean().optional(),
+          /** The id of a limb with `draw`. This limb is that one flipped left to right, so it needs no edit. For a character seen from the front. */
+          mirror: nameSchema.optional(),
           /** The limb does not touch the body (a floating hand). */
           floating: z.boolean().optional(),
           /** The limb this one hangs from. Default: the body. */
@@ -321,7 +325,7 @@ export const targetSchema = z.discriminatedUnion('compose', [
           cut: z.tuple([z.number(), z.number(), z.number().positive(), z.number().positive()]).optional(),
           material: z.string().optional(),
           motion: z.object({ rest: planMotion.optional(), use: planMotion.optional(), gust: planMotion.optional() }).optional(),
-        }).refine((limb) => !(limb.draw && limb.cut), 'set "draw" or "cut", not both').transform((limb) => ({ ...limb, label: limb.label ?? limbLabel(limb.id) }))),
+        }).refine((limb) => !(limb.draw && limb.cut), 'set "draw" or "cut", not both').refine((limb) => !(limb.mirror && (limb.draw || limb.cut)), '"mirror" replaces "draw" and "cut"').transform((limb) => ({ ...limb, label: limb.label ?? limbLabel(limb.id) }))),
       )
       .min(1)
       .max(8),
@@ -329,7 +333,37 @@ export const targetSchema = z.discriminatedUnion('compose', [
     marker: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
     /** Colour distance from the marker above which a pixel of a limb edit is limb. */
     diffThreshold: z.number().min(1).default(64),
-    /** Clips by name: a preset (`breathe`, `swim`, `walk`, `wave`, `hop`), or keys as in `rig.animations` of a `parts` target. The root is `body`. */
+    /** Where the body turns and squashes, as fractions (0..1) of the base's final PNG. Default: its bottom centre. Use its middle for `flip`. */
+    pivot: z.tuple([z.number(), z.number()]).optional(),
+    /**
+     * One end of the body that bends along a curve (a fish tail) instead of
+     * turning at a joint. It stays in the body's art, so it has no seam.
+     */
+    bend: z
+      .object({
+        /** Its name in the clips. A key's `a` is the turn at the tip, in degrees. */
+        id: nameSchema.default('tail'),
+        /** Where the bend starts and where it ends, as fractions (0..1) of the base's final PNG. */
+        from: z.tuple([z.number(), z.number()]),
+        to: z.tuple([z.number(), z.number()]),
+        /** How much later the tip moves than the start, so a swing runs down the tail. */
+        lagMs: z.number().min(0).default(220),
+      })
+      .refine((bend) => Math.hypot(bend.to[0] - bend.from[0], bend.to[1] - bend.from[1]) >= 0.05, '"from" and "to" must be apart')
+      .optional(),
+    /**
+     * Other art for a limb, in the same place: closed eyes, another mouth.
+     * Each one is an edit of the approved character, and only the pixels that
+     * the edit changed on the limb are used. Outputs: one per entry.
+     */
+    faces: z.array(z.object({ id: nameSchema, label: z.string().min(1), limb: nameSchema.default('head') })).max(6).default([]),
+    /**
+     * Turn this front view and a side view of the same character into each
+     * other. `side` is a puppet target that comes first. `face` is the face
+     * both show while the views change.
+     */
+    turn: z.object({ side: nameSchema, face: nameSchema.optional(), durationMs: z.number().min(200).default(960) }).optional(),
+    /** Clips by name: a preset (`breathe`, `swim`, `walk`, `wave`, `hop`, `flip`), or keys as in `rig.animations` of a `parts` target. The root is `body`. */
     animations: puppetAnimations.default({ idle: 'breathe' }),
   }),
   z.object({
@@ -485,7 +519,7 @@ export function assetNames(target: Target): string[] {
     case 'split':
       return splitOutputs(target);
     case 'puppet':
-      return ['body', ...target.limbs.map((limb) => limb.id)];
+      return ['body', ...target.limbs.map((limb) => limb.id), ...target.faces.map((face) => face.id)];
     case 'single':
     case 'backdrop':
       return [target.target];
@@ -565,9 +599,42 @@ export function loadManifest(manifestPath: string): Manifest {
         seen.add(at);
       }
     }
+    const byId = new Map(target.limbs.map((limb) => [limb.id, limb]));
+    const needs = (id: string, trail: string[]): void => {
+      if (trail.includes(id)) throw new Error(`Puppet target "${target.target}": "mirror" and "parent" form a loop at limb "${id}"`);
+      const limb = byId.get(id)!;
+      for (const next of [limb.parent, limb.mirror]) if (next) needs(next, [...trail, id]);
+    };
+    for (const limb of target.limbs) {
+      if (limb.mirror && !byId.get(limb.mirror)?.draw) throw new Error(`Puppet target "${target.target}": limb "${limb.id}" mirrors "${limb.mirror}", which is not a limb with "draw"`);
+    }
+    for (const limb of target.limbs) needs(limb.id, []);
+    const faces = new Map<string, string>();
+    for (const face of target.faces) {
+      if (!byId.has(face.limb)) throw new Error(`Puppet target "${target.target}": face "${face.id}" is for "${face.limb}", which is not a limb`);
+      if (ids.has(face.id) || faces.has(face.id)) throw new Error(`Puppet target "${target.target}": output "${face.id}" is named twice`);
+      faces.set(face.id, face.limb);
+    }
+    if (target.turn) {
+      const { side: name, face } = target.turn;
+      const side = parsed.data.find((t) => t.target === name);
+      if (side?.compose !== 'puppet' || parsed.data.indexOf(side) >= parsed.data.indexOf(target)) throw new Error(`Puppet target "${target.target}": "turn.side" must name a puppet target that comes before it`);
+      for (const view of [side, target]) {
+        if (!headOf(view.limbs.map((limb) => limb.id))) throw new Error(`Puppet target "${target.target}": a turn needs a limb with "head" in its id on "${view.target}"`);
+        if (face && !view.faces.some((f) => f.id === face)) throw new Error(`Puppet target "${target.target}": "${view.target}" has no face "${face}" for the turn`);
+      }
+    }
+    if (target.bend) {
+      if (faces.has(target.bend.id)) throw new Error(`Puppet target "${target.target}": the bend "${target.bend.id}" has the name of an output`);
+      if (ids.has(target.bend.id)) throw new Error(`Puppet target "${target.target}": the bend "${target.bend.id}" has the name of an output`);
+      ids.add(target.bend.id);
+    }
     for (const [clip, value] of Object.entries(target.animations)) {
       if (typeof value === 'string') continue;
-      for (const id of Object.keys(value.keys)) if (!ids.has(id)) throw new Error(`Puppet target "${target.target}": animation "${clip}" moves "${id}", which is not an output`);
+      for (const id of Object.keys(value.keys)) if (!ids.has(id)) throw new Error(`Puppet target "${target.target}": animation "${clip}" moves "${id}", which is not an output or the bend`);
+      for (const [limb, keys] of Object.entries(value.faces ?? {})) {
+        for (const { id } of keys) if (id && faces.get(id) !== limb) throw new Error(`Puppet target "${target.target}": animation "${clip}" shows "${id}", which is not a face of "${limb}"`);
+      }
     }
   }
   for (const target of parsed.data) {
