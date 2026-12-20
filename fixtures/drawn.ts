@@ -172,6 +172,9 @@ async function main() {
   await createPipeline(config, loadManifest(manifestPath), () => {}).finalize(['big'], true);
   const stale = staleFrames(config, loadManifest(manifestPath)).filter((r) => r.reason === 'size');
   assert.deepEqual(stale.map((r) => [r.atlas, r.frame, r.shipped.w, r.final.w]), [['g', 'big', 300, 360]], 'the re-exported final is stale until pack');
+  const row = createPipeline(config, loadManifest(manifestPath), () => {}).status().find((r) => r.target === 'big');
+  const approved = readMeta(config, loadManifest(manifestPath).find((t) => t.target === 'big')!).assets.big?.status === 'approved';
+  assert.deepEqual(row?.stale, approved ? ['big'] : [], 'status lists approved finals that are not packed');
 
   fs.rmSync(root, { recursive: true, force: true });
   console.log('drawn checks passed');

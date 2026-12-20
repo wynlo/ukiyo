@@ -343,6 +343,8 @@ export type TargetStatus = {
   lights: ReviewCount;
   /** The wind and light reviews. They do not stop `pack`. */
   effects: ReviewCount;
+  /** Approved assets whose final has another size than the frame in the atlas (`ukiyo stale`). `pack` was not run. */
+  stale: string[];
   warnings: string[];
   /** Final PNGs whose size does not have the declared aspect ratio, e.g. "lamp 120x256 (declared 1:1)". */
   aspect: string[];
@@ -370,7 +372,7 @@ function stageState(config: ResolvedConfig, target: Target, stage: Exclude<Stage
   return 'partial';
 }
 
-export function targetStatus(config: ResolvedConfig, target: Target, packedNames: Set<string>): TargetStatus {
+export function targetStatus(config: ResolvedConfig, target: Target, packedNames: Set<string>, stale: string[] = []): TargetStatus {
   const meta = readMeta(config, target);
   const names = assetNames(target);
   const present = names.flatMap((name) => (meta.assets[name]?.missing ? [] : [meta.assets[name]!]));
@@ -391,6 +393,7 @@ export function targetStatus(config: ResolvedConfig, target: Target, packedNames
     ...(target.compose === 'split' ? { plan: meta.plan?.status ?? 'pending' } : {}),
     lights: count(target.compose === 'split' ? [] : present.filter((asset) => asset.lights?.length).map((asset) => asset.lightReview?.status)),
     effects: count(present.flatMap((asset) => (asset.effects ? [asset.effects.status] : []))),
+    stale: stale.filter((name) => meta.assets[name]?.status === 'approved'),
     warnings: aspect.length ? [...meta.warnings, `aspect: ${aspect.join(', ')}`] : meta.warnings,
     aspect,
   };

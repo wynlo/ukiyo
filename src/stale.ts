@@ -15,6 +15,7 @@ export type StaleFrame = {
   atlas: string;
   frame: string;
   target: string;
+  asset: string;
   /** `size`: the final has another size than the frame. `newer`: the final file is newer than the atlas (a hint only: a git checkout sets new file times). */
   reason: 'size' | 'newer';
   shipped: { w: number; h: number };
@@ -24,11 +25,11 @@ export type StaleFrame = {
 /** Every shipped frame whose current final differs in size from it, or is newer than its atlas. */
 export function staleFrames(config: ResolvedConfig, manifest: Manifest): StaleFrame[] {
   if (!fs.existsSync(config.atlasDir)) return [];
-  const finals = new Map<string, { target: string; file: string }>();
+  const finals = new Map<string, { target: string; asset: string; file: string }>();
   for (const target of manifest) {
     for (const name of assetNames(target)) {
       const frame = frameName(target, name);
-      finals.set(frame, { target: target.target, file: stagePath(config, target.target, 'final', name) });
+      finals.set(frame, { target: target.target, asset: name, file: stagePath(config, target.target, 'final', name) });
     }
   }
   const out: StaleFrame[] = [];
@@ -56,8 +57,8 @@ export function staleFrames(config: ResolvedConfig, manifest: Manifest): StaleFr
       const atlas = file.slice(0, -'.json'.length);
       // A split part is resampled on its base's px grid (`resampleInputs`), so each side may round 1 px apart.
       const slack = factor !== 1 && data.part ? 1 : 0;
-      if (Math.abs(size.w - shipped.w) > slack || Math.abs(size.h - shipped.h) > slack) out.push({ atlas, frame, target: final.target, reason: 'size', shipped, final: size });
-      else if (fs.statSync(final.file).mtimeMs > packedAt + 1000) out.push({ atlas, frame, target: final.target, reason: 'newer', shipped, final: size });
+      if (Math.abs(size.w - shipped.w) > slack || Math.abs(size.h - shipped.h) > slack) out.push({ atlas, frame, target: final.target, asset: final.asset, reason: 'size', shipped, final: size });
+      else if (fs.statSync(final.file).mtimeMs > packedAt + 1000) out.push({ atlas, frame, target: final.target, asset: final.asset, reason: 'newer', shipped, final: size });
     }
   }
   return out;

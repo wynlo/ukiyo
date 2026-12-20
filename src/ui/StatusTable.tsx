@@ -76,9 +76,10 @@ export function StatusTable({ rows, selected }: { rows: TargetStatus[]; selected
                 </Text>
               </Box>
             </Box>
-            {open || row.warnings.length ? (
+            {open || row.stale.length || row.warnings.length ? (
               <Box marginLeft={3} flexDirection="column">
                 {open ? <Text color="yellow">also open: {open}</Text> : null}
+                {row.stale.length ? <Text color="yellow">not packed since final: {row.stale.join(', ')}</Text> : null}
                 {row.warnings.length ? <Text color="red">{row.warnings.join(' ')}</Text> : null}
               </Box>
             ) : null}

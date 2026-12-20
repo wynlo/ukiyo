@@ -230,7 +230,7 @@ approved yet.
 | `approve --proof <id> <numbers>` | Approve numbers of a proof: `3`, `2-5`, `1,4` or `all`, with `--except <numbers>`. Nothing is recorded when one of them changed after the proof. `reject` and `reset` take the same numbers. |
 | `reject <target> [assets] --note <text>` | Reject assets with a note. Takes the same options as `approve`. |
 | `reset <target> [assets]` | Set a review back to pending. Takes the same options as `approve`. |
-| `status` | Status table. Exits 1 while an asset or a part plan is pending or rejected. Open light point and wind reviews are listed only. |
+| `status` | Status table. Exits 1 while an asset or a part plan is pending or rejected. Open light point and wind reviews, and approved finals that the atlas does not have yet, are listed only. |
 
 ### Pack and maintain
 

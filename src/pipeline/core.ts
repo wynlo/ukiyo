@@ -1,0 +1,158 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import sharp from 'sharp';
+import type { ResolvedConfig } from '../config.js';
+import { frameName, splitRef, type Manifest, type Target } from '../manifest.js';
+import { stagePath } from '../meta.js';
+import { anchorFraction } from '../ops/crop.js';
+import { createProvider, RateLimitError, type ImageProvider, type LimitScope } from '../providers/index.js';
+import { createReferenceResolver, referenceRecords, type ReferenceInput } from '../references.js';
+import { fileSha, markSplitsStale, settleRejected } from '../approved.js';
+import { createLimiter } from '../limiter.js';
+import type { StepName, Emit, PipelineOptions } from './types.js';
+
+/** Shared by every pipeline step: the targets, the provider calls and their limits. */
+export type Core = ReturnType<typeof createCore>;
+
+export function createCore(config: ResolvedConfig, manifest: Manifest, emit: Emit, providerOverride?: ImageProvider, options: PipelineOptions = {}) {
+  const provider = providerOverride ?? createProvider(config);
+  const references = createReferenceResolver(config, manifest);
+  // One rate limit across every ukiyo process on the machine (see src/limiter.ts).
+  const limiter = createLimiter({ concurrency: config.provider.concurrency, gapMs: config.provider.gapMs });
+  const byName = new Map(manifest.map((t) => [t.target, t]));
+
+  const pick = (names: string[] | undefined): Target[] => {
+    if (!names || names.length === 0) return manifest;
+    return names.map((name) => {
+      const target = byName.get(name);
+      if (!target) throw new Error(`Unknown target "${name}"`);
+      return target;
+    });
+  };
+
+  const groupOf = (target: Target): string => ((target as unknown as Record<string, unknown>)[config.atlas.groupBy] as string | undefined) ?? 'atlas';
+  /** Atlas px per CSS px for the target's group. */
+  const scaleFor = (target: Target): number => config.atlas.groupScale[groupOf(target)] ?? config.atlas.scale;
+
+  const anchorFor = (target: Target) => anchorFraction(config.kinds[target.kind]?.anchor ?? 'bottom-center');
+
+
+  /**
+   * The reference images for one call (see `references.ts`): the prompt with
+   * its REFERENCE IMAGES block, the files for the provider, and the records
+   * for meta.json.
+   */
+  const withReferences = async (target: Target, prompt: string, extra: { input?: ReferenceInput; editing?: string; exclude?: string[]; character?: string } = {}) => {
+    const plan = references.resolve(target, { request: options.refs, ...extra });
+    for (const d of plan.dropped) emit({ type: 'log', message: `${target.target}: reference ${d.ref} not used (${d.reason})` });
+    if (plan.refs.length) emit({ type: 'log', message: `${target.target}: references ${plan.refs.map((r) => r.id ?? r.path).join(', ')}` });
+    const block = references.promptBlock(target, plan);
+    return { prompt: block ? `${prompt}\n\n${block}` : prompt, refs: await references.providerFiles(plan, backgroundFor(target)), records: referenceRecords(plan) };
+  };
+
+  /*
+   * Limits that are still in force, by scope. Later calls fail at once with the
+   * same error instead of starting a provider run that cannot succeed. An
+   * `image` limit blocks image calls only; `describe` still runs.
+   */
+  const limits = new Map<LimitScope, RateLimitError>();
+
+  /** The longest reported reset `withRetry` waits for. A longer limit stops the run. */
+  const maxLimitWaitMs = 3 * 60 * 1000;
+
+  /** Quota warning levels already shown in this run. */
+  const quotaWarned = new Set<number>();
+
+  /** Warns once at 80% and once at 95% of the estimated image quota. */
+  const warnQuota = (step: StepName, target: string) => {
+    const quota = provider.imageQuota?.();
+    if (!quota) return;
+    const level = [0.95, 0.8].find((l) => quota.used >= quota.cap * l);
+    if (level === undefined || quotaWarned.has(level)) return;
+    quotaWarned.add(level);
+    if (level === 0.95) quotaWarned.add(0.8);
+    emit({
+      type: 'warn',
+      step,
+      target,
+      message: `${provider.name} image quota is almost used: about ${quota.used} of ${quota.cap} images in this window. The cap is an estimate from the last limit hit.`,
+    });
+  };
+
+  const pauseName = (scope: LimitScope) => `${provider.name}-${scope}`;
+
+  const withRetry = async <T>(step: StepName, target: string, fn: () => Promise<T>, uses: 'image' | 'text' = 'image'): Promise<T> => {
+    let attempt = 0;
+    const scopes: LimitScope[] = uses === 'image' ? ['account', 'image'] : ['account'];
+    for (;;) {
+      for (const scope of scopes) {
+        const limit = limits.get(scope);
+        if (limit && (limit.resetsAt ?? 0) > Date.now()) throw limit;
+        limits.delete(scope);
+      }
+      try {
+        // One rate limit across every ukiyo process on the machine (src/limiter.ts).
+        const result = await limiter.run(fn, (message) => emit({ type: 'log', message: `${target}: ${message}` }), scopes.map(pauseName));
+        if (uses === 'image') warnQuota(step, target);
+        return result;
+      } catch (error) {
+        if (!(error instanceof RateLimitError)) throw error;
+        // A quota limit with a reset time pauses the same kind of call in every ukiyo process until then.
+        if (error.resetsAt !== undefined) limiter.pauseUntil(error.resetsAt, pauseName(error.scope));
+        const ms = error.retryAfterMs !== undefined ? error.retryAfterMs + 5000 : Math.max(30000, config.provider.gapMs * 10) * (attempt + 1);
+        if (attempt < 3 && ms <= maxLimitWaitMs) {
+          attempt += 1;
+          emit({ type: 'wait', step, target, ms, message: `${error.message} Waiting ${Math.round(ms / 1000)}s (attempt ${attempt}/3).` });
+          await sleep(ms);
+          continue;
+        }
+        if (error.resetsAt !== undefined) limits.set(error.scope, error);
+        throw error;
+      }
+    }
+  };
+
+  /** The error text for a failed provider call. A rate limit also stops the rest of the step. */
+  const failure = (error: unknown): string => {
+    const message = error instanceof Error ? error.message : String(error);
+    return error instanceof RateLimitError ? `${message} Stopped this step; run it again after the reset.` : message;
+  };
+
+  const copyIn = async (from: string, to: string) => {
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    await sharp(from).png().toFile(to);
+  };
+
+  /** The background a target is generated on and cut from. */
+  const backgroundFor = (target: Target): string =>
+    target.background ?? (config.cutout.mode === 'chroma' ? config.cutout.chroma : config.styleGuide.canvas.backgroundColor);
+
+  /** The gap between two provider calls (`provider.gapMs`). */
+  const pause = async (): Promise<void> => {
+    if (config.provider.gapMs > 0) await sleep(config.provider.gapMs);
+  };
+
+  /** The atlas frame name of an asset: single and backdrop targets are named by target only. */
+  const frameNameOf = (ref: string): string => {
+    const [name, asset] = splitRef(ref);
+    const owner = byName.get(name);
+    return owner ? frameName(owner, asset) : ref;
+  };
+
+  /**
+   * A rejected candidate never stays in `cut/` and `final/` over approved
+   * art: the approved art goes back, and the candidate moves to `rejected/`.
+   */
+  const settle = (target: Target, step: StepName): string[] => {
+    const restored = settleRejected(config, target);
+    for (const n of restored) {
+      emit({ type: 'warn', step, target: target.target, message: `${n}: candidate rejected; the approved art is back in final/ (the candidate is in rejected/)` });
+      const sha = fileSha(stagePath(config, target.target, 'final', n));
+      if (sha) for (const line of markSplitsStale(config, manifest, `${target.target}/${n}`, sha)) emit({ type: 'warn', step, target: target.target, message: line });
+    }
+    return restored;
+  };
+
+  return { config, manifest, emit, options, groupOf, scaleFor, pick, frameNameOf, byName, backgroundFor, withReferences, withRetry, provider, copyIn, failure, pause, anchorFor, settle, references };
+}
