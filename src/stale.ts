@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ResolvedConfig } from './config.js';
-import { assetNames, type Manifest } from './manifest.js';
+import { assetNames, frameName, type Manifest } from './manifest.js';
 import { stagePath } from './meta.js';
 import { pngSize } from './ops/aspect.js';
 import { shipScaleOf, shipSide } from './ops/pack.js';
@@ -27,7 +27,7 @@ export function staleFrames(config: ResolvedConfig, manifest: Manifest): StaleFr
   const finals = new Map<string, { target: string; file: string }>();
   for (const target of manifest) {
     for (const name of assetNames(target)) {
-      const frame = target.compose === 'single' || target.compose === 'backdrop' ? target.target : `${target.target}/${name}`;
+      const frame = frameName(target, name);
       finals.set(frame, { target: target.target, file: stagePath(config, target.target, 'final', name) });
     }
   }

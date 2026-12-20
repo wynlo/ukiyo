@@ -4,7 +4,7 @@ import path from 'node:path';
 import sharp, { type OverlayOptions } from 'sharp';
 import { approvedOf, approvedPath, fileSha } from '../approved.js';
 import { loadConfig, type ResolvedConfig } from '../config.js';
-import { assetNames, loadManifest, type Manifest, type Target } from '../manifest.js';
+import { assetNames, loadManifest, splitRef, type Manifest, type Target } from '../manifest.js';
 import { blockingGate, rawPath, readMeta, stagePath, targetDir, type AssetMeta, type ReviewStatus, type TargetMeta } from '../meta.js';
 import { motionGifPath, motionHash, previewBackground, renderMotion, renderStill, renderStrip, type ArtSource } from '../motion/gif.js';
 import { finalScene, isMultipart, packedScene, type SceneArt } from '../motion/scene.js';
@@ -73,7 +73,7 @@ function shaOf({ config, manifest }: ProofProject, target: Target, item: Pick<Pr
     // The GIF of a front view with a turn also shows the side view's art.
     seen.push(motionHash(finalScene(config, manifest, target), ''));
     if (target.compose === 'split') {
-      const [base, asset] = target.base.split('/') as [string, string];
+      const [base, asset] = splitRef(target.base);
       seen.push(fileSha(stagePath(config, base, 'final', asset)), meta.lights);
     }
   } else {
@@ -331,7 +331,7 @@ async function detailCards({ config }: ProofProject, target: Target, meta: Targe
 
 /** Layers drawn together on their base. The same art always gives the same 12 combinations. */
 async function comboCards({ config, manifest }: ProofProject, base: string, layers: Target[]): Promise<Card[]> {
-  const [baseName, baseAsset] = base.split('/') as [string, string];
+  const [baseName, baseAsset] = splitRef(base);
   const baseTarget = manifest.find((t) => t.target === baseName);
   const baseFile = stagePath(config, baseName, 'final', baseAsset);
   if (!baseTarget || !fs.existsSync(baseFile)) return [];

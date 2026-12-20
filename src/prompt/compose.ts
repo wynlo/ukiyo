@@ -1,5 +1,5 @@
 import type { ResolvedConfig } from '../config.js';
-import type { Target } from '../manifest.js';
+import { isDerived, type LayerTarget, type PuppetTarget, type SplitTarget, type Target } from '../manifest.js';
 import { declaredAspect } from '../ops/aspect.js';
 import { loadTemplates, type TemplateSet } from './templates.js';
 
@@ -39,7 +39,7 @@ function baseView(config: ResolvedConfig, target: Target) {
     background: target.background ?? config.styleGuide.canvas.backgroundColor,
     tint: Boolean(target.tint),
     // Backdrops state their aspect in their own template; a layer copies its base.
-    aspect: target.compose === 'backdrop' || target.compose === 'layer' || target.compose === 'split' || target.compose === 'puppet' ? '' : (declaredAspect(config, target)?.label ?? ''),
+    aspect: target.compose === 'backdrop' || isDerived(target) ? '' : (declaredAspect(config, target)?.label ?? ''),
   };
 }
 
@@ -136,7 +136,7 @@ export function composePrompt(config: ResolvedConfig, target: Target): string {
  * flat marker colour; the model redraws it with one thing added. ukiyo then
  * registers the result to the base and keeps only the new pixels.
  */
-export function composeLayerPrompt(config: ResolvedConfig, target: Extract<Target, { compose: 'layer' }>, layer: { id: string; label: string }): string {
+export function composeLayerPrompt(config: ResolvedConfig, target: LayerTarget, layer: { id: string; label: string }): string {
   return templatesFor(config).render('layer', {
     ...baseView(config, target),
     background: target.background ?? (config.cutout.mode === 'chroma' ? config.cutout.chroma : config.styleGuide.canvas.backgroundColor),
@@ -150,7 +150,7 @@ export function composeLayerPrompt(config: ResolvedConfig, target: Extract<Targe
  * base is shown in its own colours); `add` draws a new thing onto it (the
  * base is shown in a flat marker colour, like a `layer`).
  */
-export function composeSplitPrompt(config: ResolvedConfig, target: Extract<Target, { compose: 'split' }>, kind: 'plate' | 'add', label: string): string {
+export function composeSplitPrompt(config: ResolvedConfig, target: SplitTarget, kind: 'plate' | 'add', label: string): string {
   return templatesFor(config).render(kind === 'plate' ? 'split-plate' : 'split-add', {
     ...baseView(config, target),
     background: target.background ?? (config.cutout.mode === 'chroma' ? config.cutout.chroma : config.styleGuide.canvas.backgroundColor),
@@ -164,7 +164,7 @@ export function composeSplitPrompt(config: ResolvedConfig, target: Extract<Targe
  * without its limbs. With `limb`: the body in the marker colour with that
  * limb drawn on it.
  */
-export function composePuppetPrompt(config: ResolvedConfig, target: Extract<Target, { compose: 'puppet' }>, limb?: { label: string; floating?: boolean }, marker = target.marker ?? '(chosen by `ukiyo gen`)'): string {
+export function composePuppetPrompt(config: ResolvedConfig, target: PuppetTarget, limb?: { label: string; floating?: boolean }, marker = target.marker ?? '(chosen by `ukiyo gen`)'): string {
   return templatesFor(config).render(limb ? 'puppet-limb' : 'puppet-body', {
     ...baseView(config, target),
     background: target.background ?? (config.cutout.mode === 'chroma' ? config.cutout.chroma : config.styleGuide.canvas.backgroundColor),
@@ -174,7 +174,7 @@ export function composePuppetPrompt(config: ResolvedConfig, target: Extract<Targ
 }
 
 /** One edit for a face of a `puppet` target: the approved character with another face. */
-export function composeFacePrompt(config: ResolvedConfig, target: Extract<Target, { compose: 'puppet' }>, label: string): string {
+export function composeFacePrompt(config: ResolvedConfig, target: PuppetTarget, label: string): string {
   return templatesFor(config).render('puppet-face', {
     ...baseView(config, target),
     background: target.background ?? (config.cutout.mode === 'chroma' ? config.cutout.chroma : config.styleGuide.canvas.backgroundColor),

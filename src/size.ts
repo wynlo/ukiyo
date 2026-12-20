@@ -11,7 +11,7 @@
  * when the estimate is under `drawn` x 3.
  */
 import type { ResolvedConfig } from './config.js';
-import { drawnFloor, type Manifest, type Target } from './manifest.js';
+import { drawnFloor, isDerived, splitRef, type Manifest, type Target } from './manifest.js';
 import { declaredAspect } from './ops/aspect.js';
 import { defaultSize } from './prompt/compose.js';
 
@@ -108,7 +108,7 @@ function estimate(config: ResolvedConfig, target: Target, n: number): { request:
  * are edits of their base and take its scale.
  */
 export function sizeReport(config: ResolvedConfig, target: Target): SizeReport | null {
-  if (target.compose === 'layer' || target.compose === 'split' || target.compose === 'puppet') return null;
+  if (isDerived(target)) return null;
   const frames = frameCount(target);
   const now = estimate(config, target, frames);
   const floor = drawnFloor(target);
@@ -161,7 +161,7 @@ export function layerFloors(manifest: Manifest, base: string): { layer: string; 
     const floor = drawnFloor(target);
     if (floor === undefined) continue;
     for (const layer of target.layers) {
-      const [name, asset] = (layer.base ?? target.base).split('/') as [string, string];
+      const [name, asset] = splitRef(layer.base ?? target.base);
       if (name === base) out.push({ layer: target.target, id: layer.id, asset, floor });
     }
   }

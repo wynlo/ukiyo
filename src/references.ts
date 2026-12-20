@@ -4,7 +4,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { fileSha } from './approved.js';
 import type { ResolvedConfig } from './config.js';
-import { assetNames, type Manifest, type ReferenceEntry, type Target } from './manifest.js';
+import { assetNames, isDerived, splitRef, type Manifest, type ReferenceEntry, type Target } from './manifest.js';
 import { readMeta, rawPath, refPath, stagePath, type AssetMeta, type Box, type ReferenceRecord, type ReferenceRole, type ReferenceSource, type ReviewStatus } from './meta.js';
 import { declaredAspect } from './ops/aspect.js';
 import { templatesFor } from './prompt/compose.js';
@@ -121,8 +121,8 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
 
   /** Turn one `target/asset` id or path into a candidate, or a reason it cannot be used. */
   const parse = (ref: string, source: ReferenceSource, role?: ReferenceRole): Candidate | string => {
-    if (ID_PATTERN.test(ref) && byName.has(ref.split('/')[0]!)) {
-      const [name, asset] = ref.split('/') as [string, string];
+    if (ID_PATTERN.test(ref) && byName.has(splitRef(ref)[0])) {
+      const [name, asset] = splitRef(ref);
       const owner = byName.get(name)!;
       if (!assetNames(owner).includes(asset)) return `"${name}" has no asset "${asset}"`;
       const meta = metaOf(owner).assets[asset];
@@ -158,7 +158,7 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
     for (const owner of manifest) {
       if (owner.target === current.target) continue;
       // Overlays and split pieces are fragments of another asset, not whole art.
-      if (owner.compose === 'layer' || owner.compose === 'split' || owner.compose === 'puppet') continue;
+      if (isDerived(owner)) continue;
       const sameKind = owner.kind === current.kind;
       const sameGroup = groupOf(owner) === groupOf(current);
       const sharedTag = (owner.tags ?? []).some((tag) => tags.has(tag));

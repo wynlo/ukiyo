@@ -5,7 +5,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import sharp from 'sharp';
 import type { ResolvedConfig } from './config.js';
-import { assetNames, drawnFloor, type Manifest, type Target } from './manifest.js';
+import { assetNames, drawnFloor, frameName, isDerived, splitRef, type LayerTarget, type Manifest, type PuppetTarget, type SplitTarget, type Target } from './manifest.js';
 import { blockingGate, rawPath, readMeta, removeOutputs, resetReview, stagePath, targetDir, targetStatus, writeMeta, type AssetMeta, type Complexity, type EffectsReview, type PartMeta, type PartRig, type ReviewStatus, type TargetStatus } from './meta.js';
 import { coerceCount, detectComponents, dropEdgeRegions, type Component } from './ops/autocrop.js';
 import { cutout, type UnmixOptions } from './ops/cutout.js';
@@ -187,10 +187,10 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
       const detail = meta.assets[outputs[i]!]?.detail ?? 1;
       const have = Math.round(Math.max(m.width ?? 0, m.height ?? 0) * Math.min(1, detail));
       if (have >= floor) continue;
-      const frame = target.compose === 'single' || target.compose === 'backdrop' ? target.target : `${target.target}/${outputs[i]}`;
+      const frame = frameName(target, outputs[i]!);
       const head = `${frame} has ${have} px of real detail, needs ${floor} px`;
       if (target.compose === 'layer') {
-        const base = (target.layers.find((l) => l.id === outputs[i])?.base ?? target.base).split('/')[0]!;
+        const base = splitRef(target.layers.find((l) => l.id === outputs[i])?.base ?? target.base)[0];
         lines.push(
           detail < 1
             ? `${head} (drawn ${target.drawn} CSS px x 3). The layer takes the scale of ${base}, and the source of ${base} is too small. Generate ${base} larger: run \`ukiyo size ${base}\`.`
@@ -292,10 +292,6 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     await sharp(from).png().toFile(to);
   };
 
-  type LayerTarget = Extract<Target, { compose: 'layer' }>;
-
-  const splitRef = (ref: string): [string, string] => ref.split('/') as [string, string];
-
   /** The background a target is generated on and cut from. */
   const backgroundFor = (target: Target): string =>
     target.background ?? (config.cutout.mode === 'chroma' ? config.cutout.chroma : config.styleGuide.canvas.backgroundColor);
@@ -381,8 +377,6 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
   };
 
   // ---- split -----------------------------------------------------------------------
-
-  type SplitTarget = Extract<Target, { compose: 'split' }>;
 
   // ---- lights ----------------------------------------------------------------------
 
@@ -479,7 +473,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
   const frameNameOf = (ref: string): string => {
     const [name, asset] = splitRef(ref);
     const owner = byName.get(name);
-    return owner && (owner.compose === 'single' || owner.compose === 'backdrop') ? name : `${name}/${asset}`;
+    return owner ? frameName(owner, asset) : ref;
   };
 
   /**
@@ -941,8 +935,6 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
   };
 
   // ---- puppet ----------------------------------------------------------------------
-
-  type PuppetTarget = Extract<Target, { compose: 'puppet' }>;
 
   const PUPPET_CANVAS = 1024;
   const IDENTITY = { factor: 1, cutX: 0, cutY: 0, finalX: 0, finalY: 0 };
@@ -1656,7 +1648,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         // A parts sheet with a reference is an edit of the assembled character.
         const referenceFile =
           target.compose === 'parts' && target.reference
-            ? stagePath(config, target.reference.split('/')[0]!, 'cut', target.reference.split('/')[1]!)
+            ? stagePath(config, splitRef(target.reference)[0], 'cut', splitRef(target.reference)[1])
             : null;
         if (referenceFile && !fs.existsSync(referenceFile)) {
           throw new Error(`reference is missing; generate and cut it first (${path.relative(config.root, referenceFile)})`);
@@ -1697,7 +1689,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     const target = byName.get(name);
     if (!target) throw new Error(`Unknown target "${name}"`);
     protectApproved(config, target);
-    if (target.compose === 'layer' || target.compose === 'split' || target.compose === 'puppet') {
+    if (isDerived(target)) {
       const sources = target.compose === 'split' ? [...(target.plate ? ['plate'] : []), ...target.add.map((entry) => entry.id)] : assetNames(target);
       if (!asset || !sources.includes(asset)) throw new Error(`${target.compose === 'split' ? 'Split' : target.compose === 'puppet' ? 'Puppet' : 'Layer'} target "${name}" needs --asset <${sources.join('|')}>`);
       await copyIn(path.resolve(file), path.join(targetDir(config, target.target), 'frames', `${asset}.png`));
@@ -2489,7 +2481,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
   };
 
   /** Why a split frame must not ship with the base frame that ships, or null when they match. */
-  const splitMismatch = (target: Extract<Target, { compose: 'split' }>, meta: ReturnType<typeof readMeta>, source: ShipSource, allowPending: boolean, shaCache: Map<string, string | null>): string | null => {
+  const splitMismatch = (target: SplitTarget, meta: ReturnType<typeof readMeta>, source: ShipSource, allowPending: boolean, shaCache: Map<string, string | null>): string | null => {
     const [baseName, baseAsset] = splitRef(target.base);
     const baseTarget = byName.get(baseName);
     if (!baseTarget) return null;
@@ -2570,7 +2562,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         }
         // A target whose last post-final gate failed never packs, not even with --allow-pending.
         const failedGate = blockingGate(meta);
-        const shipsHere = (name: string) => shippedAnywhere.has(target.compose === 'single' || target.compose === 'backdrop' ? target.target : `${target.target}/${name}`);
+        const shipsHere = (name: string) => shippedAnywhere.has(frameName(target, name));
         const hasApproved = assetNames(target).some((n) => approvedOf(config, target.target, meta.assets[n]));
         if (failedGate && !assetNames(target).some(shipsHere) && !hasApproved) {
           skipped.push(`${target.target} (gate ${failedGate.name} failed)`);
@@ -2600,46 +2592,46 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           }
         }
         for (const name of assetNames(target)) {
-          const frameName = target.compose === 'single' || target.compose === 'backdrop' ? target.target : `${target.target}/${name}`;
+          const frame = frameName(target, name);
           if (meta.assets[name]?.missing) continue;
           const source = shipSource(target, meta, name, allowPending);
           if ('held' in source) {
-            if (shippedAnywhere.has(frameName)) held.set(frameName, source.held);
-            skipped.push(`${frameName} (${source.held})`);
+            if (shippedAnywhere.has(frame)) held.set(frame, source.held);
+            skipped.push(`${frame} (${source.held})`);
             continue;
           }
           // The approved slot keeps the px size of its export. `finalScale` is the scale of the candidate.
           const record = approvedOf(config, target.target, meta.assets[name]);
           const exported = record?.scale !== undefined && (source.from === 'approved' || fileSha(source.file) === record.sha256) ? record.scale : undefined;
           if (exported !== undefined && Math.abs(exported - groupScale) / groupScale > 0.15) {
-            oldScale.push(`${frameName} (${exported.toFixed(2)}x)`);
+            oldScale.push(`${frame} (${exported.toFixed(2)}x)`);
             continue;
           }
           if (target.compose === 'split') {
             const why = splitMismatch(target, meta, source, allowPending, shaCache);
             if (why) {
-              staleSplits.push(`${frameName}: ${why}`);
-              held.set(frameName, `stale split: ${why}`);
-              skipped.push(`${frameName} (stale)`);
+              staleSplits.push(`${frame}: ${why}`);
+              held.set(frame, `stale split: ${why}`);
+              skipped.push(`${frame} (stale)`);
               continue;
             }
           }
           if (target.compose === 'puppet') {
             const why = puppetMismatch(target, meta, name, source, allowPending);
             if (why) {
-              stalePuppets.push(`${frameName} is ${why}`);
-              held.set(frameName, `stale puppet: ${why}`);
-              skipped.push(`${frameName} (stale)`);
+              stalePuppets.push(`${frame} is ${why}`);
+              held.set(frame, `stale puppet: ${why}`);
+              skipped.push(`${frame} (stale)`);
               continue;
             }
           }
-          if (source.from === 'approved') kept.push(`${frameName} (current art ${meta.assets[name]!.status})`);
+          if (source.from === 'approved') kept.push(`${frame} (current art ${meta.assets[name]!.status})`);
           const file = source.file;
           const asset: AssetMeta = source.from === 'final' ? meta.assets[name]! : { name, status: 'approved', ...source.fields };
           const m = await sharp(file).metadata();
           const declared = declaredAspect(config, target);
           if (declared && !matchesAspect(m.width ?? 0, m.height ?? 0, declared.ratio)) {
-            emit({ type: 'warn', step: 'pack', target: group, message: `${frameName} is ${m.width}x${m.height}, not ${declared.label}; run \`ukiyo final ${target.target}\`` });
+            emit({ type: 'warn', step: 'pack', target: group, message: `${frame} is ${m.width}x${m.height}, not ${declared.label}; run \`ukiyo final ${target.target}\`` });
           }
           if (floor !== undefined && (target.compose !== 'parts' || name === drawnRef)) {
             // An enlarged frame counts only the px its source fills.
@@ -2652,13 +2644,13 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
                 detail < 1 || (room !== undefined && room < floor)
                   ? `The source is too small, so final cannot fix it. ${report && !report.ok ? report.fix : `Generate ${target.target} again: run \`ukiyo size ${target.target}\`.`}`
                   : `Run \`ukiyo final --force ${target.target}\`.`;
-              small.push(`${frameName} has ${have} px, needs ${floor} px (drawn ${target.drawn} CSS px x 3). ${fix}`);
+              small.push(`${frame} has ${have} px, needs ${floor} px (drawn ${target.drawn} CSS px x 3). ${fix}`);
               continue;
             }
           }
           const content = asset.content && asset.content.x + asset.content.width <= (m.width ?? 0) && asset.content.y + asset.content.height <= (m.height ?? 0) ? asset.content : undefined;
           const lights = source.from === 'approved' && (target.compose === 'split' || target.lights?.[name]?.locked) ? source.fields.lights : frameLights(target, name, meta) ?? (source.from === 'approved' ? source.fields.lights : undefined);
-          inputs.push({ name: frameName, file, width: m.width ?? 0, height: m.height ?? 0, anchor: asset.anchor ?? anchorFor(target), tint: asset.tint, content, part: asset.part, ...(lights?.length ? { lights } : {}), ...(asset.detail !== undefined && asset.detail < 1 ? { detail: asset.detail } : {}), ...(asset.sourceScale !== undefined ? { source: Math.floor(Math.max(m.width ?? 0, m.height ?? 0) * asset.sourceScale) } : {}) });
+          inputs.push({ name: frame, file, width: m.width ?? 0, height: m.height ?? 0, anchor: asset.anchor ?? anchorFor(target), tint: asset.tint, content, part: asset.part, ...(lights?.length ? { lights } : {}), ...(asset.detail !== undefined && asset.detail < 1 ? { detail: asset.detail } : {}), ...(asset.sourceScale !== undefined ? { source: Math.floor(Math.max(m.width ?? 0, m.height ?? 0) * asset.sourceScale) } : {}) });
         }
       }
       if (stale.length > 0) {
@@ -2731,14 +2723,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
 
   const status = (): TargetStatus[] => {
     const packed = packedFrameNames(config.atlasDir);
-    return manifest.map((target) => {
-      // Single/backdrop frames are named by target only.
-      const names = new Set(packed);
-      if (target.compose === 'single' || target.compose === 'backdrop') {
-        if (packed.has(target.target)) names.add(`${target.target}/${target.target}`);
-      }
-      return targetStatus(config, target, names);
-    });
+    return manifest.map((target) => targetStatus(config, target, packed));
   };
 
   const redo = (name: string, asset?: string) => {

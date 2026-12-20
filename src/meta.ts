@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ResolvedConfig } from './config.js';
-import { assetNames, type Target } from './manifest.js';
+import { assetNames, frameName, type Target } from './manifest.js';
 import { declaredAspect, matchesAspect, pngSize } from './ops/aspect.js';
 import type { LightPoint } from './ops/lights.js';
 
@@ -379,7 +379,7 @@ export function targetStatus(config: ResolvedConfig, target: Target, packedNames
     for (const status of statuses) out[status ?? 'pending'] += 1;
     return out;
   };
-  const packed = names.filter((name) => packedNames.has(`${target.target}/${name}`)).length;
+  const packed = names.filter((name) => packedNames.has(frameName(target, name))).length;
   const aspect = aspectIssues(config, target);
   return {
     target: target.target,

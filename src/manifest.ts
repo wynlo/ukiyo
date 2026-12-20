@@ -481,6 +481,26 @@ export const manifestSchema = z.array(targetSchema);
 export type Target = z.infer<typeof targetSchema>;
 export type Manifest = Target[];
 
+export type LayerTarget = Extract<Target, { compose: 'layer' }>;
+export type SplitTarget = Extract<Target, { compose: 'split' }>;
+export type PuppetTarget = Extract<Target, { compose: 'puppet' }>;
+/** A target that is made from the art of its `base`. */
+export type DerivedTarget = LayerTarget | SplitTarget | PuppetTarget;
+
+export function isDerived(target: Target): target is DerivedTarget {
+  return target.compose === 'layer' || target.compose === 'split' || target.compose === 'puppet';
+}
+
+/** The target and the asset of a `<target>/<asset>` reference. */
+export function splitRef(ref: string): [target: string, asset: string] {
+  return ref.split('/') as [string, string];
+}
+
+/** The atlas frame name of an asset. Single and backdrop targets are named by target only. */
+export function frameName(target: Target, asset: string): string {
+  return target.compose === 'single' || target.compose === 'backdrop' ? target.target : `${target.target}/${asset}`;
+}
+
 export function slugify(value: string): string {
   return value
     .toLowerCase()
@@ -492,7 +512,7 @@ export function slugify(value: string): string {
  * Outputs of a `split` target: `plate` (the base without its moving pieces)
  * when a piece is taken out of the base, each `add` overlay, then each piece.
  */
-export function splitOutputs(target: Extract<Target, { compose: 'split' }>): string[] {
+export function splitOutputs(target: SplitTarget): string[] {
   const fromBase = target.pieces.some((piece) => (piece.from ?? 'base') === 'base' && piece.mode !== 'cover');
   return [...(fromBase || target.plate ? ['plate'] : []), ...target.add.filter((entry) => entry.rest).map((entry) => entry.id), ...target.pieces.map((piece) => piece.id)];
 }
@@ -556,7 +576,7 @@ export function loadManifest(manifestPath: string): Manifest {
   }
   for (const target of parsed.data) {
     if (target.compose !== 'split') continue;
-    const [name, asset] = target.base.split('/') as [string, string];
+    const [name, asset] = splitRef(target.base);
     const owner = parsed.data.find((t) => t.target === name);
     if (!owner) throw new Error(`Split target "${target.target}": base target "${name}" is not in the manifest`);
     if (!assetNames(owner).includes(asset)) throw new Error(`Split target "${target.target}": "${name}" has no asset "${asset}"`);
@@ -578,12 +598,12 @@ export function loadManifest(manifestPath: string): Manifest {
     const ref = target.compose === 'puppet' ? target.base : target.compose === 'strip' ? target.character : undefined;
     if (!ref) continue;
     const head = target.compose === 'puppet' ? `Puppet target "${target.target}": base` : `Strip target "${target.target}": character`;
-    const [name, asset] = ref.split('/') as [string, string];
+    const [name, asset] = splitRef(ref);
     const owner = parsed.data.find((t) => t.target === name);
     if (!owner) throw new Error(`${head} target "${name}" is not in the manifest`);
     if (!assetNames(owner).includes(asset)) throw new Error(`${head}: "${name}" has no asset "${asset}"`);
     if (parsed.data.indexOf(owner) >= parsed.data.indexOf(target)) throw new Error(`${head} target "${name}" must come before it in the manifest`);
-    if (owner.compose === 'layer' || owner.compose === 'split' || owner.compose === 'puppet' || owner.compose === 'backdrop') throw new Error(`${head} "${ref}" is a ${owner.compose} output. Use a whole character from a single, sheet or strip target.`);
+    if (isDerived(owner) || owner.compose === 'backdrop') throw new Error(`${head} "${ref}" is a ${owner.compose} output. Use a whole character from a single, sheet or strip target.`);
     if (target.compose !== 'puppet') continue;
     const ids = new Set(['body']);
     for (const limb of target.limbs) {
@@ -640,7 +660,7 @@ export function loadManifest(manifestPath: string): Manifest {
   for (const target of parsed.data) {
     if (target.compose !== 'layer') continue;
     for (const ref of [target.base, ...target.layers.map((l) => l.base).filter((b): b is string => Boolean(b))]) {
-      const [name, asset] = ref.split('/') as [string, string];
+      const [name, asset] = splitRef(ref);
       const owner = parsed.data.find((t) => t.target === name);
       if (!owner) throw new Error(`Layer target "${target.target}": base target "${name}" is not in the manifest`);
       if (!assetNames(owner).includes(asset)) throw new Error(`Layer target "${target.target}": "${name}" has no asset "${asset}"`);

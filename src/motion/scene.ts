@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ResolvedConfig } from '../config.js';
-import { assetNames, type Manifest, type Target } from '../manifest.js';
+import { assetNames, splitRef, type Manifest, type Target } from '../manifest.js';
 import { readMeta, stagePath, type PartMeta } from '../meta.js';
 import type { MotionPart, MotionScene, MotionView } from './pose.js';
 
@@ -54,7 +54,7 @@ export function finalScene(config: ResolvedConfig, manifest: Manifest, target: T
     }
     return viewOf(frames, () => {
       if (from.compose !== 'split') return undefined;
-      const [name, asset] = from.base.split('/') as [string, string];
+      const [name, asset] = splitRef(from.base);
       const file = stagePath(config, name, 'final', asset);
       return fs.existsSync(file) ? file : undefined;
     });
