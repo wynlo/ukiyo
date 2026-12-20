@@ -48,6 +48,8 @@ function runInk(title: string, task: (emit: Emit) => Promise<void>): Promise<voi
         task={task}
         onFinish={(f) => {
           failed = f;
+          // Leaves time to draw the last state.
+          setTimeout(() => app.unmount(), 50);
         }}
       />,
     );

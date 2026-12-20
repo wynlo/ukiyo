@@ -14,8 +14,10 @@ import path from 'node:path';
  *   frees it after. There are `concurrency` slots.
  * - `last` holds the time of the last call. A call starts at least `gapMs`
  *   after it.
- * - `pause` holds a time before which no call starts. A process that meets a
- *   quota limit writes the reset time here, so every process waits.
+ * - `pause-<name>` holds a time before which no call with that name starts. A
+ *   process that meets a quota limit writes the reset time here, so every
+ *   process waits. The name is the provider and the scope of the limit: an
+ *   image limit does not hold text calls, or calls to another provider.
  */
 export type LimiterOptions = { concurrency: number; gapMs: number; dir?: string; pollMs?: number };
 
@@ -50,42 +52,73 @@ export function createLimiter(options: LimiterOptions) {
   fs.mkdirSync(dir, { recursive: true });
   const slotFile = (n: number) => path.join(dir, `slot-${n}.lock`);
   const lastFile = path.join(dir, 'last');
-  const pauseFile = path.join(dir, 'pause');
+  const pauseFile = (name: string) => path.join(dir, `pause-${name.replace(/[^a-z0-9-]+/gi, '_')}`);
 
-  /** Takes a slot: creates its lock file exclusively, or replaces one whose owner is gone. */
+  /** Creates a file that must not exist. */
+  const create = (file: string): boolean => {
+    try {
+      fs.writeFileSync(file, String(process.pid), { flag: 'wx' });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const ageMs = (file: string): number => {
+    try {
+      return Date.now() - fs.statSync(file).mtimeMs;
+    } catch {
+      return 0;
+    }
+  };
+  /** The owner of a lock is gone. A new lock with no pid yet belongs to a process that is writing it. */
+  const abandoned = (file: string): boolean => {
+    const owner = readNumber(file);
+    return owner ? !alive(owner) : ageMs(file) > 5000;
+  };
+
+  /**
+   * Replaces a lock whose owner is gone. The lock is replaced by a rename and
+   * is never absent, and only the process that holds `<lock>.takeover` does
+   * it, so two processes cannot both take the slot.
+   */
+  const takeOver = (file: string): boolean => {
+    const guard = `${file}.takeover`;
+    if (!create(guard)) {
+      // Left by a process that stopped here. The next poll tries again.
+      if (ageMs(guard) > 10000) fs.rmSync(guard, { force: true });
+      return false;
+    }
+    try {
+      if (!fs.existsSync(file) || !abandoned(file)) return false;
+      const own = `${file}.${process.pid}.tmp`;
+      fs.writeFileSync(own, String(process.pid));
+      fs.renameSync(own, file);
+      return true;
+    } finally {
+      fs.rmSync(guard, { force: true });
+    }
+  };
+
+  /** Takes a slot: creates its lock file exclusively, or takes over one whose owner is gone. */
   const tryTake = (): number | null => {
     for (let n = 0; n < slots; n += 1) {
       const file = slotFile(n);
-      try {
-        fs.writeFileSync(file, String(process.pid), { flag: 'wx' });
-        return n;
-      } catch {
-        const owner = readNumber(file);
-        if (!alive(owner)) {
-          fs.rmSync(file, { force: true });
-          try {
-            fs.writeFileSync(file, String(process.pid), { flag: 'wx' });
-            return n;
-          } catch {
-            // another process took it first
-          }
-        }
-      }
+      if (create(file) || (abandoned(file) && takeOver(file))) return n;
     }
     return null;
   };
 
-  /** Writes a time before which no ukiyo process starts a call. */
-  const pauseUntil = (ms: number): void => {
-    if (ms > readNumber(pauseFile)) fs.writeFileSync(pauseFile, String(ms));
+  /** Writes a time before which no ukiyo process starts a call with this pause name. */
+  const pauseUntil = (ms: number, name: string): void => {
+    if (ms > readNumber(pauseFile(name))) fs.writeFileSync(pauseFile(name), String(ms));
   };
 
-  /** Runs `fn` when a slot is free, the gap has passed and no pause is set. */
-  const run = async <T>(fn: () => Promise<T>, onWait?: (message: string) => void): Promise<T> => {
+  /** Runs `fn` when a slot is free, the gap has passed and none of the named pauses is set. */
+  const run = async <T>(fn: () => Promise<T>, onWait: ((message: string) => void) | undefined, pauses: readonly string[]): Promise<T> => {
     let told = false;
     let slot: number | null = null;
     for (;;) {
-      const pause = readNumber(pauseFile);
+      const pause = Math.max(0, ...pauses.map((name) => readNumber(pauseFile(name))));
       if (pause > Date.now()) {
         if (!told && onWait) onWait(`Another ukiyo process met a quota limit. Waiting until ${new Date(pause).toLocaleTimeString()}.`);
         told = true;

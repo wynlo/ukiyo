@@ -137,9 +137,10 @@ fields into `meta.json`, for example to reject an asset with a note.
 
 Every ukiyo process on the machine shares one rate limit: at most
 `provider.concurrency` calls at a time and `provider.gapMs` between calls,
-across processes. A quota error with a reset time pauses every process until
-then. The state is in `~/.cache/ukiyo/limiter` (`UKIYO_CACHE` overrides the
-folder).
+across processes. A quota error with a reset time pauses the same kind of call
+in every process until then: an image limit does not stop text calls, or calls
+to another provider. The state is in `~/.cache/ukiyo/limiter` (`UKIYO_CACHE`
+overrides the folder).
 
 ## Features
 

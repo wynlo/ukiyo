@@ -201,32 +201,32 @@ export function coerceCount(boxes: Component[], count: number, mask: Uint8Array,
   let working = [...boxes];
   if (working.length > count) {
     while (working.length > count) {
+      // The distance between two boxes, so the end of one row is not close to the start of the next.
       let bestGap = Number.POSITIVE_INFINITY;
-      let bestIndex = 0;
-      for (let i = 0; i < working.length - 1; i += 1) {
-        const a = working[i]!;
-        const b = working[i + 1]!;
-        const gap = b.x - (a.x + a.width);
-        if (gap < bestGap) {
-          bestGap = gap;
-          bestIndex = i;
+      let first = 0;
+      let second = 1;
+      for (let i = 0; i < working.length; i += 1) {
+        for (let j = i + 1; j < working.length; j += 1) {
+          const [a, b] = [working[i]!, working[j]!];
+          const dx = Math.max(0, b.x - (a.x + a.width), a.x - (b.x + b.width));
+          const dy = Math.max(0, b.y - (a.y + a.height), a.y - (b.y + b.height));
+          const gap = Math.hypot(dx, dy);
+          if (gap < bestGap) [bestGap, first, second] = [gap, i, j];
         }
       }
-      const a = working[bestIndex]!;
-      const b = working[bestIndex + 1]!;
+      const a = working[first]!;
+      const b = working[second]!;
       const x = Math.min(a.x, b.x);
       const y = Math.min(a.y, b.y);
       const x2 = Math.max(a.x + a.width, b.x + b.width);
       const y2 = Math.max(a.y + a.height, b.y + b.height);
-      working.splice(bestIndex, 2, { x, y, width: x2 - x, height: y2 - y, area: a.area + b.area });
+      working.splice(second, 1);
+      working[first] = { x, y, width: x2 - x, height: y2 - y, area: a.area + b.area };
+      working = readingOrder(working);
     }
     return { boxes: working, warning: `Detected ${boxes.length} components, expected ${count}; merged the closest ones.` };
   }
-  if (working.length === 0) {
-    const cell = Math.floor(rasterWidth / count);
-    working = Array.from({ length: count }, (_, i) => ({ x: i * cell, y: 0, width: cell, height: 0, area: 0 }));
-    return { boxes: working, warning: `Detected 0 components, expected ${count}; split the image evenly.` };
-  }
+  if (working.length === 0) throw new Error(`No sprites found, expected ${count}. The image is empty, or \`cutout.detectThreshold\` is too high.`);
   while (working.length < count) {
     let widest = 0;
     for (let i = 1; i < working.length; i += 1) {

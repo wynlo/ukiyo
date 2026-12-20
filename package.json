@@ -47,6 +47,7 @@
     "check:approved": "tsx fixtures/approved.ts",
     "check:puppet": "tsx fixtures/puppet.ts",
     "check:review": "tsx fixtures/review.ts",
+    "check:outputs": "tsx fixtures/outputs.ts",
     "showcase": "tsx scripts/showcase.ts && tsx scripts/multipart.ts",
     "prepare": "npm run build"
   },

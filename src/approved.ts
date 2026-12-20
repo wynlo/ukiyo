@@ -20,7 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { ResolvedConfig } from './config.js';
 import { assetNames, type Manifest, type Target } from './manifest.js';
-import { readMeta, stagePath, targetDir, writeMeta, type ApprovedRecord, type AssetMeta, type SplitStale, type TargetMeta } from './meta.js';
+import { rawPath, readMeta, stagePath, targetDir, writeMeta, type ApprovedRecord, type AssetMeta, type SplitStale, type TargetMeta } from './meta.js';
 
 export type SlotStage = 'final' | 'cut' | 'frames';
 
@@ -69,7 +69,12 @@ export function snapshotApproved(config: ResolvedConfig, target: Target, meta: T
   const final = stagePath(config, target.target, 'final', name);
   const sha = fileSha(final);
   if (!sha) return false;
-  if (asset.approved?.sha256 === sha && fs.existsSync(approvedPath(config, target.target, 'final', name))) return false;
+  if (asset.approved?.sha256 === sha && fs.existsSync(approvedPath(config, target.target, 'final', name))) {
+    // A record from before the scale was kept.
+    if (asset.approved.scale !== undefined || meta.finalScale === undefined) return false;
+    asset.approved.scale = meta.finalScale;
+    return true;
+  }
   for (const stage of ['cut', 'frames'] as const) {
     const from = candidatePath(config, target.target, stage, name);
     const to = approvedPath(config, target.target, stage, name);
@@ -80,6 +85,7 @@ export function snapshotApproved(config: ResolvedConfig, target: Target, meta: T
   asset.approved = {
     sha256: sha,
     at: new Date().toISOString(),
+    ...(meta.finalScale !== undefined ? { scale: meta.finalScale } : {}),
     ...(asset.width !== undefined ? { width: asset.width } : {}),
     ...(asset.height !== undefined ? { height: asset.height } : {}),
     ...(asset.content ? { content: asset.content } : {}),
@@ -136,7 +142,10 @@ export function restoreApproved(config: ResolvedConfig, target: Target, meta: Ta
     if (fs.existsSync(from)) copyAtomic(from, candidatePath(config, target.target, stage, name));
   }
   const why = asset.note ? `; candidate rejected: ${asset.note}` : '; candidate rejected';
-  const { sha256: _sha, at: _at, ...fields } = record;
+  const { sha256: _sha, at: _at, scale: _scale, ...fields } = record;
+  // The cut is the approved one now. `raw.png` can still hold the rejected art, so `cut` must not take it as new.
+  const frame = candidatePath(config, target.target, 'frames', name);
+  const cutFrom = fileSha(fs.existsSync(frame) ? frame : rawPath(config, target.target)) ?? undefined;
   meta.assets[name] = {
     ...asset,
     content: undefined,
@@ -145,6 +154,7 @@ export function restoreApproved(config: ResolvedConfig, target: Target, meta: Ta
     detail: undefined,
     sourceScale: undefined,
     ...fields,
+    cutFrom,
     status: 'approved',
     reviewedAt: record.at,
     note: `kept the approved art${why} (rejected/ holds the candidate)`,

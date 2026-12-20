@@ -26,7 +26,7 @@ export function skillInstallState(): { installed: boolean; path: string } {
   return { installed: false, path: user };
 }
 
-/** Symlink the bundled skill into the user or project skills folder. */
+/** Symlink the bundled skill into the user or project skills folder. Replaces a link, never a real folder. */
 export function installSkill(scope: 'user' | 'project', root = process.cwd()): string {
   const source = bundledSkillDir();
   if (!fs.existsSync(path.join(source, 'SKILL.md'))) {
@@ -35,9 +35,8 @@ export function installSkill(scope: 'user' | 'project', root = process.cwd()): s
   const target = scope === 'user' ? userSkillDir() : projectSkillDir(root);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   if (fs.existsSync(target) || isBrokenLink(target)) {
-    const stat = fs.lstatSync(target);
-    if (stat.isSymbolicLink()) fs.unlinkSync(target);
-    else fs.rmSync(target, { recursive: true, force: true });
+    if (!fs.lstatSync(target).isSymbolicLink()) throw new Error(`${target} is a real folder and not a link, so it can hold your own edits. Move or delete it, then run the command again.`);
+    fs.unlinkSync(target);
   }
   fs.symlinkSync(source, target, 'dir');
   return target;

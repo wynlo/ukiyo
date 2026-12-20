@@ -4,7 +4,8 @@ import path from 'node:path';
 import type { ResolvedConfig } from '../config.js';
 import { assetNames, loadManifest, slugify, type Manifest } from '../manifest.js';
 import { clearStale, fileSha, markSplitsStale, protectApproved, settleRejected, snapshotApproved } from '../approved.js';
-import { rawPath, readMeta, removeOutputs, stagePath, targetDir, writeMeta, type EffectsReview, type ReferenceRecord, type ReviewStatus } from '../meta.js';
+import { backupTarget } from '../backup.js';
+import { blockingGate, rawPath, readMeta, removeOutputs, stagePath, targetDir, writeMeta, type EffectsReview, type ReferenceRecord, type ReviewStatus } from '../meta.js';
 import { fileHash } from '../references.js';
 
 export type ReviewChange = { target: string; asset: string; status: ReviewStatus; note?: string; redo?: boolean };
@@ -239,8 +240,10 @@ export function applyChange(config: ResolvedConfig, manifest: Manifest, change: 
   if (!target) throw new Error(`Unknown target ${change.target}`);
   // The name becomes a file path, so it is checked before anything is removed.
   if (!assetNames(target).includes(change.asset)) throw new Error(`Unknown asset ${change.asset} in ${change.target}`);
+  if (change.status === 'approved' && !change.redo && blockingGate(readMeta(config, target))) throw new Error(`"${change.target}" failed its gate; fix the art and run \`ukiyo final ${change.target}\` again before approving it.`);
   protectApproved(config, target);
   if (change.redo) {
+    backupTarget(config, change.target);
     removeOutputs(config, target, change.asset);
   }
   const meta = readMeta(config, target);
@@ -1080,9 +1083,18 @@ function refuse(req: http.IncomingMessage): { status: number; error: string } | 
   return null;
 }
 
-function sendFile(res: http.ServerResponse, file: string, type: string): void {
+/** Sends a file. A folder, or a file that is gone, gives 404. */
+async function sendFile(res: http.ServerResponse, file: string, type: string): Promise<void> {
+  let data: Buffer;
+  try {
+    data = await fs.promises.readFile(file);
+  } catch {
+    res.writeHead(404);
+    res.end();
+    return;
+  }
   res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
-  fs.createReadStream(file).pipe(res);
+  res.end(data);
 }
 
 /**
@@ -1165,13 +1177,13 @@ export function startReviewServer(projects: ReviewProject[], port: number, onCha
           // Reference thumbnails: image files inside the project only.
           const file = path.resolve(p.config.root, rel);
           if (file.startsWith(p.config.root + path.sep) && /\.(png|jpe?g|webp)$/i.test(file) && fs.existsSync(file)) {
-            sendFile(res, file, /\.png$/i.test(file) ? 'image/png' : /\.webp$/i.test(file) ? 'image/webp' : 'image/jpeg');
+            await sendFile(res, file, /\.png$/i.test(file) ? 'image/png' : /\.webp$/i.test(file) ? 'image/webp' : 'image/jpeg');
             return;
           }
         } else {
           const file = path.resolve(p.config.outDir, rel);
           if (file.startsWith(p.config.outDir + path.sep) && fs.existsSync(file)) {
-            sendFile(res, file, 'image/png');
+            await sendFile(res, file, 'image/png');
             return;
           }
         }

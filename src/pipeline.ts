@@ -5,7 +5,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import type { ResolvedConfig } from './config.js';
 import { assetNames, drawnFloor, type Manifest, type Target } from './manifest.js';
-import { rawPath, readMeta, removeOutputs, resetReview, stagePath, targetDir, targetStatus, writeMeta, type AssetMeta, type Complexity, type EffectsReview, type PartMeta, type PartRig, type TargetStatus } from './meta.js';
+import { blockingGate, rawPath, readMeta, removeOutputs, resetReview, stagePath, targetDir, targetStatus, writeMeta, type AssetMeta, type Complexity, type EffectsReview, type PartMeta, type PartRig, type TargetStatus } from './meta.js';
 import { coerceCount, detectComponents, dropEdgeRegions, type Component } from './ops/autocrop.js';
 import { cutout, type UnmixOptions } from './ops/cutout.js';
 import { alphaBounds, anchorFraction, fitTo, trimAndAlign } from './ops/crop.js';
@@ -245,23 +245,26 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     });
   };
 
+  const pauseName = (scope: LimitScope) => `${provider.name}-${scope}`;
+
   const withRetry = async <T>(step: StepName, target: string, fn: () => Promise<T>, uses: 'image' | 'text' = 'image'): Promise<T> => {
     let attempt = 0;
+    const scopes: LimitScope[] = uses === 'image' ? ['account', 'image'] : ['account'];
     for (;;) {
-      for (const scope of uses === 'image' ? (['account', 'image'] as const) : (['account'] as const)) {
+      for (const scope of scopes) {
         const limit = limits.get(scope);
         if (limit && (limit.resetsAt ?? 0) > Date.now()) throw limit;
         limits.delete(scope);
       }
       try {
         // One rate limit across every ukiyo process on the machine (src/limiter.ts).
-        const result = await limiter.run(fn, (message) => emit({ type: 'log', message: `${target}: ${message}` }));
+        const result = await limiter.run(fn, (message) => emit({ type: 'log', message: `${target}: ${message}` }), scopes.map(pauseName));
         if (uses === 'image') warnQuota(step, target);
         return result;
       } catch (error) {
         if (!(error instanceof RateLimitError)) throw error;
-        // A quota limit with a reset time pauses every ukiyo process until then.
-        if (error.resetsAt !== undefined) limiter.pauseUntil(error.resetsAt);
+        // A quota limit with a reset time pauses the same kind of call in every ukiyo process until then.
+        if (error.resetsAt !== undefined) limiter.pauseUntil(error.resetsAt, pauseName(error.scope));
         const ms = error.retryAfterMs !== undefined ? error.retryAfterMs + 5000 : Math.max(30000, config.provider.gapMs * 10) * (attempt + 1);
         if (attempt < 3 && ms <= maxLimitWaitMs) {
           attempt += 1;
@@ -358,7 +361,8 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         if (!result.file) throw new Error('provider returned no file');
         await copyIn(result.file, out);
         const m = readMeta(config, target);
-        m.assets[layer.id] = { name: layer.id, status: 'pending', references: call.records };
+        const approved = m.assets[layer.id]?.approved;
+        m.assets[layer.id] = { name: layer.id, status: 'pending', references: call.records, ...(approved ? { approved } : {}) };
         m.references = call.records;
         m.generatedAt = new Date().toISOString();
         m.provider = provider.name;
@@ -1396,7 +1400,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     const due = (q: (typeof queue)[number]) => Boolean(q.trigger) || q.complexity.score >= rig.kinds[q.target.kind]!.threshold || Boolean(opts.labelAll);
     queue.sort((a, b) => Number(due(b)) - Number(due(a)) || b.complexity.score - a.complexity.score);
     for (const { target, asset, file, base, complexity, trigger, effects } of queue) {
-      const meta = readMeta(config, target);
+      let still: boolean | undefined;
       const rule = rig.kinds[target.kind]!;
       try {
         const ref = `${target.target}/${asset}`;
@@ -1463,10 +1467,10 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         row.pieces = merged.map((p) => `${p.id} (${p.material ?? '?'}, ${p.mode ?? 'detach'})`);
         if (merged.length === 0) {
           row.action = 'nothing moves';
-          if (!opts.dry) meta.assets[asset] = { ...meta.assets[asset]!, still: true };
+          if (!opts.dry) still = true;
           continue;
         }
-        if (!opts.dry) delete meta.assets[asset]!.still;
+        if (!opts.dry) still = false;
         row.action = existing ? `replanned ${splitName}` : `planned ${splitName}`;
         if (opts.dry) continue;
         const fills = merged.filter((p) => p.mode === 'fill');
@@ -1499,7 +1503,13 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           writeMeta(config, splitMeta);
         }
       } finally {
-        writeMeta(config, meta);
+        // Labelling takes minutes: read the file again, so a review made meanwhile is kept.
+        if (still !== undefined) {
+          const meta = readMeta(config, target);
+          if (still) meta.assets[asset] = { ...meta.assets[asset]!, still: true };
+          else delete meta.assets[asset]!.still;
+          writeMeta(config, meta);
+        }
       }
     }
     if (updates.length > 0 && !opts.dry) {
@@ -1532,6 +1542,11 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     if (!(['final', 'cut'] as const).some((stage) => fs.existsSync(stagePath(config, name, stage, asset)))) throw new Error(`character ${target.character} is not cut yet; run \`ukiyo cut ${name}\``);
   };
 
+  /** A new `raw.png` replaces the edits of the old one, or `cut` would take those. The approved ones are in the approved slot. */
+  const dropFrames = (target: Target): void => {
+    for (const name of assetNames(target)) fs.rmSync(path.join(targetDir(config, target.target), 'frames', `${name}.png`), { force: true });
+  };
+
   const gen = async (names?: string[], force = false) => {
     const targets = pick(names);
     for (let i = 0; i < targets.length; i += 1) {
@@ -1562,10 +1577,10 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         continue;
       }
       const prompt = composePrompt(config, target);
-      const meta = readMeta(config, target);
-      meta.prompt = prompt;
-      meta.promptVersion = config.prompts.version;
+      /** Read just before each write: a review made during the provider call is kept. */
+      const prompted = () => ({ ...readMeta(config, target), prompt, promptVersion: config.prompts.version });
       if (provider.name === 'manual') {
+        const meta = prompted();
         writeMeta(config, meta);
         emit({ type: 'skip', step: 'gen', target: target.target, message: 'manual provider: run `ukiyo prompt` then `ukiyo import`' });
         continue;
@@ -1590,7 +1605,10 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
             : provider.generate(call.prompt, { refs: call.refs, size: defaultSize(target), log }),
         );
         if (!result.file) throw new Error('provider returned no file');
+        protectApproved(config, target);
         await copyIn(result.file, raw);
+        dropFrames(target);
+        const meta = prompted();
         // New art goes back to the review gate: an old approval must not carry over to it.
         resetReview(meta);
         meta.references = call.records;
@@ -1628,6 +1646,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     }
     const raw = rawPath(config, target.target);
     await copyIn(path.resolve(file), raw);
+    dropFrames(target);
     const meta = readMeta(config, target);
     meta.prompt ??= composePrompt(config, target);
     resetReview(meta);
@@ -1662,6 +1681,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           const call = await withReferences(target, composeEditPrompt(config, meta.prompt ?? composePrompt(config, target), instruction, target.background), { input: { file: base, id: `${target.target}/${target.frames[0]}` }, editing: frame });
           const result = await withRetry('animate', target.target, () => provider.edit(call.prompt, base, { size: '1024x1024', refs: call.refs, log: (line) => emit({ type: 'log', message: line }) }));
           if (!result.file) throw new Error('provider returned no file');
+          protectApproved(config, target);
           await copyIn(result.file, out);
           const m = readMeta(config, target);
           m.assets[frame] = { ...m.assets[frame]!, references: call.records, status: 'pending', reviewedAt: undefined, note: undefined };
@@ -1686,12 +1706,15 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     const source = stagePath(config, target.target, 'cut', asset);
     if (!fs.existsSync(source)) throw new Error(`cut/${asset}.png missing for ${name}; run cut first`);
     emit({ type: 'start', step: 'edit', target: target.target, message: asset });
-    const meta = readMeta(config, target);
-    const call = await withReferences(target, composeEditPrompt(config, assetSection(meta.prompt ?? composePrompt(config, target), asset), instruction, target.background), { input: { file: source, id: `${target.target}/${asset}` }, editing: asset });
+    const prompt = readMeta(config, target).prompt;
+    const call = await withReferences(target, composeEditPrompt(config, assetSection(prompt ?? composePrompt(config, target), asset), instruction, target.background), { input: { file: source, id: `${target.target}/${asset}` }, editing: asset });
     const result = await withRetry('edit', target.target, () => provider.edit(call.prompt, source, { size: '1024x1024', refs: call.refs, log: (line) => emit({ type: 'log', message: line }) }));
     if (!result.file) throw new Error('provider returned no file');
     const out = path.join(targetDir(config, target.target), 'frames', `${asset}.png`);
+    // The art can have been approved during the call. Read again, so the review is kept.
+    protectApproved(config, target);
     await copyIn(result.file, out);
+    const meta = readMeta(config, target);
     meta.assets[asset] = { name: asset, status: 'pending', references: call.records, ...(meta.assets[asset]?.approved ? { approved: meta.assets[asset]!.approved } : {}), ...(meta.assets[asset]?.drawnOn ? { drawnOn: meta.assets[asset]!.drawnOn } : {}) };
     writeMeta(config, meta);
     for (const stage of ['final'] as const) {
@@ -1742,6 +1765,17 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     return count;
   };
 
+  /**
+   * The background of an edit. It may come back on the style background
+   * instead of the target's chroma colour: `chroma` is set when it has that colour.
+   */
+  const editBackground = async (target: Target, frame: Raster) => {
+    const seen = estimateBackground(frame);
+    const own = target.background ? parseHex(target.background) : undefined;
+    const onChroma = own && colorDistance(seen.r, seen.g, seen.b, own.r, own.g, own.b) < 60;
+    return { seen, chroma: onChroma ? target.background : undefined };
+  };
+
   const cut = async (names?: string[], force = false) => {
     for (const target of pick(names)) {
       protectApproved(config, target);
@@ -1753,22 +1787,26 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         continue;
       }
       const outputs = assetNames(target);
-      const allDone = outputs.every((n) => fs.existsSync(stagePath(config, target.target, 'cut', n)));
-      if (allDone && !force) {
-        emit({ type: 'skip', step: 'cut', target: target.target, message: 'cut/ complete' });
+      if (target.compose === 'layer') {
+        const count = await cutEdits(target, outputs, force);
+        emit({ type: count > 0 ? 'done' : 'skip', step: 'cut', target: target.target, message: count > 0 ? `${count} layer${count === 1 ? '' : 's'}` : 'nothing to cut' });
         continue;
       }
-      if (target.compose === 'layer') {
-        emit({ type: 'start', step: 'cut', target: target.target });
-        let count = 0;
-        for (const name of outputs) {
-          const frameFile = path.join(targetDir(config, target.target), 'frames', `${name}.png`);
-          const out = stagePath(config, target.target, 'cut', name);
-          if (!fs.existsSync(frameFile) || (fs.existsSync(out) && !force)) continue;
-          await cutOne(frameFile, out, undefined, target.cutout?.threshold, target.background, target.cutout?.unmix ?? config.cutout.unmix);
-          count += 1;
-        }
-        emit({ type: 'done', step: 'cut', target: target.target, message: `${count} layer${count === 1 ? '' : 's'}` });
+      /** The image an asset is cut from: its own edit, else the target's raw image. */
+      const frameOf = (name: string) => path.join(targetDir(config, target.target), 'frames', `${name}.png`);
+      const sourceOf = (name: string) => (fs.existsSync(frameOf(name)) ? frameOf(name) : raw);
+      const known = readMeta(config, target).assets;
+      // Only these are cut: the cut is missing, or its source is another image than the one it was cut from.
+      const due = new Set(outputs.filter((name) => {
+        const out = stagePath(config, target.target, 'cut', name);
+        if (force || !fs.existsSync(out)) return true;
+        const source = sourceOf(name);
+        if (!fs.existsSync(source)) return false;
+        const from = known[name]?.cutFrom;
+        return from ? from !== fileSha(source) : fs.statSync(source).mtimeMs > fs.statSync(out).mtimeMs;
+      }));
+      if (due.size === 0) {
+        emit({ type: 'skip', step: 'cut', target: target.target, message: 'cut/ complete' });
         continue;
       }
       if (!fs.existsSync(raw)) {
@@ -1779,15 +1817,17 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
       const meta = readMeta(config, target);
       meta.warnings = [];
       try {
+        const source = sourceOf(target.target);
         if (target.compose === 'backdrop' && config.cutout.mode === 'ink') {
           // Line art on paper: the paper goes, the drawing stays at full size.
-          await cutOne(raw, stagePath(config, target.target, 'cut', target.target));
+          await cutOne(source, stagePath(config, target.target, 'cut', target.target));
         } else if (target.compose === 'backdrop') {
           const out = stagePath(config, target.target, 'cut', target.target);
           fs.mkdirSync(path.dirname(out), { recursive: true });
-          await sharp(raw).png().toFile(out);
+          await sharp(source).png().toFile(out);
         } else if (target.compose === 'single') {
-          await cutOne(raw, stagePath(config, target.target, 'cut', target.target), undefined, target.cutout?.threshold, target.background, target.cutout?.unmix ?? config.cutout.unmix);
+          const background = source === raw ? target.background : (await editBackground(target, await readRaster(source))).chroma;
+          await cutOne(source, stagePath(config, target.target, 'cut', target.target), undefined, target.cutout?.threshold, background, target.cutout?.unmix ?? config.cutout.unmix);
         } else {
           const raster = await readRaster(raw);
           const background = target.background ? parseHex(target.background) : config.cutout.mode === 'chroma' ? parseHex(config.cutout.chroma) : undefined;
@@ -1832,18 +1872,15 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           }
           for (let i = 0; i < present.length; i += 1) {
             const name = present[i]!;
-            const frameFile = path.join(targetDir(config, target.target), 'frames', `${name}.png`);
+            if (!due.has(name)) continue;
+            const frameFile = frameOf(name);
             const box = boxes[i]!;
             if (fs.existsSync(frameFile)) {
               // A per-frame edit replaces the slice from the sheet.
-              // An edit may come back on the style background instead of the
-              // target's chroma colour; cut it on the colour it actually has.
               const frame = await readRaster(frameFile);
-              const seen = estimateBackground(frame);
-              const chroma = target.background ? parseHex(target.background) : undefined;
-              const onChroma = chroma && colorDistance(seen.r, seen.g, seen.b, chroma.r, chroma.g, chroma.b) < 60;
+              const { seen, chroma } = await editBackground(target, frame);
               // An edit of one sheet asset often comes back as the whole sheet. Cut only this asset's slot.
-              const found = detectComponents(frame, { threshold: config.cutout.detectThreshold, minArea: target.cutout?.minArea ?? config.cutout.minArea, mergeGap: target.cutout?.mergeGap ?? config.cutout.mergeGap, background: onChroma ? chroma : seen }).boxes;
+              const found = detectComponents(frame, { threshold: config.cutout.detectThreshold, minArea: target.cutout?.minArea ?? config.cutout.minArea, mergeGap: target.cutout?.mergeGap ?? config.cutout.mergeGap, background: chroma ? parseHex(chroma) : seen }).boxes;
               const largest = Math.max(0, ...found.map((b) => b.area));
               const sprites = found.filter((b) => b.area >= largest * 0.3);
               let slot: Component | undefined;
@@ -1855,7 +1892,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
               } else if (sprites.length > 1) {
                 throw new Error(`frames/${name}.png holds ${sprites.length} sprites, not 1 or the sheet's ${present.length}. Redo the edit; cut/${name}.png is unchanged.`);
               }
-              await cutOne(frameFile, stagePath(config, target.target, 'cut', name), slot, target.cutout?.threshold, onChroma ? target.background : undefined, target.cutout?.unmix ?? config.cutout.unmix);
+              await cutOne(frameFile, stagePath(config, target.target, 'cut', name), slot, target.cutout?.threshold, chroma, target.cutout?.unmix ?? config.cutout.unmix);
               meta.assets[name] = { ...meta.assets[name]!, sourceBox: undefined };
             } else {
               await cutOne(raw, stagePath(config, target.target, 'cut', name), box, target.cutout?.threshold, target.background, target.cutout?.unmix ?? config.cutout.unmix);
@@ -1863,8 +1900,9 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
             }
           }
         }
+        for (const name of due) if (!meta.assets[name]?.missing) meta.assets[name] = { ...meta.assets[name]!, cutFrom: fileSha(sourceOf(name)) ?? undefined };
         writeMeta(config, meta);
-        emit({ type: 'done', step: 'cut', target: target.target, message: `${outputs.length} asset${outputs.length === 1 ? '' : 's'}` });
+        emit({ type: 'done', step: 'cut', target: target.target, message: due.size === outputs.length ? `${outputs.length} asset${outputs.length === 1 ? '' : 's'}` : `${due.size} of ${outputs.length} assets` });
       } catch (error) {
         emit({ type: 'error', step: 'cut', target: target.target, message: error instanceof Error ? error.message : String(error) });
       }
@@ -1878,14 +1916,14 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
    * write it at the base's scale with a pivot on the base's anchor point, so
    * drawing base and overlay at the same position lines them up.
    */
-  const finalizeLayer = async (target: LayerTarget, name: string, input: string, output: string, meta: ReturnType<typeof readMeta>): Promise<string | null> => {
+  const finalizeLayer = async (target: LayerTarget, name: string, input: string, output: string, meta: ReturnType<typeof readMeta>): Promise<{ message: string; failed: boolean } | null> => {
     const ref = layerBase(target, name);
     const [baseName, baseAsset] = splitRef(ref);
     const baseTarget = byName.get(baseName)!;
     const baseCutFile = stagePath(config, baseName, 'cut', baseAsset);
     const baseFinalFile = stagePath(config, baseName, 'final', baseAsset);
     if (!fs.existsSync(baseCutFile) || !fs.existsSync(baseFinalFile)) {
-      return `layer ${name}: base ${ref} has no final yet; run \`ukiyo final ${baseName}\` first.`;
+      return { failed: true, message: `layer ${name}: base ${ref} has no final yet; run \`ukiyo final ${baseName}\` first.` };
     }
     const baseCut = await readRaster(baseCutFile);
     const tinted = tintRaster(baseCut, target.baseTint);
@@ -1897,7 +1935,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     const ob = alphaBounds(extracted.raster, 24);
     if (!ob) {
       meta.assets[name] = { ...meta.assets[name]!, registration: { iou: transform.iou, scale: transform.scale, coverage: 0 } };
-      return `layer ${name}: no new pixels found; the edit may not have added the item.`;
+      return { failed: true, message: `layer ${name}: no new pixels found; the edit may not have added the item.` };
     }
     // Scale: the same px-per-source-px the base got in its final.
     const baseFinal = await readRaster(baseFinalFile);
@@ -1934,11 +1972,12 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
       height: outHeight,
       anchor,
       // The layer has the px density of the base cut: a base final larger than its cut enlarges the layer too.
+      builtOn: fileSha(baseFinalFile) ?? undefined,
       detail: factor > 1.01 ? Math.round((1 / factor) * 1000) / 1000 : 1,
       sourceScale: Math.round((1 / factor) * 1000) / 1000,
       registration: { iou: Number(transform.iou.toFixed(3)), scale: Number(transform.scale.toFixed(4)), coverage: Number(extracted.coverage.toFixed(3)) },
     };
-    if (transform.iou < 0.8) return `layer ${name}: weak registration (overlap ${transform.iou.toFixed(2)}); the edit may have moved or reshaped the base.`;
+    if (transform.iou < 0.8) return { failed: false, message: `layer ${name}: weak registration (overlap ${transform.iou.toFixed(2)}); the edit may have moved or reshaped the base.` };
     return null;
   };
 
@@ -2043,6 +2082,25 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     return restored;
   };
 
+  /**
+   * An approval is for the pixels that were reviewed: an output whose final
+   * changed goes back to `pending`. An export of the approved cut at another
+   * scale keeps its approval.
+   */
+  const resetChanged = (target: Target, meta: ReturnType<typeof readMeta>, outputs: string[], before: Map<string, string | null>, oldScale: number | undefined): void => {
+    for (const n of outputs) {
+      const asset = meta.assets[n]!;
+      if (asset.status === 'pending') continue;
+      const now = fileSha(stagePath(config, target.target, 'final', n));
+      const old = before.get(n) ?? asset.approved?.sha256;
+      if (!now || !old || now === old) continue;
+      const approvedCut = fileSha(approvedPath(config, target.target, 'cut', n));
+      const rescaled = (asset.approved?.scale ?? oldScale) !== scaleFor(target);
+      if (asset.status === 'approved' && rescaled && approvedCut && approvedCut === fileSha(stagePath(config, target.target, 'cut', n))) continue;
+      meta.assets[n] = { ...asset, status: 'pending', reviewedAt: undefined };
+    }
+  };
+
   const finalize = async (names?: string[], force = false) => {
     // Splits and puppets are built on their base's final: finalize every base first.
     const picked = pick(names);
@@ -2089,7 +2147,16 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
         const inputs = outputs.map((n) => stagePath(config, target.target, 'cut', n));
         const finals = outputs.map((n) => stagePath(config, target.target, 'final', n));
         // A newer cut (a re-cut sheet, a regenerated asset) is finalised again.
-        const stale = finals.some((f, i) => fs.existsSync(f) && fs.existsSync(inputs[i]!) && fs.statSync(inputs[i]!).mtimeMs > fs.statSync(f).mtimeMs);
+        // So is a layer whose base has a new final: its size and place come from that final.
+        const newBase = (n: string): boolean => {
+          if (target.compose !== 'layer' || !inputs.every((f) => fs.existsSync(f))) return false;
+          const [baseName, baseAsset] = splitRef(layerBase(target, n));
+          const baseFinal = stagePath(config, baseName, 'final', baseAsset);
+          if (!fs.existsSync(baseFinal)) return false;
+          const from = metaBefore.assets[n]?.builtOn;
+          return from ? from !== fileSha(baseFinal) : fs.statSync(baseFinal).mtimeMs > fs.statSync(stagePath(config, target.target, 'final', n)).mtimeMs;
+        };
+        const stale = finals.some((f, i) => fs.existsSync(f) && ((fs.existsSync(inputs[i]!) && fs.statSync(inputs[i]!).mtimeMs > fs.statSync(f).mtimeMs) || newBase(outputs[i]!)));
         if (finals.every((f) => fs.existsSync(f)) && !force && !stale) {
           // Finals exist: only bring them to the declared aspect ratio.
           const declared = declaredAspect(config, target);
@@ -2116,13 +2183,14 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           let px = pxFor(target);
           // Measured before the new finals replace the old ones: a layer floor uses the ratio of the current finals.
           const floors = await floorsFor(target, outputs);
+          const failedLayers: string[] = [];
           if (target.compose === 'layer') {
             for (let i = 0; i < outputs.length; i += 1) {
               const warning = await finalizeLayer(target, outputs[i]!, inputs[i]!, finals[i]!, meta);
-              if (warning) {
-                meta.warnings.push(warning);
-                emit({ type: 'warn', step: 'final', target: target.target, message: warning });
-              }
+              if (!warning) continue;
+              meta.warnings.push(warning.message);
+              if (warning.failed) failedLayers.push(warning.message);
+              else emit({ type: 'warn', step: 'final', target: target.target, message: warning.message });
             }
           } else if (target.compose === 'backdrop') {
             px = await raiseToDrawn(target, px, [inputs[0]!], floors);
@@ -2235,8 +2303,13 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           if (target.compose === 'parts' && target.rig) await assembleRig(target, meta, outputs);
           await checkStripBody(target, meta, outputs);
           await storeLights(target, meta, outputs);
+          resetChanged(target, meta, outputs, beforeSha, metaBefore.finalScale);
           meta.finalScale = scaleFor(target);
           writeMeta(config, meta);
+          if (failedLayers.length > 0) {
+            emit({ type: 'error', step: 'final', target: target.target, message: `${failedLayers.join(' ')} ${outputs.length - failedLayers.length} of ${outputs.length} layers are written.` });
+            return;
+          }
           // A floor needs real detail: a frame the source cannot fill fails here, not at pack.
           const short = await shortOfFloor(target, outputs, floors, meta);
           if (short.length > 0) {
@@ -2301,8 +2374,6 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
 
   type ShipSource = { file: string; from: 'final' | 'approved'; fields: Omit<AssetMeta, 'name' | 'status'>; builtOn?: string };
 
-  const blockingGateOf = (meta: ReturnType<typeof readMeta>) => meta.gate?.results.find((r) => r.code !== 0 && r.blocksPack !== false);
-
   /**
    * The file an asset ships from: its final when it is approved (or pending
    * with --allow-pending), else the last approved art in the approved slot.
@@ -2312,7 +2383,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     const asset = meta.assets[name]!;
     const file = stagePath(config, target.target, 'final', name);
     const exists = fs.existsSync(file);
-    const gate = blockingGateOf(meta);
+    const gate = blockingGate(meta);
     if (exists && !gate && (asset.status === 'approved' || (allowPending && asset.status === 'pending'))) return { file, from: 'final', fields: asset, builtOn: asset.builtOn };
     const record = approvedOf(config, target.target, asset);
     // The approved slot ships unless the current final is that same art: then its own review and gate decide.
@@ -2387,6 +2458,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
       const held = new Map<string, string>();
       const staleSplits: string[] = [];
       const stalePuppets: string[] = [];
+      const oldScale: string[] = [];
       const shaCache = new Map<string, string | null>();
       for (const target of targets) {
         // Approved art is copied to its slot, and a rejected candidate gives way to it, before anything is chosen.
@@ -2400,11 +2472,11 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           continue;
         }
         // A target whose last post-final gate failed never packs, not even with --allow-pending.
-        const blockingGate = meta.gate?.results.find((r) => r.code !== 0 && r.blocksPack !== false);
+        const failedGate = blockingGate(meta);
         const shipsHere = (name: string) => shippedAnywhere.has(target.compose === 'single' || target.compose === 'backdrop' ? target.target : `${target.target}/${name}`);
         const hasApproved = assetNames(target).some((n) => approvedOf(config, target.target, meta.assets[n]));
-        if (blockingGate && !assetNames(target).some(shipsHere) && !hasApproved) {
-          skipped.push(`${target.target} (gate ${blockingGate.name} failed)`);
+        if (failedGate && !assetNames(target).some(shipsHere) && !hasApproved) {
+          skipped.push(`${target.target} (gate ${failedGate.name} failed)`);
           continue;
         }
         // A split's part plan is reviewed as a whole: rejected never packs, pending packs only with --allow-pending.
@@ -2437,6 +2509,13 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
           if ('held' in source) {
             if (shippedAnywhere.has(frameName)) held.set(frameName, source.held);
             skipped.push(`${frameName} (${source.held})`);
+            continue;
+          }
+          // The approved slot keeps the px size of its export. `finalScale` is the scale of the candidate.
+          const record = approvedOf(config, target.target, meta.assets[name]);
+          const exported = record?.scale !== undefined && (source.from === 'approved' || fileSha(source.file) === record.sha256) ? record.scale : undefined;
+          if (exported !== undefined && Math.abs(exported - groupScale) / groupScale > 0.15) {
+            oldScale.push(`${frameName} (${exported.toFixed(2)}x)`);
             continue;
           }
           if (target.compose === 'split') {
@@ -2487,6 +2566,10 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
       }
       if (stale.length > 0) {
         emit({ type: 'error', step: 'pack', target: group, message: `packs at ${groupScale}x, but these finals were exported at another scale: ${stale.join(', ')}. Run \`ukiyo final --force\` on them first. The atlas was not written.` });
+        continue;
+      }
+      if (oldScale.length > 0) {
+        emit({ type: 'error', step: 'pack', target: group, message: `packs at ${groupScale}x, but this approved art was exported at another scale: ${oldScale.join(', ')}. Run \`ukiyo final --force\` on it, then approve the new finals that are pending. The atlas was not written.` });
         continue;
       }
       if (small.length > 0) {
@@ -2569,6 +2652,9 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     const backup = backupTarget(config, name);
     const removed = removeOutputs(config, target, asset);
     const kept = backup ? `; backup at ${backup} (\`ukiyo restore ${name}\` puts it back)` : '';
+    // One image holds every asset of these targets, so a cut of it gives the same art again.
+    const shared = asset && (target.compose === 'sheet' || target.compose === 'parts' || (target.compose === 'strip' && asset === target.frames[0]));
+    if (shared) emit({ type: 'warn', step: 'redo', target: name, message: `${asset} is part of raw.png, so \`ukiyo cut\` gives the same art again. For new art, run \`ukiyo edit ${name} ${asset} "<change>"\` before the redo, or \`ukiyo gen --force ${name}\`.` });
     emit({ type: 'done', step: 'redo', target: name, message: `${removed.length ? `removed ${removed.length} path${removed.length === 1 ? '' : 's'}` : 'nothing to remove'}${kept}` });
   };
 
@@ -2588,7 +2674,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     const chosen = assets.length ? assets : all;
     const unknown = chosen.filter((a) => !all.includes(a));
     if (unknown.length) throw new Error(`"${name}" has no asset ${unknown.map((a) => `"${a}"`).join(', ')}`);
-    const failedGate = status === 'approved' && meta.gate?.results.some((r) => r.code !== 0 && r.blocksPack !== false);
+    const failedGate = status === 'approved' && blockingGate(meta);
     if (failedGate) throw new Error(`"${name}" failed its gate; fix the art and run \`ukiyo final ${name}\` again before approving it.`);
     const now = new Date().toISOString();
     for (const a of chosen) {

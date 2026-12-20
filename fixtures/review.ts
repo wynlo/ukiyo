@@ -6,7 +6,9 @@
  * 2. Requests of another site are refused: another Host, another Origin, or a
  *    body that is not JSON.
  * 3. A redo with a path as the asset name removes nothing.
- * 4. A command that fails exits with code 1.
+ * 4. The page refuses to approve art whose gate failed, and a redo keeps a backup.
+ * 5. A folder or a missing file gives 404, and the server keeps running.
+ * 6. A command that fails exits with code 1.
  */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -15,9 +17,10 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
+import { restoreTarget } from '../src/backup.js';
 import { loadConfig } from '../src/config.js';
 import { loadManifest } from '../src/manifest.js';
-import { readMeta, stagePath } from '../src/meta.js';
+import { readMeta, stagePath, writeMeta } from '../src/meta.js';
 import { startReviewServer } from '../src/review/server.js';
 import { renderStyle, starterStyle } from '../src/style.js';
 
@@ -71,6 +74,21 @@ async function main() {
     assert.equal(await send('GET', '/api/state', own), 200);
     assert.equal(await send('POST', '/api/status', { host: `localhost:${PORT}`, origin: `http://localhost:${PORT}`, ...json }, approve), 200, 'the page itself');
     assert.equal(status(), 'approved');
+
+    const meta = readMeta(config, manifest[1]!);
+    meta.gate = { at: '2026-01-01T00:00:00Z', passed: false, results: [{ name: 'gauge', command: 'gauge', code: 1, output: '' }] } as unknown as typeof meta.gate;
+    writeMeta(config, meta);
+    const change = (body: object) => send('POST', '/api/status', { ...own, ...json }, JSON.stringify({ target: 'pot', asset: 'pot', ...body }));
+    assert.equal(await change({ status: 'approved' }), 400, 'art whose gate failed');
+    assert.equal(readMeta(config, manifest[1]!).assets.pot!.status, 'pending');
+    assert.equal(await change({ status: 'rejected', redo: true }), 200, 'a redo');
+    assert.equal(fs.existsSync(pot), false, 'the redo removes the final');
+    assert.ok(restoreTarget(config, 'pot') && fs.existsSync(pot), 'the redo kept a backup');
+
+    for (const url of ['/p/review-check/file/pot/final', '/p/review-check/file/pot/final/gone.png', '/p/review-check/root/art', '/p/review-check/root/art/gone.png']) {
+      assert.equal(await send('GET', url, own), 404, url);
+    }
+    assert.equal(await send('GET', '/p/review-check/file/pot/final/pot.png', own), 200, 'a file, after the failed requests');
   } finally {
     server.close();
   }

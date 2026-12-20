@@ -89,7 +89,9 @@ export type AssetMeta = {
    * that is pending or rejected.
    */
   approved?: ApprovedRecord;
-  /** Split and puppet targets: the hash of the base final this output was cut from. */
+  /** The hash of the image (`raw.png` or the asset's frame) the cut was made from. */
+  cutFrom?: string;
+  /** Split, puppet and layer targets: the hash of the base final this output was made from. */
   builtOn?: string;
   /** Puppet limbs: the hash of the final body this output was placed on. */
   builtBody?: string;
@@ -99,6 +101,8 @@ export type AssetMeta = {
 
 /** The frame fields of an approved asset, copied when its art was approved. */
 export type ApprovedRecord = {
+  /** The scale the art was exported at. */
+  scale?: number;
   /** First 16 hex digits of the SHA-256 of `approved/final/<asset>.png`. */
   sha256: string;
   at: string;
@@ -239,6 +243,11 @@ export type TargetMeta = {
 
 /** The last run of the project's post-final gates (see `src/gates.ts`). */
 export type GateRecord = { at: string; passed: boolean; results: { name: string; code: number; output: string; blocksPack?: boolean }[] };
+
+/** The failed post-final gate that stops approval and `pack`, if there is one. */
+export function blockingGate(meta: TargetMeta) {
+  return meta.gate?.results.find((r) => r.code !== 0 && r.blocksPack !== false);
+}
 
 /** New art: every asset goes back to the review gate. */
 export function resetReview(meta: TargetMeta, names?: string[]): void {
@@ -389,11 +398,14 @@ export function removeOutputs(config: ResolvedConfig, target: Target, asset?: st
       removed.push(file);
     }
   }
-  // A layer's (or a split add's) generated image is its source; drop it so `gen` redraws it.
+  // The asset's own image is its source: drop it, so `gen` or `animate` draws it again.
   const frame = path.join(targetDir(config, target.target), 'frames', `${asset}.png`);
-  if ((target.compose === 'layer' || target.compose === 'split' || target.compose === 'puppet') && fs.existsSync(frame)) {
-    fs.rmSync(frame);
-    removed.push(frame);
+  // `raw.png` of a single asset holds only that asset. A sheet or a strip shares it.
+  const raw = target.compose === 'single' || target.compose === 'backdrop' ? [rawPath(config, target.target)] : [];
+  for (const file of [frame, ...raw]) {
+    if (!fs.existsSync(file)) continue;
+    fs.rmSync(file);
+    removed.push(file);
   }
   const meta = readMeta(config, target);
   meta.assets[asset] = { name: asset, status: 'pending', ...(meta.assets[asset]?.approved ? { approved: meta.assets[asset]!.approved } : {}) };

@@ -9,9 +9,11 @@
  * 5. Post-final gates run, are recorded, and a failed gate stops `pack`
  *    and `approve`.
  * 6. `approve` and `reject` write the review fields.
- * 7. The cross-process limiter keeps one call at a time, the gap and a pause.
+ * 7. The cross-process limiter keeps one call at a time, the gap and a pause
+ *    for one kind of call, and takes over the lock of a process that is gone.
  */
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -190,14 +192,31 @@ async function main() {
     await new Promise((r) => setTimeout(r, 40));
     running -= 1;
   };
-  await Promise.all([a.run(job), b.run(job), a.run(job)]);
+  const run = (limiter: typeof a, fn: () => Promise<void>, pauses: string[] = ['x-account', 'x-image']) => limiter.run(fn, undefined, pauses);
+  await Promise.all([run(a, job), run(b, job), run(a, job)]);
   assert.equal(most, 1, 'one call at a time across limiters');
   starts.sort((x, y) => x - y);
   for (let i = 1; i < starts.length; i += 1) assert.ok(starts[i]! - starts[i - 1]! >= 140, `calls are gapMs apart (${starts[i]! - starts[i - 1]!} ms)`);
-  b.pauseUntil(Date.now() + 300);
+  b.pauseUntil(Date.now() + 600, 'x-image');
   const t0 = Date.now();
-  await a.run(async () => undefined);
-  assert.ok(Date.now() - t0 >= 280, 'a pause set by one limiter holds the others');
+  await run(a, async () => undefined, ['x-account']);
+  await run(a, async () => undefined, ['y-account', 'y-image']);
+  assert.ok(Date.now() - t0 < 500, 'an image pause holds no text call and no other provider');
+  await run(a, async () => undefined);
+  assert.ok(Date.now() - t0 >= 580, 'a pause set by one limiter holds the same calls of the others');
+  // A lock whose owner is gone is taken over. An empty new lock is not.
+  const lock = path.join(dir, 'slot-0.lock');
+  const gone = spawnSync(process.execPath, ['-e', '']).pid;
+  fs.writeFileSync(lock, String(gone));
+  await run(a, async () => assert.equal(fs.readFileSync(lock, 'utf8'), String(process.pid), 'the lock has the new owner'));
+  assert.deepEqual(fs.readdirSync(dir).filter((f) => f.startsWith('slot-')), [], 'the slot is free again');
+  fs.writeFileSync(lock, '');
+  let entered = false;
+  const waiting = run(a, async () => { entered = true; });
+  await new Promise((r) => setTimeout(r, 250));
+  assert.equal(entered, false, 'a lock with no pid yet is not taken');
+  fs.rmSync(lock);
+  await waiting;
 
   fs.rmSync(root, { recursive: true, force: true });
   console.log('check:safety: ok');

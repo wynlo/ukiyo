@@ -232,6 +232,12 @@ export function createCodexProvider(options: CodexOptions): ImageProvider {
     genOptions.log?.(`codex ${args.slice(0, 6).join(' ')} … (${prompt.length} chars${images.length ? `, ${images.length} image${images.length === 1 ? '' : 's'}` : ''})`);
     let stdout = '';
     let stderr = '';
+    const threadOf = () => parseEvents(stdout).find((event) => event.type === 'thread.started' && event.thread_id)?.thread_id;
+    /** The newest image this run made, in its own session folder, or anywhere when there is no session id. */
+    const newestImage = (threadId: string | undefined): string | undefined => {
+      const pool = listPngs(threadId ? path.join(generatedImagesDir(), threadId) : generatedImagesDir());
+      return pool.filter((e) => !before.has(e.file) && e.mtime >= started).sort((a, b) => b.mtime - a.mtime)[0]?.file;
+    };
     try {
       /*
        * `input` writes the prompt and closes stdin. An inherited pipe never
@@ -241,6 +247,10 @@ export function createCodexProvider(options: CodexOptions): ImageProvider {
       const result = await execa('codex', args, { cwd: options.cwd, timeout: options.timeoutMs, reject: false, input: prompt, env: { ...process.env, NO_COLOR: '1' } });
       stdout = result.stdout ?? '';
       stderr = result.stderr ?? '';
+      // Codex can meet a limit, retry and still finish the image. An image that was made is used.
+      const own = threadOf();
+      const made = own && !result.timedOut ? newestImage(own) : undefined;
+      if (made) return { file: made, transcript: `${stdout}\n${stderr}`.trim() };
       const events = parseEvents(stdout);
       const failures = events
         .filter((event) => event.type === 'error' || event.type === 'turn.failed')
@@ -265,14 +275,9 @@ export function createCodexProvider(options: CodexOptions): ImageProvider {
      * can run Codex at the same time, and "the newest image anywhere" would
      * then hand one run the other's picture.
      */
-    const threadId = parseEvents(stdout).find((event) => event.type === 'thread.started' && event.thread_id)?.thread_id;
-    const sessionDir = threadId ? path.join(generatedImagesDir(), threadId) : null;
-    const pool = sessionDir && fs.existsSync(sessionDir) ? listPngs(sessionDir) : threadId ? [] : listPngs(generatedImagesDir());
+    const threadId = threadOf();
     if (!threadId) genOptions.log?.('codex reported no session id; falling back to the newest image, which is unsafe when two runs overlap');
-    const created = pool
-      .filter((e) => !before.has(e.file) && e.mtime >= started)
-      .sort((a, b) => b.mtime - a.mtime);
-    const newest = created[0];
+    const newest = newestImage(threadId);
     if (!newest) {
       const said = parseEvents(stdout)
         .filter((event) => event.item?.type === 'agent_message')
@@ -285,7 +290,7 @@ export function createCodexProvider(options: CodexOptions): ImageProvider {
       const tail = stderr.trim().split('\n').filter((line) => !line.includes('codex_models_manager')).slice(-4).join('\n');
       throw new Error(`codex produced no image. Agent said: ${said || '(nothing)'} ${tail}`.trim());
     }
-    return { file: newest.file, transcript: `${stdout}\n${stderr}`.trim() };
+    return { file: newest, transcript: `${stdout}\n${stderr}`.trim() };
   };
 
   /** A text answer about an image: the agent's last message. */

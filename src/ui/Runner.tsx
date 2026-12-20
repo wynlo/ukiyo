@@ -1,4 +1,4 @@
-import { Box, Text, useApp } from 'ink';
+import { Box, Text } from 'ink';
 import Spinner from 'ink-spinner';
 import { useEffect, useState } from 'react';
 import type { Emit, PipelineEvent } from '../pipeline.js';
@@ -14,9 +14,9 @@ export type RunnerProps = {
 /**
  * Runs a pipeline task and shows one row per (target, step): a spinner while
  * it runs, then the outcome. Warnings and provider chatter go to a log tail.
+ * The caller closes the app: the dashboard stays open after a task.
  */
 export function Runner({ title, task, onFinish }: RunnerProps) {
-  const { exit } = useApp();
   const [rows, setRows] = useState<Row[]>([]);
   const [log, setLog] = useState<string[]>([]);
   const [finished, setFinished] = useState<null | { failed: boolean }>(null);
@@ -75,7 +75,6 @@ export function Runner({ title, task, onFinish }: RunnerProps) {
       .finally(() => {
         setFinished({ failed });
         onFinish?.(failed);
-        setTimeout(() => exit(), 50);
       });
   }, []);
 

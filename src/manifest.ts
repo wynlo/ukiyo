@@ -512,6 +512,15 @@ export function loadManifest(manifestPath: string): Manifest {
     }
   }
   for (const target of parsed.data) {
+    const count = target.compose === 'sheet' ? target.assets.length : target.compose === 'parts' ? target.parts.length : undefined;
+    const names = target.compose === 'sheet' || target.compose === 'parts' ? target.names : undefined;
+    if (names && names.length !== count) throw new Error(`Target "${target.target}": "names" has ${names.length} entries for ${count} ${target.compose === 'sheet' ? 'assets' : 'parts'}`);
+    if (target.compose === 'split' || target.compose === 'puppet') continue;
+    // Each output is a file, so two outputs with one name overwrite each other.
+    const twice = assetNames(target).find((name, i, all) => all.indexOf(name) !== i);
+    if (twice) throw new Error(`Target "${target.target}": output "${twice}" is named twice. ${target.compose === 'sheet' || target.compose === 'parts' ? 'Set "names" to give each one its own name.' : 'Give each one its own name.'}`);
+  }
+  for (const target of parsed.data) {
     if (target.compose !== 'split') continue;
     const [name, asset] = target.base.split('/') as [string, string];
     const owner = parsed.data.find((t) => t.target === name);

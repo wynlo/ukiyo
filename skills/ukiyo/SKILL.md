@@ -244,11 +244,12 @@ When the user approves or rejects on the page, `meta.json` is updated. For a
 rejection with a note:
 
 - Wrong subject or detail: edit the subject or add `notes` on the target, then
-  `ukiyo redo <target> <asset>` and `ukiyo gen <target> --force` for singles,
+  `ukiyo gen <target> --force` for singles,
   or `ukiyo edit <target> <asset> "<instruction>"` for one asset on a sheet.
 - Wrong pose in a strip: `ukiyo animate <target> --force`.
 - Bad cut: adjust `cutout.threshold` or `cutout.mergeGap`, then
-  `ukiyo cut <target> --force`.
+  `ukiyo cut <target> --force`. Approved art whose final changes goes back to
+  `pending`.
 - Bad layer: `ukiyo redo <target> <id>`, then `ukiyo gen <target>`, `cut`,
   `final`. Check the Combinations tab after every layer batch.
 
