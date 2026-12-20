@@ -260,8 +260,7 @@ program
 withRefFlags(
   program
     .command('gen [targets...]')
-    .description('generate raw images for targets that have none')
-    .option('--all', 'every target (default when none given)')
+    .description('generate raw images for targets that have none (every target when none are named)')
     .option('--force', 'regenerate even when raw.png exists')
     .option('--allow-small', 'generate also when one image cannot give each frame its drawn size (see `ukiyo size`)'),
 ).action((targets: string[], opts: RefFlags & { force?: boolean; allowSmall?: boolean }) => runInk('gen', pipelineTask((p) => p.gen(names(targets), opts.force), { refs: refRequest(opts), allowSmall: opts.allowSmall })).catch(fail));

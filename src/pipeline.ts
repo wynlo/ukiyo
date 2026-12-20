@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import sharp from 'sharp';
 import type { ResolvedConfig } from './config.js';
 import { assetNames, drawnFloor, type Manifest, type Target } from './manifest.js';
@@ -18,7 +19,7 @@ import { colorDistance, estimateBackground, parseHex, readRaster, toSharp, write
 import { reviewAssets } from './review/apply.js';
 import { contactSheet, type SheetEntry } from './ops/sheet.js';
 import { composeEditPrompt, composeLayerPrompt, composePrompt, composeFacePrompt, composePuppetPrompt, composeSplitPrompt, defaultSize, framePoseInstruction } from './prompt/compose.js';
-import { assignSoftEdges, band, jointCap, moveIslands, moveThinStrips, blendFill, clear, cutToFinal, dilate, emptyRaster, masked, newPixels, opaqueOutside, rebuildError, resampleEdit, selectPiece } from './ops/split.js';
+import { assignSoftEdges, band, jointCap, moveIslands, moveThinStrips, blendFill, clear, cutToFinal, dilate, masked, newPixels, opaqueOutside, rebuildError, resampleEdit, selectPiece } from './ops/split.js';
 import { bodyCore, bodyDrift } from './ops/body.js';
 import { limbTraits, matchLimbs } from './ops/limbs.js';
 import { bendRaster } from './ops/bend.js';
@@ -56,8 +57,6 @@ export type Pipeline = ReturnType<typeof createPipeline>;
 
 /** One asset `ukiyo plan` looked at. */
 export type PlanRow = { target: string; asset: string; score: number; threshold: number; action: string; trigger?: string; pieces?: string[]; dropped?: string[]; plan?: { pieces: unknown[]; existing: unknown[] }; effects?: string };
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * The part of a layer target's prompt for one asset. A layer prompt holds one `## <asset>` section
@@ -2441,15 +2440,15 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     for (const target of pick(names)) {
       const outputs = assetNames(target);
       const stage = outputs.every((n) => fs.existsSync(stagePath(config, target.target, 'final', n))) ? 'final' : 'cut';
-      const files = outputs.map((n) => stagePath(config, target.target, stage, n)).filter((f) => fs.existsSync(f));
-      if (files.length === 0) {
+      const found = outputs.map((name) => ({ name, file: stagePath(config, target.target, stage, name) })).filter((f) => fs.existsSync(f.file));
+      if (found.length === 0) {
         emit({ type: 'skip', step: 'sheet', target: target.target, message: 'nothing cut yet' });
         continue;
       }
       const entries: SheetEntry[] = [];
-      for (let i = 0; i < files.length; i += 1) {
-        const m = await sharp(files[i]!).metadata();
-        entries.push({ name: outputs[i]!, file: files[i]!, width: m.width ?? 0, height: m.height ?? 0 });
+      for (const { name, file } of found) {
+        const m = await sharp(file).metadata();
+        entries.push({ name, file, width: m.width ?? 0, height: m.height ?? 0 });
       }
       const file = path.join(targetDir(config, target.target), 'sheet.png');
       await contactSheet(entries, file, config.styleGuide.canvas.backgroundColor);

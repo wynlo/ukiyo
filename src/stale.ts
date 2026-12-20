@@ -8,6 +8,7 @@ import path from 'node:path';
 import type { ResolvedConfig } from './config.js';
 import { assetNames, type Manifest } from './manifest.js';
 import { stagePath } from './meta.js';
+import { pngSize } from './ops/aspect.js';
 import { shipScaleOf, shipSide } from './ops/pack.js';
 
 export type StaleFrame = {
@@ -19,18 +20,6 @@ export type StaleFrame = {
   shipped: { w: number; h: number };
   final: { w: number; h: number };
 };
-
-/** Width and height from a PNG header, without decoding the image. */
-export function pngSize(file: string): { w: number; h: number } | null {
-  const fd = fs.openSync(file, 'r');
-  try {
-    const head = Buffer.alloc(24);
-    if (fs.readSync(fd, head, 0, 24, 0) < 24 || head.readUInt32BE(12) !== 0x49484452) return null;
-    return { w: head.readUInt32BE(16), h: head.readUInt32BE(20) };
-  } finally {
-    fs.closeSync(fd);
-  }
-}
 
 /** Every shipped frame whose current final differs in size from it, or is newer than its atlas. */
 export function staleFrames(config: ResolvedConfig, manifest: Manifest): StaleFrame[] {
@@ -63,7 +52,7 @@ export function staleFrames(config: ResolvedConfig, manifest: Manifest): StaleFr
       const shipped = data.sourceSize ?? { w: data.frame?.w ?? 0, h: data.frame?.h ?? 0 };
       const made = pngSize(final.file);
       if (!made) continue;
-      const size = factor === 1 ? made : { w: shipSide(made.w, factor), h: shipSide(made.h, factor) };
+      const size = factor === 1 ? { w: made.width, h: made.height } : { w: shipSide(made.width, factor), h: shipSide(made.height, factor) };
       const atlas = file.slice(0, -'.json'.length);
       // A split part is resampled on its base's px grid (`resampleInputs`), so each side may round 1 px apart.
       const slack = factor !== 1 && data.part ? 1 : 0;

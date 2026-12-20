@@ -1,8 +1,8 @@
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
+import { fileSha } from './approved.js';
 import type { ResolvedConfig } from './config.js';
 import { assetNames, type Manifest, type ReferenceEntry, type Target } from './manifest.js';
 import { readMeta, rawPath, refPath, stagePath, type AssetMeta, type Box, type ReferenceRecord, type ReferenceRole, type ReferenceSource, type ReviewStatus } from './meta.js';
@@ -83,8 +83,11 @@ function entryOf(entry: ReferenceEntry): { ref: string; role?: ReferenceRole } {
   return typeof entry === 'string' ? { ref: entry } : entry;
 }
 
-export function fileHash(file: string): string {
-  return createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 16);
+/** `fileSha` of a file that must exist. */
+function hashOf(file: string): string {
+  const sha = fileSha(file);
+  if (!sha) throw new Error(`Reference image not found: ${file}`);
+  return sha;
 }
 
 type Candidate = { id?: string; file: string; source: ReferenceSource; role?: ReferenceRole; status?: ReviewStatus; owner?: Target; asset?: string; meta?: AssetMeta; locked?: boolean };
@@ -231,7 +234,7 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
     role: role ?? roleOf(c, current),
     source: c.source,
     status: c.status,
-    sha256: fileHash(c.file),
+    sha256: hashOf(c.file),
     framing: settings.framing ? framingOf(c) : undefined,
   });
 
@@ -271,7 +274,7 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
     }
 
     const input = options.input
-      ? ({ n: 1, id: options.input.id, path: path.relative(config.root, options.input.file), file: options.input.file, role: 'input', source: 'edit', sha256: fs.existsSync(options.input.file) ? fileHash(options.input.file) : '' } satisfies ResolvedReference)
+      ? ({ n: 1, id: options.input.id, path: path.relative(config.root, options.input.file), file: options.input.file, role: 'input', source: 'edit', sha256: fileSha(options.input.file) ?? '' } satisfies ResolvedReference)
       : undefined;
     const room = settings.maxImages - (input ? 1 : 0);
     const base = request.max ?? current.maxReferences ?? settings.max;
@@ -295,7 +298,7 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
         dropped.push({ ref: label, reason: 'the input image of this edit' });
         continue;
       }
-      const hash = fileHash(c.file);
+      const hash = hashOf(c.file);
       if (seen.has(path.resolve(c.file)) || seen.has(hash)) {
         dropped.push({ ref: label, reason: 'same image as an earlier reference' });
         continue;

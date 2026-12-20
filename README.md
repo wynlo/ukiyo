@@ -343,7 +343,7 @@ npm run typecheck
 npm run build
 npm run fixtures   # fake project in fixtures/out
 npm run showcase   # renders the example images in docs/examples/
-npm run check:proof   # one of the check:* scripts in package.json
+npm run check      # every check:* script in package.json
 ```
 
 ## Troubleshooting

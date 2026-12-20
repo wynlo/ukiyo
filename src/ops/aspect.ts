@@ -83,8 +83,11 @@ export function pngSize(file: string): { width: number; height: number } | null 
   try {
     const fd = fs.openSync(file, 'r');
     const header = Buffer.alloc(24);
-    fs.readSync(fd, header, 0, 24, 0);
-    fs.closeSync(fd);
+    try {
+      fs.readSync(fd, header, 0, 24, 0);
+    } finally {
+      fs.closeSync(fd);
+    }
     if (header.toString('ascii', 12, 16) !== 'IHDR') return null;
     return { width: header.readUInt32BE(16), height: header.readUInt32BE(20) };
   } catch {

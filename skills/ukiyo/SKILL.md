@@ -114,7 +114,7 @@ the schema. Rules:
 
 ```bash
 ukiyo size --all      # px per frame from one image, against drawn x 3
-ukiyo gen --all
+ukiyo gen             # every target; name targets to limit it
 ```
 
 `gen` does not generate a target whose frames cannot reach `drawn` x 3. The

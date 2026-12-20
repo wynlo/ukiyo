@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 /**
  * One rate limit for every ukiyo process on the machine. Several sessions
@@ -20,8 +21,6 @@ import path from 'node:path';
  *   image limit does not hold text calls, or calls to another provider.
  */
 export type LimiterOptions = { concurrency: number; gapMs: number; dir?: string; pollMs?: number };
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 function alive(pid: number): boolean {
   if (!Number.isInteger(pid) || pid <= 0) return false;

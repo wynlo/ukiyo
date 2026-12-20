@@ -3,7 +3,6 @@ import path from 'node:path';
 import { cacheBase, projectKey } from './backup.js';
 import type { ResolvedConfig } from './config.js';
 import { assetNames, type Manifest, type Target } from './manifest.js';
-import { targetDir } from './meta.js';
 
 /**
  * `ukiyo prune`: finds output files that the manifest no longer uses and
