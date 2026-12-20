@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
+import { poseAt, type MotionClip, type Pose } from '../src/motion/pose.js';
 
 const root = path.resolve('examples');
 const outDir = path.resolve('docs/examples');
@@ -49,20 +50,7 @@ interface Part {
   z: number;
   role?: string;
   rig?: { lag?: number; stagger?: number; rest?: Motion; use?: Motion; gust?: Motion };
-  animations?: Record<string, Clip>;
-}
-interface Clip {
-  durationMs: number;
-  loop: boolean;
-  keys: Record<string, Key[]>;
-}
-interface Key {
-  t: number;
-  a?: number;
-  dx?: number;
-  dy?: number;
-  sx?: number;
-  sy?: number;
+  animations?: Record<string, MotionClip>;
 }
 interface Motion {
   kind: string;
@@ -83,7 +71,7 @@ interface Prop {
   /** Characters move at their real size: their bones already swing far. */
   boost: number;
   /** Keyframed clips of a rigged character, from its root part. */
-  clips?: Record<string, Clip>;
+  clips?: Record<string, MotionClip>;
   pieces: Piece[];
   box: { x: number; y: number; w: number; h: number };
 }
@@ -138,16 +126,7 @@ const seed = (s: string) => {
   return ((h >>> 0) % 10000) / 10000;
 };
 
-/** A piece's pose, relative to its rest frame. Angles in degrees, offsets in native px. */
-interface Pose {
-  a: number;
-  dx: number;
-  dy: number;
-  sx: number;
-  sy: number;
-  light: number;
-}
-const still: Pose = { a: 0, dx: 0, dy: 0, sx: 1, sy: 1, light: 0 };
+const still: Pose = { a: 0, dx: 0, dy: 0, sx: 1, sy: 1, glow: 0 };
 
 /** When the gust reaches a prop and when the prop is used, in ms from the loop start. */
 interface Cue {
@@ -192,33 +171,16 @@ function apply(pose: Pose, m: Motion, t: number, r: number, boost: number, loop:
     case 'glow':
     case 'shimmer':
     case 'flicker':
-      pose.light += (amount / boost) * 1.5 * (0.5 + 0.5 * Math.sin(phase));
+      pose.glow += (amount / boost) * 1.5 * (0.5 + 0.5 * Math.sin(phase));
       break;
   }
 }
 
-/** A clip's pose of one part at clip time t, eased between keys; null when the clip does not key the part. */
-function sampleClip(clip: Clip, part: string, t: number): Pose | null {
-  const keys = clip.keys[part];
-  if (!keys?.length) return null;
-  const sorted = [...keys].sort((a, b) => a.t - b.t);
-  const at = (k: Key): Pose => ({ a: k.a ?? 0, dx: k.dx ?? 0, dy: k.dy ?? 0, sx: k.sx ?? 1, sy: k.sy ?? 1, light: 0 });
-  if (t <= sorted[0]!.t) return at(sorted[0]!);
-  for (let i = 0; i < sorted.length - 1; i += 1) {
-    const k0 = sorted[i]!;
-    const k1 = sorted[i + 1]!;
-    if (t > k1.t) continue;
-    const u = (t - k0.t) / Math.max(1, k1.t - k0.t);
-    const e = u * u * (3 - 2 * u);
-    const p0 = at(k0);
-    const p1 = at(k1);
-    return { a: p0.a + (p1.a - p0.a) * e, dx: p0.dx + (p1.dx - p0.dx) * e, dy: p0.dy + (p1.dy - p0.dy) * e, sx: p0.sx + (p1.sx - p0.sx) * e, sy: p0.sy + (p1.sy - p0.sy) * e, light: 0 };
-  }
-  return at(sorted.at(-1)!);
-}
+/** A clip's pose of one part at clip time t. Null when the clip does not key the part. */
+const sampleClip = (clip: MotionClip, part: string, t: number): Pose | null => (clip.keys[part]?.length ? poseAt(clip, part, t) : null);
 
 /** A rigged character's clip pose: `attack` while it plays after the use cue, else `idle` on a loop. */
-function clipPose(clips: Record<string, Clip>, part: string, t: number, cue: Cue): Pose | null {
+function clipPose(clips: Record<string, MotionClip>, part: string, t: number, cue: Cue): Pose | null {
   const attack = clips.attack;
   if (attack && t >= cue.use && t <= cue.use + attack.durationMs) {
     const posed = sampleClip(attack, part, t - cue.use);
@@ -229,7 +191,7 @@ function clipPose(clips: Record<string, Clip>, part: string, t: number, cue: Cue
 }
 
 /** The pose of a piece at loop time t, before its parent's turn. */
-function pose(p: Piece, t: number, cue: Cue, depth: number, sibling: number, boost: number, clips?: Record<string, Clip>): Pose {
+function pose(p: Piece, t: number, cue: Cue, depth: number, sibling: number, boost: number, clips?: Record<string, MotionClip>): Pose {
   const keyed = clips ? clipPose(clips, p.name, t, cue) : null;
   if (keyed) return keyed;
   const rig = p.part.rig;
@@ -295,8 +257,8 @@ async function assemble(prop: Prop, t: number | null, cue: Cue = { gust: 0, use:
   for (const p of prop.pieces) {
     const w = place(p);
     const j = p.part.joint ?? { x: p.w / 2, y: p.h / 2 };
-    const { sx, sy, light } = w.pose;
-    if (Math.abs(w.a) < 0.01 && Math.abs(sy - 1) < 0.002 && Math.abs(sx - 1) < 0.002 && light < 0.005) {
+    const { sx, sy, glow } = w.pose;
+    if (Math.abs(w.a) < 0.01 && Math.abs(sy - 1) < 0.002 && Math.abs(sx - 1) < 0.002 && glow < 0.005) {
       layers.push({
         input: p.file,
         left: Math.round(w.jx - j.x - prop.box.x + margin) + off,
@@ -317,7 +279,7 @@ async function assemble(prop: Prop, t: number | null, cue: Cue = { gust: 0, use:
       jy = j.y * sy;
       img = sharp(await img.resize(w0, h, { fit: 'fill' }).png().toBuffer());
     }
-    if (light >= 0.005) img = sharp(await img.modulate({ brightness: 1 + light }).png().toBuffer());
+    if (glow >= 0.005) img = sharp(await img.modulate({ brightness: 1 + glow }).png().toBuffer());
     // Pad so the joint is the centre, then turn about the centre.
     const R = Math.ceil(Math.max(Math.hypot(jx, jy), Math.hypot(w0 - jx, jy), Math.hypot(jx, h - jy), Math.hypot(w0 - jx, h - jy))) + 1;
     const padded = await img
