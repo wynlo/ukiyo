@@ -156,6 +156,8 @@ export function composeEdgePrompt(config: ResolvedConfig, target: TilesetTarget)
     background: target.background ?? (config.cutout.mode === 'chroma' ? config.cutout.chroma : config.styleGuide.canvas.backgroundColor),
     edge: target.edge?.trim(),
     side: target.view === 'side',
+    front: target.view === 'front',
+    flat: target.view === 'top-down',
   });
 }
 

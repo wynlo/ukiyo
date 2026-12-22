@@ -3,6 +3,7 @@ import { headOf, MOTION_PRESETS } from './ops/motion.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { faceNames } from './ops/front.js';
 import { BLOCK, TILE_NAMES } from './ops/tileset.js';
 
 const nameSchema = z
@@ -202,7 +203,7 @@ export const targetSchema = z.discriminatedUnion('compose', [
   z.object({
     ...base,
     compose: z.literal('tileset'),
-    view: z.enum(['top-down', 'side', 'isometric']).default('top-down'),
+    view: z.enum(['top-down', 'front', 'side', 'isometric']).default('top-down'),
     /** The texture on the set corners of a tile (`<target>/<asset>`). On a side view, the solid ground. */
     upper: assetRef.optional(),
     /** The texture on the other corners. Not on a side view: they are empty. */
@@ -210,6 +211,10 @@ export const targetSchema = z.discriminatedUnion('compose', [
     /** What the model draws where the two meet. Without it nothing is generated. */
     edge: z.string().min(1).optional(),
     shape: z.enum(['round', 'square']).default('round'),
+    /** `front`: the texture on the front of the raised area. */
+    face: assetRef.optional(),
+    /** `front`: how tall the face is, in tiles. */
+    height: z.number().min(0.2).max(6).default(0.4),
     /** `isometric`: the top-down tileset to project (its target name). */
     source: nameSchema.optional(),
     /** `isometric`: a texture for the sides of one more tile, `block`, raised by `depth`. */
@@ -531,7 +536,7 @@ export function isTileArt(target: Target): target is TextureTarget | TilesetTarg
 
 /** The targets a tileset is made from: its textures, or the top-down tileset and the side texture of an isometric one. */
 export function tileSources(target: TilesetTarget): string[] {
-  return [...(target.source ? [target.source] : []), ...[target.upper, target.lower, target.side].flatMap((ref) => (ref ? [splitRef(ref)[0]] : []))];
+  return [...(target.source ? [target.source] : []), ...[target.upper, target.lower, target.face, target.side].flatMap((ref) => (ref ? [splitRef(ref)[0]] : []))];
 }
 
 /** The target and the asset of a `<target>/<asset>` reference. */
@@ -584,7 +589,7 @@ export function assetNames(target: Target): string[] {
     case 'puppet':
       return ['body', ...target.limbs.map((limb) => limb.id), ...target.faces.map((face) => face.id)];
     case 'tileset':
-      return [...TILE_NAMES, ...(target.side ? [BLOCK] : [])];
+      return [...TILE_NAMES, ...(target.view === 'front' ? faceNames(target.height) : []), ...(target.side ? [BLOCK] : [])];
     case 'single':
     case 'backdrop':
     case 'texture':
@@ -604,24 +609,26 @@ function checkTilesets(manifest: Manifest): void {
     }
     if (target.compose !== 'tileset') continue;
     const head = `Tileset target "${target.target}"`;
-    const need = (field: 'upper' | 'lower' | 'source') => {
+    const need = (field: 'upper' | 'lower' | 'face' | 'source') => {
       if (!target[field]) throw new Error(`${head}: view "${target.view}" needs "${field}"`);
     };
-    const refuse = (...fields: ('upper' | 'lower' | 'edge' | 'source' | 'side')[]) => {
+    const refuse = (...fields: ('upper' | 'lower' | 'face' | 'edge' | 'source' | 'side')[]) => {
       for (const field of fields) if (target[field]) throw new Error(`${head}: view "${target.view}" does not take "${field}"`);
     };
     if (target.drawn !== undefined) throw new Error(`${head}: remove "drawn". Set it on the textures.`);
     if (target.tint) throw new Error(`${head}: remove "tint". A tint colours both materials.`);
     if (target.view === 'isometric') {
       need('source');
-      refuse('upper', 'lower', 'edge');
+      refuse('upper', 'lower', 'face', 'edge');
     } else {
       need('upper');
       refuse('source', 'side');
       if (target.view === 'side') refuse('lower');
       else need('lower');
+      if (target.view === 'front') need('face');
+      else refuse('face');
     }
-    for (const field of ['source', 'upper', 'lower', 'side'] as const) {
+    for (const field of ['source', 'upper', 'lower', 'face', 'side'] as const) {
       const ref = target[field];
       if (!ref) continue;
       const owner = manifest[at.get(ref.split('/')[0]!) ?? -1];

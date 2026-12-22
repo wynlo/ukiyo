@@ -25,6 +25,7 @@ import { assetNames, loadManifest } from '../src/manifest.js';
 import { readMeta, stagePath } from '../src/meta.js';
 import { parseHex, readRaster, type Raster } from '../src/ops/raster.js';
 import { edgeStep, emptyRaster, makeSeamless, SEAM_LIMIT } from '../src/ops/texture.js';
+import { faceNames, faceRows, FRONT, frontRegions } from '../src/ops/front.js';
 import { alignEdges, bleedIso, crossings, cutTiles, drawMap, inside, isoRegions, lockEdges, maskAt, TILE_NAMES } from '../src/ops/tileset.js';
 import { EXTRUDE } from '../src/ops/tilesheet.js';
 import { createPipeline, type PipelineEvent } from '../src/pipeline.js';
@@ -95,6 +96,8 @@ const manifest: object[] = [
   { ...tile, target: 'plain', compose: 'tileset', upper: 'grass/grass', lower: 'path/path', shape: 'square' },
   { ...tile, target: 'cliff', compose: 'tileset', view: 'side', upper: 'soil/soil', edge: 'grass on the top' },
   { ...tile, target: 'grass-path-iso', compose: 'tileset', view: 'isometric', source: 'grass-path', side: 'soil/soil', depth: 0.5, width: 2 },
+  { ...tile, target: 'terrace', compose: 'tileset', view: 'front', upper: 'grass/grass', lower: 'path/path', face: 'soil/soil', edge: 'tufts' },
+  { ...tile, target: 'house', compose: 'tileset', view: 'front', upper: 'grass/grass', lower: 'path/path', face: 'soil/soil', height: 1.75, shape: 'square', edge: 'a ridge' },
 ];
 const configFile = path.join(root, 'ukiyo.json');
 const manifestFile = path.join(root, 'art/manifest.json');
@@ -180,7 +183,7 @@ const mismatches = (tiles: Raster[]): number => {
   }
   return count;
 };
-await pipeline.gen(['grass-path', 'cliff']);
+await pipeline.gen(['grass-path', 'cliff', 'terrace', 'house']);
 await pipeline.finalize();
 noErrors('tilesets');
 const tilesOf = async (target: string) => Promise.all(TILE_NAMES.map((name) => final(target, name)));
@@ -220,6 +223,34 @@ assert.ok(cliff[0]!.data.every((v, i) => i % 4 !== 3 || v === 0), 'the empty til
 assert.equal(cliff[12]!.data[3], 0, 'air above the ground');
 assert.equal(cliff[12]!.data.at(-1), 255, 'ground below');
 
+// The front view.
+const terrace = await tilesOf('terrace');
+assert.equal(mismatches(terrace), 0, 'front: every edge has one version');
+assert.deepEqual(terrace[15]!.data, (await final('grass')).data, 'front: the full tile is the texture');
+assert.deepEqual(terrace[0]!.data, (await final('path')).data, 'front: the empty tile is the ground');
+assert.deepEqual(faceNames(0.4), [], 'a low face is in the corner tiles');
+assert.deepEqual([faceRows(0.5), faceRows(1.5), faceRows(1.75)], [0, 1, 2]);
+const count = (mask: number, region: number, height: number) => frontRegions(mask, 128, height, 'square').filter((r) => r === region).length;
+assert.equal(count(3, FRONT.face, 0.25), 128 * 32, 'the face is below the raised area');
+assert.equal(count(12, FRONT.face, 0.25), 0, 'no face at the back');
+assert.equal(count(5, FRONT.face, 0.25), 0, 'no face at the sides');
+const house = await tilesOf('house');
+for (const side of ['left', 'right'] as const) {
+  for (const [a, b] of [[0, 1], [1, 0]] as const) {
+    const [p, q] = ENDS[side];
+    assert.equal(new Set(house.flatMap((image, mask) => (Boolean(mask & p) === Boolean(a) && Boolean(mask & q) === Boolean(b) ? [line(image, side)] : []))).size, 1, 'a tall face: the upright edges have one version');
+  }
+}
+const front = await final('soil');
+assert.ok(line(house[3]!, 'bottom') === line(front, 'bottom'), 'the corner tile ends on the last row of the face texture');
+const pieces = Object.fromEntries(await Promise.all(faceNames(1.75).map(async (name) => [name, await final('house', name)] as const)));
+assert.ok(line(pieces['face-1-middle']!, 'top') === line(front, 'top'), 'the face tile starts on the first row of it');
+assert.ok(line(pieces['face-1-middle']!, 'left') === line(pieces['face-1-right']!, 'left'), 'the right end continues the middle');
+assert.ok(line(pieces['face-1-middle']!, 'right') === line(pieces['face-1-left']!, 'right'), 'the left end continues the middle');
+const alphaAt = (image: Raster, x: number, y: number) => image.data[(y * image.width + x) * 4 + 3];
+assert.deepEqual([alphaAt(pieces['face-1-left']!, 20, 64), alphaAt(pieces['face-1-left']!, 100, 64)], [0, 255]);
+assert.deepEqual([alphaAt(pieces['face-2-middle']!, 64, 20), alphaAt(pieces['face-2-middle']!, 64, 40)], [255, 0], 'the last row ends at the height');
+
 // 5. The isometric view.
 for (const [width, depth] of [[128, 0], [64, 32], [20, 6]] as const) {
   const regions = isoRegions(width, depth, false);
@@ -255,7 +286,7 @@ assert.match(messages('error', 'grass-path')[0] ?? '', /grass cannot ship/, 'a t
 // 8. Reviews.
 assert.throws(() => reviewAssets(config, targets, { target: 'grass-path', assets: ['03'], status: 'rejected' }), /review all of its tiles together/);
 const proof = await makeProof([{ config, manifest: targets }], {});
-assert.deepEqual(proof.proof!.items.map((item) => [item.kind, item.target]).sort(), [['tiles', 'cliff'], ['tiles', 'grass'], ['tiles', 'grass-path-iso'], ['tiles', 'path'], ['tiles', 'plain'], ['tiles', 'soil']], 'one number for each');
+assert.deepEqual(proof.proof!.items.map((item) => [item.kind, item.target]).sort(), [['tiles', 'cliff'], ['tiles', 'grass'], ['tiles', 'grass-path-iso'], ['tiles', 'house'], ['tiles', 'path'], ['tiles', 'plain'], ['tiles', 'soil'], ['tiles', 'terrace']], 'one number for each');
 assert.ok(proof.proof!.files.includes('tiles-1.png'));
 
 // 6. The packed files.
@@ -264,7 +295,7 @@ events = [];
 await pipeline.pack();
 noErrors('pack');
 const readJson = (file: string) => JSON.parse(fs.readFileSync(path.join(config.atlasDir, file), 'utf8'));
-for (const name of ['grass-path', 'cliff', 'grass-path-iso', 'plain']) {
+for (const name of ['grass-path', 'cliff', 'grass-path-iso', 'plain', 'terrace', 'house']) {
   const sheet = await readRaster(path.join(config.atlasDir, `${name}.png`));
   const json = readJson(`${name}.json`);
   const tsj = readJson(`${name}.tsj`);
@@ -295,6 +326,10 @@ for (const name of ['grass-path', 'cliff', 'grass-path-iso', 'plain']) {
 }
 assert.equal(readJson('grass-path-iso.tsj').tilecount, 17);
 assert.equal(readJson('grass-path-iso.json').meta.tileset.block, 'grass-path-iso/block');
+assert.equal(readJson('house.tsj').tilecount, 22);
+assert.equal(readJson('house.json').meta.tileset.height, 1.75);
+assert.deepEqual(readJson('house.json').meta.tileset.faces[1], { left: 'house/face-2-left', middle: 'house/face-2-middle', right: 'house/face-2-right' });
+assert.deepEqual(readJson('terrace.json').meta.tileset.faces, []);
 assert.equal(readJson('grass.json').frames.grass.frame.w, 128);
 assert.ok(pipeline.status().every((row) => row.packed === 'done' && row.stale.length === 0), 'status shows every target as packed');
 
@@ -357,6 +392,8 @@ const refused = (change: object[], pattern: RegExp) => {
 const [grass, sand] = manifest as [object, object];
 refused([grass, { ...tile, target: 'a', compose: 'tileset', upper: 'grass/grass' }], /needs "lower"/);
 refused([grass, sand, { ...tile, target: 'a', compose: 'tileset', view: 'side', upper: 'grass/grass', lower: 'path/path' }], /does not take "lower"/);
+refused([grass, { ...tile, target: 'a', compose: 'tileset', view: 'front', upper: 'grass/grass', lower: 'grass/grass' }], /needs "face"/);
+refused([grass, { ...tile, target: 'a', compose: 'tileset', upper: 'grass/grass', lower: 'grass/grass', face: 'grass/grass' }], /does not take "face"/);
 refused([grass, { ...tile, target: 'a', compose: 'tileset', view: 'isometric', source: 'grass' }], /must name a top-down tileset/);
 refused([{ ...tile, target: 'a', compose: 'tileset', view: 'side', upper: 'grass/grass' }, grass], /must come after/);
 refused([grass, { ...tile, target: 'a', compose: 'split', base: 'grass/grass', subject: 'x', pieces: [{ id: 'p', polygon: [[0, 0], [1, 0], [1, 1]], joint: [0, 0] }] }], /is a texture output/);

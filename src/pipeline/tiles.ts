@@ -5,6 +5,7 @@ import { assetNames, drawnFloor, splitRef, tileSources, type TextureTarget, type
 import { rawPath, readMeta, stagePath, targetDir, type TargetMeta } from '../meta.js';
 import { readRaster, toSharp, writePng, type Raster } from '../ops/raster.js';
 import { applyRepair, makeSeamless, repairInput, resizeWrapped, SEAM_LIMIT } from '../ops/texture.js';
+import { applyFrontEdge, drawFaceTiles, drawFrontMap, faceAtFoot, faceNames, frontMapRegions } from '../ops/front.js';
 import { alignEdges, applyEdge, BLOCK, cutTiles, drawMap, lockEdges, TILE_NAMES, tileName, toIso } from '../ops/tileset.js';
 import { fileSha } from '../approved.js';
 import type { Core } from './core.js';
@@ -99,7 +100,8 @@ export function createTileSteps(core: Core, cut: CutSteps) {
       const sharpest = fs.existsSync(stagePath(config, texture.target, 'cut', texture.target)) ? (await seamless(texture)).raster : await readRaster(stagePath(config, texture.target, 'final', texture.target));
       return resizeWrapped(sharpest, EDIT_TILE);
     };
-    const map = drawMap(await at(target.upper!), target.lower ? await at(target.lower) : null, target.shape);
+    const upper = await at(target.upper!);
+    const map = target.view === 'front' ? drawFrontMap({ upper, lower: await at(target.lower!), face: await at(target.face!) }, target.height, target.shape) : drawMap(upper, target.lower ? await at(target.lower) : null, target.shape);
     const file = rawPath(config, target.target);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     await toSharp(map).flatten({ background: backgroundFor(target) }).png().toFile(file);
@@ -136,19 +138,26 @@ export function createTileSteps(core: Core, cut: CutSteps) {
     } else {
       const upper = await read(splitRef(target.upper!)[0]);
       const lower = target.lower ? await read(splitRef(target.lower)[0]) : null;
-      for (const ref of [target.upper, target.lower]) {
+      const face = target.face ? await read(splitRef(target.face)[0]) : null;
+      for (const ref of [target.upper, target.lower, target.face]) {
         if (ref && widthOf(textureOf(ref)) !== widthOf(target)) throw new Error(`${ref} is not one tile wide (${widthOf(textureOf(ref))} px, the tile has ${widthOf(target)} px). Give the texture and the tileset the same "width".`);
       }
+      if (face && face.width !== upper.width) throw new Error(`${target.upper} is ${upper.width} px and ${target.face} is ${face.width} px. Give both the same "width" and "drawn", then run \`ukiyo final --force\` on them.`);
       if (lower && lower.width !== upper.width) throw new Error(`${target.upper} is ${upper.width} px and ${target.lower} is ${lower.width} px. Give both the same "width" and "drawn", then run \`ukiyo final --force\` on them.`);
-      let map = drawMap(upper, lower, target.shape);
+      let map = face ? drawFrontMap({ upper, lower: lower!, face }, target.height, target.shape) : drawMap(upper, lower, target.shape);
       if (target.edge) {
-        const { raster, drift } = applyEdge(map, alignEdges(await edgeEdit(target, map.width)), target.shape);
-        map = lockEdges(raster);
+        // Under an inner corner of a tall face, a tile edge has the face where the others have the ground.
+        const odd = face ? (mask: number) => faceAtFoot(mask, target.height) : undefined;
+        const regions = face ? frontMapRegions(map.width / 4, target.height, target.shape) : undefined;
+        const edit = alignEdges(await edgeEdit(target, map.width), odd);
+        const { raster, drift } = regions ? applyFrontEdge(map, edit, regions, target.height) : applyEdge(map, edit, target.shape);
+        map = lockEdges(raster, regions, odd);
         if (drift > DRIFT_LIMIT) warnings.push(`the edit changed the map away from its borders (difference ${Math.round(drift)}, limit ${DRIFT_LIMIT}). Check that the borders did not move.`);
         if (meta.drawnFrom && meta.drawnFrom !== filesSha(sourceFiles(target))) warnings.push(`the textures changed after the edge was drawn. Run \`ukiyo gen --force ${target.target}\` if the edge no longer fits.`);
       }
       tiles = cutTiles(map).map((image, mask) => ({ name: tileName(mask), image }));
-      detail = Math.min(1, ...[target.upper, target.lower].flatMap((ref) => (ref ? [readMeta(config, textureOf(ref)).assets[splitRef(ref)[0]]?.detail ?? 1] : [])));
+      if (face) for (const [i, image] of drawFaceTiles(face, target.height, target.shape).entries()) tiles.push({ name: faceNames(target.height)[i]!, image });
+      detail = Math.min(1, ...[target.upper, target.lower, target.face].flatMap((ref) => (ref ? [readMeta(config, textureOf(ref)).assets[splitRef(ref)[0]]?.detail ?? 1] : [])));
     }
     for (const { name, image } of tiles) {
       const file = stagePath(config, target.target, 'final', name);

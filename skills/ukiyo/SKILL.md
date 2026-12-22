@@ -94,7 +94,9 @@ the schema. Rules:
 - `texture`: a material that repeats in both directions (grass, sand, a wall).
   Name only the material. Check the 3x3 repeat in the proof.
 - `tileset`: 16 corner tiles that join two approved textures. Set `view` to
-  `top-down`, `side` or `isometric`, and `edge` for what is drawn on the border.
+  `top-down`, `front`, `side` or `isometric`, and `edge` for what is drawn on the
+  border. Use `front` for a game that sees things from the front and a little
+  from above. It needs a `face` texture and a `height`.
   It uses one image, or none without `edge`. Approve the textures first.
 - `layer`: overlays (outfits, hats, faces) for one shared base. One target per
   slot family. The base target comes first and is finalised first. Set `tint`

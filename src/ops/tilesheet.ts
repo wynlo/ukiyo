@@ -20,11 +20,13 @@ type Common = {
 };
 export type TextureSheet = Common & { image: Raster; detail?: number };
 export type TileSheet = Common & {
-  view: 'top-down' | 'side' | 'isometric';
-  /** By corner mask, and then the raised block if there is one. */
+  view: 'top-down' | 'front' | 'side' | 'isometric';
+  /** By corner mask, and then the face tiles or the raised block if there are any. */
   tiles: { name: string; image: Raster }[];
   /** The px of an isometric tile above its diamond. */
   depth: number;
+  /** Of a front view: how tall the face is, in tiles. */
+  height?: number;
   upper: { name: string; color: string };
   /** Not on a side view: the lower corners are empty. */
   lower?: { name: string; color: string };
@@ -63,6 +65,9 @@ export function wangId(mask: number, hasLower: boolean): number[] {
   return [0, color(CORNERS.topRight), 0, color(CORNERS.bottomRight), 0, color(CORNERS.bottomLeft), 0, color(CORNERS.topLeft)];
 }
 
+/** The frames of the face tiles, one entry per row from the top. */
+const faceFrames = (names: string[]): { left: string; middle: string; right: string }[] => Array.from({ length: Math.floor((names.length - 16) / 3) }, (_, row) => ({ left: names[16 + row * 3]!, middle: names[17 + row * 3]!, right: names[18 + row * 3]! }));
+
 export async function writeTileset(sheet: TileSheet, dir: string): Promise<SheetResult> {
   fs.mkdirSync(dir, { recursive: true });
   const [png, json, tsj] = ['png', 'json', 'tsj'].map((type) => path.join(dir, `${sheet.name}.${type}`)) as [string, string, string];
@@ -96,6 +101,7 @@ export async function writeTileset(sheet: TileSheet, dir: string): Promise<Sheet
         // The frame of each corner mask. The tile index in the image is the mask.
         frames: names.slice(0, 16),
         ...(sheet.view === 'isometric' ? { depth: sheet.depth } : {}),
+        ...(sheet.height !== undefined ? { height: sheet.height, faces: faceFrames(names) } : {}),
         ...(block >= 0 ? { block: names[block] } : {}),
       },
     },

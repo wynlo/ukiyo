@@ -182,7 +182,7 @@ The model draws the material, and `final` makes the opposite edges match.
 |---|---|
 | `subject` | Required. The material only. A large stone or a flower shows again in every repeat. |
 | `surface` | `ground` (default) is seen from above. `wall` is seen from the front. |
-| `flatten` | How much of the slow light changes `final` removes, 0 to 1. Default 0.7. Use 0 to keep them. |
+| `flatten` | How much of the slow light changes `final` removes, 0 to 1. Default 0.7. Use 0 to keep them, and for a material with a large part in another colour, such as a post in a plaster wall. Above 0 such a part gets a light halo. |
 | `repair` | `true`: `gen` makes one more edit that redraws the joins. Default `false`. Use it for a regular pattern, such as bricks. |
 
 - `width` (or the kind's) is the size of one repeat, in board units. The final
@@ -206,15 +206,20 @@ so 16 tiles cover every case.
 { "target": "cliff", "compose": "tileset", "kind": "tile", "game": "ground",
   "view": "side", "upper": "soil/soil", "background": "#FF00FF",
   "edge": "a thick layer of grass on every top surface" },
+{ "target": "terrace", "compose": "tileset", "kind": "tile", "game": "ground",
+  "view": "front", "upper": "grass/grass", "face": "soil/soil", "lower": "sand/sand",
+  "height": 0.4, "edge": "a lip of grass that hangs over the front face" },
 { "target": "grass-path-iso", "compose": "tileset", "kind": "tile", "game": "ground",
   "view": "isometric", "source": "grass-path", "side": "soil/soil", "width": 2 }
 ```
 
 | Field | Meaning |
 |---|---|
-| `view` | `top-down` (default), `side` or `isometric`. |
-| `upper` | The texture on the set corners. Required for `top-down` and `side`. |
-| `lower` | The texture on the other corners. Required for `top-down`. Not allowed for `side`, where they are transparent. |
+| `view` | `top-down` (default), `front`, `side` or `isometric`. Use `front` for a game that looks at the front of things from a little above. |
+| `upper` | The texture on the set corners. Required, except for `isometric`. On a `front` view, the top of the raised area. |
+| `lower` | The texture on the other corners. Required for `top-down` and `front`. Not allowed for `side`, where they are transparent. |
+| `face` | `front` only, required. The texture of the front face, below the raised area. Give that texture `"surface": "wall"`. |
+| `height` | `front` only. How tall the face is, in tiles: 0.2 to 6, default 0.4. |
 | `edge` | What the model draws where the two meet. One edit for the whole set. Without it, nothing is generated and the materials meet at a plain border. |
 | `shape` | `round` (default) or `square` corners. |
 | `source` | `isometric` only, required. The top-down tileset to project. No image is generated. |
@@ -230,6 +235,11 @@ so 16 tiles cover every case.
   Any two tiles whose corners agree therefore fit.
 - On a `side` view, set `background` to a colour that is in neither the texture
   nor the edge. The edit is cut from it. There are no slope tiles.
+- On a `front` view, the 16 tiles hold the top and the first half tile of the
+  face. A face taller than 0.5 also gets face tiles: `face-1-left`,
+  `face-1-middle`, `face-1-right`, then `face-2-left` and so on. They are drawn
+  from the `face` texture, without the edit. Keep `height` + 1 empty cells below
+  a raised area.
 - The `width` of an isometric tile is the width of its diamond, which is 2:1. A
   square tile of 1 unit has about the same detail at 1.4 units.
 - When a texture changes, run `final` on the tileset and review it again. Run
@@ -244,7 +254,7 @@ into the atlas of their group. A target cannot have the name of an atlas group.
 | File | Content |
 |---|---|
 | `<target>.png` | A texture: the bare image. A tileset: 4 columns, with 2 px of each tile's edge repeated around it (`margin` 2, `spacing` 4). |
-| `<target>.json` | The frames, in the format of an atlas. For a tileset, `meta.tileset` has the tile size, `margin`, `spacing`, the `view`, and `frames`: the frame of each corner mask. |
+| `<target>.json` | The frames, in the format of an atlas. For a tileset, `meta.tileset` has the tile size, `margin`, `spacing`, the `view`, and `frames`: the frame of each corner mask. A `front` view also has `height` and `faces`: the `left`, `middle` and `right` frame of each row. |
 | `<target>.tsj` | Tilesets only. A Tiled tileset with a corner terrain set. |
 
 - With `atlas.shipScale`, the shipped tile must be a whole number of px, and an

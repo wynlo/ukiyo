@@ -206,7 +206,7 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
         // An isometric tileset has the materials of the tileset it is made from.
         const from = (iso ? byName.get(target.source!) : target) as TilesetTarget;
         const material = (ref: string, mask: number) => ({ name: splitRef(ref)[0], color: averageColor(images[mask]!.image) });
-        result = await writeTileset({ name, group, scale: shipScale, view: target.view, tiles: images.map(({ name: asset, image }) => ({ name: asset, image: shipped(asset, image) })), depth, upper: material(from.upper!, 15), ...(from.lower ? { lower: material(from.lower, 0) } : {}) }, config.atlasDir);
+        result = await writeTileset({ name, group, scale: shipScale, view: target.view, tiles: images.map(({ name: asset, image }) => ({ name: asset, image: shipped(asset, image) })), depth, ...(target.view === 'front' ? { height: target.height } : {}), upper: material(from.upper!, 15), ...(from.lower ? { lower: material(from.lower, 0) } : {}) }, config.atlasDir);
       }
       if (source.from === 'approved') emit({ type: 'warn', step: 'pack', target: name, message: 'shipped the last approved art' });
       emit({ type: 'done', step: 'pack', target: name, message: `${target.compose}, ${result.width}x${result.height}` });

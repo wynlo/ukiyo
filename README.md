@@ -191,7 +191,9 @@ draws the material. `final` removes uneven light and joins the opposite edges.
 A `tileset` target joins two approved textures with 16 tiles, one for each way
 to set the four corners of a tile. One edit draws the border, such as grass
 tufts over a path. `final` then makes the edges of all tiles match pixel by
-pixel. A side view has one texture and empty space. An isometric tileset is
+pixel. A front view shows a raised area with its top and its front face, for
+games that look at things from the front and a little from above. A side view
+has one texture and empty space. An isometric tileset is
 projected from a top-down one and uses no image.
 
 `pack` writes each one as a PNG, a JSON and, for a tileset, a Tiled `.tsj` file.

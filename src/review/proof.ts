@@ -9,6 +9,7 @@ import { blockingGate, rawPath, readMeta, stagePath, targetDir, type AssetMeta, 
 import { motionGifPath, motionHash, previewBackground, renderMotion, renderStill, renderStrip, type ArtSource } from '../motion/gif.js';
 import { finalScene, isMultipart, packedScene, type SceneArt } from '../motion/scene.js';
 import { parseHex, readRaster, toSharp } from '../ops/raster.js';
+import { faceRows, sampleFront } from '../ops/front.js';
 import { BLOCK, sampleMap, tileBoard } from '../ops/tileset.js';
 import { applyEffectsChange, applyLightsChange, applyPlanChange, approvalProblem, reviewAssets } from './apply.js';
 import { COLORS, drawBoard, escapeXml, tinted, type Card, type Line, type Picture } from './board.js';
@@ -193,7 +194,7 @@ async function tilesCard({ n, project: { config }, target, meta, item }: Numbere
     const { width, height } = images[0]!;
     const size = `${width}×${height} px`;
     if (target.compose !== 'tileset') return { used: await sharp({ create: { width: width * 3, height: height * 3, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: paths[0]!, tile: true, gravity: 'northwest' }]).png().toBuffer(), parts: await png(images[0]!), size };
-    return { used: await png(sampleMap(images, target.view, target.view === 'isometric' ? height - width / 2 : 0)), parts: await png(tileBoard(images)), size };
+    return { used: await png(target.view === 'front' ? sampleFront(images, faceRows(target.height)) : sampleMap(images, target.view, target.view === 'isometric' ? height - width / 2 : 0)), parts: await png(tileBoard(images)), size };
   };
   const now = await show(files('final'));
   const records = item.assets.map((name) => approvedOf(config, target.target, meta.assets[name]));

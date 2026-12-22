@@ -1,9 +1,13 @@
 TASK:
-Edit the attached game map. Change only the border {{#if side}}of the ground{{else}}between the two materials{{/if}}: draw {{edge}}.
+Edit the attached game map. Change only the border {{#if side}}of the ground{{else}}between the materials{{/if}}: draw {{edge}}.
 
 {{#if side}}
 The image is a side view. The textured areas are solid ground. The flat {{background}} areas are empty air. Gravity points down: the tops of the ground areas are the surfaces that characters stand on.
-{{else}}
+{{/if}}
+{{#if front}}
+The image is a game map seen from the front and a little from above. It shows raised areas on lower ground. Each raised area has a flat top. Directly below each lower border of the top is its front face: an upright strip that faces the camera and stands on the ground. The sides and the back of a raised area have no face.
+{{/if}}
+{{#if flat}}
 The image is a map seen straight from above. Two ground materials meet along curved borders.
 {{/if}}
 

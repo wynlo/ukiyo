@@ -133,9 +133,10 @@ const REACH = 0.45;
 /**
  * Where the border between the materials crosses each tile edge, in px from
  * the corner, or null for an edge with one material. Index: `[upright ? 0 : 1][line][lane]`,
- * then the side of the edge: before it, and after it.
+ * then the side of the edge: before it, and after it. `odd`: a tile whose lower
+ * edge is not like the others. The tile below it is measured instead.
  */
-export function crossings(image: Raster): ([number, number] | null)[][][] {
+export function crossings(image: Raster, odd: (mask: number) => boolean = () => false): ([number, number] | null)[][][] {
   const size = image.width;
   const T = size / 4;
   const solid = Math.max(1, Math.floor(T / 32));
@@ -174,7 +175,8 @@ export function crossings(image: Raster): ([number, number] | null)[][][] {
             }
           return sum / solid;
         };
-        return [side(-solid), side(0)];
+        const after = side(0);
+        return [!upright && odd(maskAt(lane, line - 1)) ? after : side(-solid), after];
       }),
     ),
   );
@@ -186,11 +188,11 @@ export function crossings(image: Raster): ([number, number] | null)[][][] {
  * near each edge along it, so the border crosses all edges of one kind at the
  * same point.
  */
-export function alignEdges(edit: Raster): Raster {
+export function alignEdges(edit: Raster, odd?: (mask: number) => boolean): Raster {
   const size = edit.width;
   const T = size / 4;
   const limit = T * 0.15;
-  const moves = crossings(edit).map((lines, axis) => {
+  const moves = crossings(edit, odd).map((lines, axis) => {
     const kind = (line: number, lane: number): number => (axis === 0 ? corner(line, lane) : corner(lane, line));
     const middle = [0, 1].map((first) => {
       const all = lines.flatMap((lanes, line) => lanes.flatMap((at, lane) => (at && kind(line, lane) === first ? at : []))).sort((a, b) => a - b);
@@ -233,13 +235,16 @@ export function alignEdges(edit: Raster): Raster {
  * materials several times, and the model drew each one differently. For each
  * of the four kinds of edge, one of them is chosen and blended into every tile
  * with that kind of edge. At the edge itself its pixels are used unchanged.
+ * With `regions`, only px of the same region are blended.
  */
-export function lockEdges(map: Raster): Raster {
+export function lockEdges(map: Raster, regions?: Uint8Array, odd: (mask: number) => boolean = () => false): Raster {
   const T = map.width / 4;
   const depth = Math.max(2, Math.floor(T * LOCK));
   const solid = Math.max(1, Math.floor(T / 32));
   const out: Raster = { ...map, data: Buffer.from(map.data) };
   const size = map.width;
+  // The foot of a face can be close to a lower tile edge, so only the middle of that edge is blended.
+  const middle = (along: number): number => 1 - smoothstep(0.26, 0.4, Math.abs((along + 0.5) / T - 0.5));
   for (const upright of [true, false]) {
     /** The px at `across` px from an edge (negative: the tile before it) and `along` px down it. */
     const at = (line: number, lane: number, across: number, along: number): number => {
@@ -255,7 +260,7 @@ export function lockEdges(map: Raster): Raster {
           if (a === first && b === 1 - first) places.push({ line, lane });
         }
       // Line 0 is the border of the picture. The model did not draw both sides of it together.
-      const drawn = places.filter((place) => place.line > 0);
+      const drawn = places.filter((place) => place.line > 0 && (upright || !odd(maskAt(place.lane, place.line - 1))));
       const difference = (a: (typeof places)[number], b: (typeof places)[number]): number => {
         let sum = 0;
         for (let across = -solid; across < solid; across += 1)
@@ -271,7 +276,8 @@ export function lockEdges(map: Raster): Raster {
           const weight = 1 - smoothstep(solid - 1, depth, away);
           for (let along = 0; along < T; along += 1) {
             const o = at(place.line, place.lane, across, along);
-            mixPixel(out, o, out, o, map, at(chosen.line, chosen.lane, across, along), weight);
+            const i = at(chosen.line, chosen.lane, across, along);
+            if (!regions || regions[o / 4] === regions[i / 4]) mixPixel(out, o, out, o, map, i, weight * (regions && !upright ? middle(along) : 1));
           }
         }
       }

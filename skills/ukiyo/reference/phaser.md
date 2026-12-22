@@ -192,6 +192,32 @@ map.createLayer(0, tiles, -tileWidth / 2, -tileHeight / 2);
 
 When a cell changes, set the four tiles around it again with `putTileAt`.
 
+### Front view
+
+A tileset with `view: "front"` draws the front face of each raised area. When
+`height` is over 0.5, the face continues below the corner tiles. Draw its tiles
+on a second layer, at the same position as the first one:
+
+```ts
+const { faces } = this.cache.json.get('wall-data').meta.tileset;
+const front = Array.from({ length: rows + 1 }, () => Array<number>(columns + 1).fill(-1));
+for (let y = 0; y <= rows; y++) {
+  for (let x = 0; x <= columns; x++) {
+    // Whether the raised area ends in the left and in the right half of this tile.
+    const left = cell(x - 1, y - 1) && !cell(x - 1, y);
+    const right = cell(x, y - 1) && !cell(x, y);
+    if (!left && !right) continue;
+    const part = left && right ? 1 : left ? 2 : 0; // middle, right end, left end
+    faces.forEach((_: object, row: number) => {
+      if (front[y + 1 + row]) front[y + 1 + row][x] = 16 + row * 3 + part;
+    });
+  }
+}
+```
+
+Characters behind the raised area are drawn before this layer, and characters
+in front of it after.
+
 ### Tiled
 
 Open `<target>.tsj` in Tiled and paint with its terrain set. In Tiled, a
