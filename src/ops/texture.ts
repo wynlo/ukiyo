@@ -6,7 +6,7 @@ import { toSharp, type Raster } from './raster.js';
  * opposite edges match. The result repeats exactly, whatever the model drew.
  */
 
-/** The share of the generated image that the two edges overlap by. The tile is smaller than the image by this share. */
+/** The usual share of the generated image that the two edges overlap by. The tile is smaller than the image by this share. */
 export const OVERLAP = 1 / 8;
 
 /** A seam score over this is reported: the join is likely to show. */
@@ -107,15 +107,46 @@ function cheapestPath(cost: Float64Array, columns: number, rows: number, start?:
   return { path, total };
 }
 
+/** The overlaps `bestOverlap` tries, as shares of the image. A wide range would stretch the texture. */
+const OVERLAPS = { from: 0.04, to: 0.22 } as const;
+/** Another overlap than `OVERLAP` is used when the edges differ by less than this share of the usual difference, and of the difference at a smaller overlap. */
+const BETTER = 0.5;
+
+/**
+ * The overlap, in px, at which the left and right edges match best. A regular
+ * pattern, such as bricks, only continues when the tile holds whole bricks.
+ * An irregular material matches a little better the smaller the overlap is, but
+ * has no overlap that is much better than a smaller one. It keeps `OVERLAP`.
+ */
+async function bestOverlap(source: Raster): Promise<number> {
+  const usual = Math.max(8, Math.round(source.width * OVERLAP));
+  const [width, height] = [256, 128];
+  const small: Raster = { data: await toSharp(source).ensureAlpha().resize(width, height, { fit: 'fill' }).raw().toBuffer(), width, height, channels: 4 };
+  const difference = (overlap: number): number => {
+    let sum = 0;
+    for (let y = 0; y < height; y += 1) for (let x = 0; x < overlap; x += 1) sum += distance(small, (y * width + x) * 4, small, (y * width + width - overlap + x) * 4);
+    return sum / (overlap * height);
+  };
+  let best = Math.round(width * OVERLAP);
+  const limit = difference(best) * BETTER;
+  let least = limit;
+  let highest = 0;
+  for (let overlap = 3; overlap <= width * OVERLAPS.to; overlap += 1) {
+    const value = difference(overlap);
+    if (overlap >= width * OVERLAPS.from && value < least && value < highest * BETTER) [best, least] = [overlap, value];
+    highest = Math.max(highest, value);
+  }
+  return least < limit ? Math.max(8, Math.round((best * source.width) / width)) : usual;
+}
+
 /**
  * Joins the left and right edges: the last columns are laid over the first
  * ones and cut along the path where the two differ least. The result is
  * narrower by the overlap. `closed`: the path also joins from the last row to
  * the first, which keeps a top-bottom join that is there already.
  */
-function joinSides(source: Raster, closed: boolean): { raster: Raster; seam: number } {
+function joinSides(source: Raster, closed: boolean, overlap: number): { raster: Raster; seam: number } {
   const { width, height } = source;
-  const overlap = Math.max(8, Math.round(width * OVERLAP));
   const feather = Math.max(1, Math.round(overlap / 24));
   const size = width - overlap;
   // The path stays clear of both ends of the overlap, so the feather fits.
@@ -152,9 +183,19 @@ function joinSides(source: Raster, closed: boolean): { raster: Raster; seam: num
 /** Makes an image repeat in both directions. `seam` is how much the worst join shows: about 1 is the texture's own variation. */
 export async function makeSeamless(source: Raster, flatten: number): Promise<{ raster: Raster; seam: number }> {
   const flat = await flattenLight(await squareOf(source), flatten);
-  const sides = joinSides(flat, false);
-  const ends = joinSides(transpose(sides.raster), true);
-  return { raster: transpose(ends.raster), seam: Math.max(sides.seam, ends.seam) };
+  const across = await bestOverlap(flat);
+  const sides = joinSides(flat, false, across);
+  const turned = transpose(sides.raster);
+  const down = await bestOverlap(turned);
+  const ends = joinSides(turned, true, down);
+  const joined = transpose(ends.raster);
+  const seam = Math.max(sides.seam, ends.seam);
+  // The usual size, with the joins at the usual place, whatever the overlaps were.
+  const usual = Math.max(8, Math.round(flat.width * OVERLAP));
+  const size = flat.width - usual;
+  if (across === usual && down === usual) return { raster: joined, seam };
+  const place = (overlap: number): number => Math.round((usual - (overlap * size) / (flat.width - overlap)) / 2);
+  return { raster: roll(await resizeWrapped(joined, size), place(across), place(down)), seam };
 }
 
 /** Resizes a texture that repeats. The neighbours of the edges are the opposite edges, so it still repeats. */

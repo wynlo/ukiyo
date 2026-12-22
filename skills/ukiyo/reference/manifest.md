@@ -85,7 +85,7 @@ frame gets a part of it:
 | 4 frames in a row, 1536x1024 | 350 |
 | 6 assets in a grid, 1254x1254 | 370 |
 | backdrop, 2172x724 | 2172 (the whole image) |
-| texture, 1254x1254 | 1097 (the edges overlap by 1/8) |
+| texture, 1254x1254 | 1097 (the edges overlap by about 1/8) |
 
 `ukiyo size [targets]` prints the estimate for each target and checks it
 against `drawn` x 3. `ukiyo prompt` prints the same line under `SIZE`. When a
@@ -188,7 +188,8 @@ The model draws the material, and `final` makes the opposite edges match.
 - `width` (or the kind's) is the size of one repeat, in board units. The final
   is square. Change a texture with `ukiyo edit`, like a `single`.
 - `final` lays the opposite edges over each other and cuts along the path where
-  they differ least. It saves a join score. About 1 is the texture's own
+  they differ least. For a regular pattern it chooses the overlap at which the
+  pattern continues. It saves a join score. About 1 is the texture's own
   variation. Over 2, `final` warns: set `repair`, or generate it again.
 - With the manual provider, `ukiyo gen` writes `repair-input.png`. Bring in the
   edit of it with `ukiyo import <file> --target <target> --asset repair`.

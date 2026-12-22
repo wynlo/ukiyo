@@ -124,6 +124,14 @@ assert.ok(before > 3, `the drawn image has a visible edge (${before})`);
 assert.ok(edgeStep(even) < 1.5, `the texture repeats (${edgeStep(even)})`);
 assert.ok(seam < SEAM_LIMIT, `the join is under the limit (${seam})`);
 
+// A regular pattern keeps whole rows. Here 1/8 of the image is not a whole number of rows.
+const boards = emptyRaster(512, 512);
+for (let y = 0; y < 512; y += 1) for (let x = 0; x < 512; x += 1) boards.data.set(y % 47 < 6 ? [90, 60, 30, 255] : [220, 170, 100, 255], (y * 512 + x) * 4);
+const floor = (await makeSeamless(boards, 0)).raster;
+const joints = Array.from({ length: floor.height }, (_, y) => y).filter((y) => floor.data[y * floor.width * 4]! < 155 && floor.data[((y + floor.height - 1) % floor.height) * floor.width * 4]! >= 155);
+const gaps = joints.map((y, i) => (joints[(i + 1) % joints.length]! - y + floor.height) % floor.height);
+assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 4, `the boards have one height across the join (${gaps.join(', ')})`);
+
 let { config, targets, pipeline } = open();
 const textures = ['grass', 'path', 'soil'];
 await pipeline.gen(textures);

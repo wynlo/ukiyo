@@ -3,6 +3,8 @@ Edit the attached game map. Change only the border {{#if side}}of the ground{{el
 
 {{#if side}}
 The image is a side view. The textured areas are solid ground. The flat {{background}} areas are empty air. Gravity points down: the tops of the ground areas are the surfaces that characters stand on.
+
+A top surface has {{background}} directly above it. An underside has {{background}} directly below it, and gets nothing that belongs on a top surface: no layer, no strip, also not a little above it. The map continues past the picture: where ground is cut off by the edge of the picture, there is no surface.
 {{/if}}
 {{#if front}}
 The image is a game map seen from the front and a little from above. It shows raised areas on lower ground. Each raised area has a flat top. Directly below each lower border of the top is its front face: an upright strip that faces the camera and stands on the ground. The sides and the back of a raised area have no face.
