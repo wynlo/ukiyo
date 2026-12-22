@@ -8,7 +8,7 @@ targets. A target is one generated image. It yields one or more assets.
 | Field | Required | Meaning |
 |---|---|---|
 | `target` | yes | Unique id. Lowercase letters, digits, dashes. Output folder name. |
-| `compose` | yes | `sheet`, `single`, `strip`, `backdrop`, `parts`, `puppet`, `layer`, `split`, `texture`, `tileset`. |
+| `compose` | yes | `sheet`, `single`, `strip`, `backdrop`, `parts`, `puppet`, `layer`, `split`, `texture`, `tileset`, `iso-wall`. |
 | `kind` | yes | Key in `ukiyo.json` `kinds`. Sets default height, anchor and aspect. |
 | `game` | no | Atlas group. Default field for `atlas.groupBy`. |
 | `height` | no | Override kind height, in board units. |
@@ -20,7 +20,11 @@ targets. A target is one generated image. It yields one or more assets.
 | `tint` | no | Tint channel (`fur`, `fabric`). Prompt asks for white and light-grey fills. `final` makes fills neutral and keeps the outline. The atlas frame gets `tint`. |
 | `stroke` | no | Outline width in final atlas px. `final` redraws the dark outline on its inner side so it has this width after the resize, whatever the target's scale. Isolated dark marks (eyes) do not change. Thin fills keep at least half their depth. Use one value for targets drawn together. |
 | `strokeColor` | no | Outline colour for `stroke`, `#RRGGBB`. Default: the target's own outline colour. |
-| `view` | no | `front`. Every style is front-facing; kept for older manifests. A `tileset` has its own values. |
+| `view` | no | `front` or `isometric`. Overrides the kind's `view` and the project's `view`. A `tileset` has its own values. See "Isometric art". |
+| `footprint` | no | Isometric `single`, `sheet` and `backdrop`. The ground area in grid cells, `[w, d]`. See "Isometric art". |
+| `origin` | no | Isometric art. The pivot as fractions of the art's box, `[x, y]`. For a strip, the box covers the art of all frames. Overrides the pivot that `final` finds. |
+| `rise` | no | With `footprint`. The height of the box in the guide image, in board units. For a room, the height of its walls. |
+| `facing` | no | Isometric `single` and `strip`. The direction the subject faces: `se`, `sw`, `ne` or `nw`. |
 | `background` | no | Generate and cut on this solid colour instead of the style background. |
 | `references` | no | Reference images for this target: `<target>/<asset>` ids or file paths relative to `ukiyo.json`. An entry can be `{ "ref": "...", "role": "style" \| "proportions" \| "family" \| "character" }` to set its role in the prompt. See "References". |
 | `referencesMode` | no | `add` (default): the list is added to the project anchors and automatic picks. `replace`: only this list. `none`: no reference images. `--ref` still adds to all three. |
@@ -108,6 +112,64 @@ the game still draws the old frame. Run `ukiyo pack <group>`. `--newer` also
 lists finals that are newer than their atlas. That is only a hint, because a
 git checkout sets new file times.
 
+## Isometric art
+
+`"view": "isometric"` selects a 2:1 dimetric camera, the same projection as an
+isometric `tileset`. Set it in `ukiyo.json` for the whole project, on a kind, or
+on a target. A target overrides its kind, and a kind overrides the project.
+
+```json
+{ "target": "tea-stall", "compose": "single", "kind": "furniture", "game": "yard",
+  "subject": "a wooden tea stall with a paper lantern", "footprint": [2, 1], "facing": "sw" }
+```
+
+The grid x axis goes down to the right, and the y axis goes down to the left.
+`footprint` is `[w, d]`: `w` cells along x and `d` cells along y, in steps of
+0.5. The left visible side of the art is `w` cells long and the right visible
+side is `d` cells long.
+
+`iso.tile` in `ukiyo.json` is the width of one cell in board units. The default
+is the `width` of kind `tile`, else 1. It must equal the `width` of the
+isometric tileset that the game uses.
+
+With a `footprint`:
+
+- `gen` sends a guide image, `<target>/guide.png`: a plain box with the size and
+  the angle of the footprint. It does not count against `references.max`.
+- `final` makes the art as wide as its footprint, `(w + d) / 2` cells. Set
+  `width` for art that is wider than its footprint, such as a roof. Set `height`
+  for tall thin art, such as a tree.
+- `final` puts the pivot on the centre of the footprint. Set `origin` when the
+  pivot in the proof is wrong.
+- `final` warns when the lower edges of the art are more than 4° from the grid.
+  It cannot measure round art, or art on separate legs or posts. Check those in
+  the proof.
+
+Art with no `footprint` keeps the anchor of its kind, so a character stands on
+its feet at the bottom centre.
+
+| `facing` | The subject faces | What shows |
+|---|---|---|
+| `se` | down to the right | front, on the right visible side |
+| `sw` | down to the left | front, on the left visible side |
+| `ne` | up to the right | back |
+| `nw` | up to the left | back |
+
+A `[2, 1]` stall with its counter on the long side faces `sw`.
+
+For a character, draw `se` and `ne`. In the game, mirror `se` for `sw` and `ne`
+for `nw`. The atlas frame has `iso.flip`, the direction that the mirrored frame
+shows. `flip` is absent when the target draws that direction itself.
+
+The atlas frame has `iso` (`footprint`, `facing`, `flip`), and the atlas has the
+width of a cell in px as `meta.iso.tile`. A frame that `drawn` made larger than
+the grid has its own cell width as `iso.tile`. See `phaser.md` for the drawing code.
+
+When `iso.tile` or an isometric field of a target changes, run `ukiyo final`.
+`pack` stops while a final has the old settings.
+
+A `layer`, `split` or `puppet` on an isometric base uses the pivot of that base.
+
 ## Per compose
 
 ### sheet
@@ -153,8 +215,17 @@ strip shows. The target must come earlier in the manifest. `gen` and `animate`
 send it first, with the `character` role, so every frame keeps its body.
 `final` then compares the body of each frame with it and warns when the width
 for its height differs by more than 20%, or when the size differs by more than
-10% from the first frame. Arms, legs and hands are not measured. A lying
+10% from the first frame. In a strip with `facings`, this compares only frames
+with the same direction. Arms, legs and hands are not measured. A lying
 or curled pose also gives this warning. The warning does not stop `pack`.
+
+An isometric strip can set one direction for each frame with `facings`. It has
+the same length as `frames` and replaces `facing`:
+
+```json
+{ "target": "fox", "compose": "strip", "kind": "visitor", "game": "yard",
+  "subject": "a small round fox", "frames": ["idle-se", "idle-ne"], "facings": ["se", "ne"] }
+```
 
 ### backdrop
 
@@ -167,6 +238,35 @@ the declared aspect of the final PNG too. A seamless backdrop is never padded;
   "subject": "warm wood-panel cafe wall with one window and a shelf line",
   "aspect": "3:1", "seamless": true }
 ```
+
+An isometric backdrop is a room: a floor and two back walls, cut out from the
+background. `footprint` is required and is the size of the floor. `aspect` and
+`seamless` have no effect. Set `"view": "front"` for a flat picture or a wall
+panel in an isometric project.
+
+### iso-wall
+
+The two back walls of a room, made from one approved front-facing panel. No
+image is generated. The outputs are `left` and `right`.
+
+```json
+{ "target": "wall-panel", "compose": "backdrop", "kind": "wall", "game": "yard",
+  "view": "front", "subject": "a wood-panel wall with one window", "aspect": "1:1", "width": 2 },
+{ "target": "tea-wall", "compose": "iso-wall", "kind": "wall", "game": "yard",
+  "base": "wall-panel/wall-panel", "length": 3, "height": 2, "shade": 0.12 }
+```
+
+| Field | Meaning |
+|---|---|
+| `base` | Required. The panel, an asset of a front-facing `single`, `sheet`, `backdrop` or `texture`. |
+| `length` | Required. Length of the wall in cells, in steps of 0.5. |
+| `height` | Height of the wall in board units. Default: the kind's `height`. |
+| `shade` | How much darker the left wall is, 0 to 0.9. Default 0.12. The light comes from the upper left. |
+
+The edges follow the grid by whole px, so panels in a row join with no gap.
+`final` warns when the panel is stretched to fit the wall. When the panel
+changes, run `ukiyo final <iso-wall>` and review the walls again. `pack` stops
+while the walls do not match the panel that ships.
 
 ### texture
 
@@ -700,7 +800,8 @@ of the atlas, to check the packed art.
 
 The `aspect` values above are an example. Each project picks its own. `aspect`
 does not apply to textures and tilesets. A project that sets `kinds` replaces
-the default list, so add `tile` to it.
+the default list, so add `tile` to it. A kind can set `view` (`front` or
+`isometric`).
 
 ### Aspect ratio
 
@@ -740,7 +841,8 @@ scale 2, a 1.5-unit visitor is 192 px tall in the atlas and 96 CSS px on a
 scale to `meta.masterScale`. A game that keeps px numbers measured on the
 finals converts them with `meta.scale / meta.masterScale`. `pack` also scales
 every px field it writes: the frame size, `content`, `source`, the light
-points, and a part's `x`, `y`, `joint`, base size and clip `dx`/`dy`. `pivot`,
+points, `meta.iso.tile`, and a part's `x`, `y`, `joint`, base size and clip
+`dx`/`dy`. `pivot`,
 `anchor` and `detail` are shares, so they do not change.
 
 - The finals stay at `atlas.scale`. They are the masters.

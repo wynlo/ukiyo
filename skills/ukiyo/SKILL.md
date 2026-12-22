@@ -67,6 +67,8 @@ If there is no `ukiyo.json`:
 ukiyo init --name "<project>"
 ```
 
+Add `--view isometric` for an isometric game.
+
 `init` writes a starter `art/style.md`. Write it with the user before you
 generate anything. The Markdown body is the STYLE text in every prompt. The
 front matter holds the palette, linework, rendering rules and banned traits. See `reference/style.md`.
@@ -98,6 +100,11 @@ the schema. Rules:
   border. Use `front` for a game that sees things from the front and a little
   from above. It needs a `face` texture and a `height`.
   It uses one image, or none without `edge`. Approve the textures first.
+- Isometric projects (`"view": "isometric"`): set `footprint` on props,
+  buildings and rooms, and `facings` on character strips. Draw `se` and `ne`,
+  and let the game mirror them. Use `iso-wall` for back walls. Generate one
+  building first and check its angle in the proof. See "Isometric art" in
+  `reference/manifest.md`.
 - `layer`: overlays (outfits, hats, faces) for one shared base. One target per
   slot family. The base target comes first and is finalised first. Set `tint`
   when the game colours it at runtime.
@@ -112,8 +119,8 @@ the schema. Rules:
   strips, a canopy), cut by mask so they keep its pixels. Set a `joint` per
   piece. Use `plate` for a piece with art behind it, `add` for a new piece.
   `ukiyo final` rebuilds it every run; check `registered/` and the warnings.
-- Subjects: front view, no text, no colours close to the style background, no
-  particles around the subject.
+- Subjects: no camera words (the `view` sets the camera), no text, no colours
+  close to the style background, no particles around the subject.
 - Set `game` (or the configured `groupBy` field) on every target. One atlas per
   group.
 

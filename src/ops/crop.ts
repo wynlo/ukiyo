@@ -24,6 +24,15 @@ export function alphaBounds(raster: Raster, min = 8): Box | null {
   return { x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1 };
 }
 
+/** The box round all boxes, or undefined when there is none. */
+export function unionBox(boxes: (Box | null)[]): Box | undefined {
+  const all = boxes.filter((b) => b !== null);
+  if (all.length === 0) return undefined;
+  const x = Math.min(...all.map((b) => b.x));
+  const y = Math.min(...all.map((b) => b.y));
+  return { x, y, width: Math.max(...all.map((b) => b.x + b.width)) - x, height: Math.max(...all.map((b) => b.y + b.height)) - y };
+}
+
 export function anchorFraction(anchor: Anchor): { x: number; y: number } {
   switch (anchor) {
     case 'top-left':

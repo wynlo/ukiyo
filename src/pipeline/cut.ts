@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { assetNames, type Target } from '../manifest.js';
+import { assetNames, isRoom, type Target } from '../manifest.js';
 import { rawPath, readMeta, stagePath, targetDir, writeMeta } from '../meta.js';
 import { coerceCount, detectComponents, dropEdgeRegions, type Component } from '../ops/autocrop.js';
 import { cutout, type UnmixOptions } from '../ops/cutout.js';
@@ -77,6 +77,10 @@ export function createCutSteps(core: Core) {
         emit({ type: count > 0 ? 'done' : 'skip', step: 'cut', target: target.target, message: count > 0 ? 'edge' : 'nothing to cut' });
         continue;
       }
+      if (target.compose === 'iso-wall') {
+        emit({ type: 'skip', step: 'cut', target: target.target, message: 'nothing to cut' });
+        continue;
+      }
       if (target.compose === 'split' || target.compose === 'puppet') {
         // Only the generated edits are cut; `final` cuts the pieces from the base by mask, and the limbs from their edits.
         const count = await cutEdits(target, target.compose === 'puppet' ? assetNames(target) : [...(target.plate ? ['plate'] : []), ...target.add.map((entry) => entry.id)], force);
@@ -115,14 +119,14 @@ export function createCutSteps(core: Core) {
       meta.warnings = [];
       try {
         const source = sourceOf(target.target);
-        if (target.compose === 'backdrop' && config.cutout.mode === 'ink') {
+        if (target.compose === 'backdrop' && !isRoom(target) && config.cutout.mode === 'ink') {
           // Line art on paper: the paper goes, the drawing stays at full size.
           await cutOne(source, stagePath(config, target.target, 'cut', target.target));
-        } else if (target.compose === 'backdrop' || target.compose === 'texture') {
+        } else if ((target.compose === 'backdrop' && !isRoom(target)) || target.compose === 'texture') {
           const out = stagePath(config, target.target, 'cut', target.target);
           fs.mkdirSync(path.dirname(out), { recursive: true });
           await sharp(source).png().toFile(out);
-        } else if (target.compose === 'single') {
+        } else if (target.compose === 'single' || isRoom(target)) {
           const background = source === raw ? target.background : (await editBackground(target, await readRaster(source))).chroma;
           await cutOne(source, stagePath(config, target.target, 'cut', target.target), undefined, target.cutout?.threshold, background, target.cutout?.unmix ?? config.cutout.unmix);
         } else {

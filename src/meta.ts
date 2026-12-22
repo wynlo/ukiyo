@@ -3,16 +3,17 @@ import path from 'node:path';
 import type { ResolvedConfig } from './config.js';
 import { assetNames, frameName, type Target } from './manifest.js';
 import { declaredAspect, matchesAspect, pngSize } from './ops/aspect.js';
+import type { IsoMeta } from './ops/iso.js';
 import type { LightPoint } from './ops/lights.js';
 
 export type ReviewStatus = 'pending' | 'approved' | 'rejected';
 
 export type Box = { x: number; y: number; width: number; height: number };
 
-/** What a reference image is for: `input` is the image being edited; `character` is the approved character to draw again; the others are named in the prompt. */
-export type ReferenceRole = 'input' | 'character' | 'style' | 'proportions' | 'family';
+/** What a reference image is for: `input` is the image being edited; `character` is the approved character to draw again; `guide` shows the angle of isometric art; the others are named in the prompt. */
+export type ReferenceRole = 'input' | 'character' | 'guide' | 'style' | 'proportions' | 'family';
 /** Where a reference came from (see `src/references.ts`). */
-export type ReferenceSource = 'edit' | 'anchor' | 'request' | 'explicit' | 'first-target' | 'auto';
+export type ReferenceSource = 'edit' | 'anchor' | 'request' | 'explicit' | 'first-target' | 'auto' | 'guide';
 
 /** One image sent with a generation call, as recorded in meta.json. */
 export type ReferenceRecord = {
@@ -44,6 +45,10 @@ export type AssetMeta = {
   content?: Box;
   /** Pivot as a fraction of the final frame. */
   anchor?: { x: number; y: number };
+  /** Isometric art: its footprint and direction. Written to the atlas frame. */
+  iso?: IsoMeta;
+  /** Isometric art: the grid settings that the final was made with (`isoKey` in `view.ts`). */
+  isoKey?: string;
   status: ReviewStatus;
   note?: string;
   reviewedAt?: string;
@@ -112,6 +117,8 @@ export type ApprovedRecord = {
   height?: number;
   content?: Box;
   anchor?: { x: number; y: number };
+  iso?: IsoMeta;
+  isoKey?: string;
   tint?: string;
   detail?: number;
   sourceScale?: number;
@@ -391,9 +398,9 @@ export function targetStatus(config: ResolvedConfig, target: Target, packedNames
   const aspect = aspectIssues(config, target);
   return {
     target: target.target,
-    // A tileset is composed from its textures: it can have no image of its own, and nothing is cut.
-    raw: fs.existsSync(rawPath(config, target.target)) || (target.compose === 'tileset' && !target.edge) ? 'done' : 'missing',
-    cut: stageState(config, target, target.compose === 'tileset' ? 'final' : 'cut'),
+    // A tileset is composed from its textures, and a wall is made from its base: they can have no image of their own, and nothing is cut.
+    raw: fs.existsSync(rawPath(config, target.target)) || (target.compose === 'tileset' && !target.edge) || target.compose === 'iso-wall' ? 'done' : 'missing',
+    cut: stageState(config, target, target.compose === 'tileset' || target.compose === 'iso-wall' ? 'final' : 'cut'),
     final: stageState(config, target, 'final'),
     packed: packed === 0 ? 'missing' : packed === names.length ? 'done' : 'partial',
     review: count(present.map((asset) => asset.status)),

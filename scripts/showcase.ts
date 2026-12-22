@@ -16,6 +16,7 @@ const themes: Record<string, { bg: string; ink: string; pixel?: boolean }> = {
   'lucky-cat-shrine': { bg: '#FFF4DC', ink: '#7A4A2A' },
   'ramen-inc': { bg: '#EAF3F7', ink: '#3E5A70' },
   'zen-garden': { bg: '#F3EFE6', ink: '#3F4A3A' },
+  'tea-yard': { bg: '#F6F0E2', ink: '#5B3A28' },
   'neon-alley': { bg: '#15131F', ink: '#F2F0FF' },
   starfall: { bg: '#1C2340', ink: '#F4F1FF' },
   runeforge: { bg: '#2A2420', ink: '#F3E6CF' },

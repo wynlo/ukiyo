@@ -1,0 +1,100 @@
+{
+  "target": "maple",
+  "compose": "single",
+  "kind": "tree",
+  "game": "yard",
+  "warnings": [],
+  "assets": {
+    "maple": {
+      "name": "maple",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/maple/guide.png",
+          "role": "guide",
+          "source": "guide",
+          "sha256": "9103cc7e41395f25"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/tea-stall/raw.png",
+          "role": "style",
+          "source": "first-target",
+          "sha256": "2177c756135350b8"
+        }
+      ],
+      "cutFrom": "a85bd17591b674c3",
+      "width": 488,
+      "height": 512,
+      "detail": 1,
+      "sourceScale": 1.898,
+      "anchor": {
+        "x": 0.4979508196721312,
+        "y": 0.9453125
+      },
+      "isoKey": "{\"cell\":2,\"footprint\":[1,1],\"height\":4}",
+      "iso": {
+        "footprint": [
+          1,
+          1
+        ]
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 488,
+        "height": 512
+      },
+      "reviewedAt": "2026-12-22T05:08:13.155Z",
+      "approved": {
+        "sha256": "7c8b4b49a2bbf1da",
+        "at": "2026-12-22T05:08:13.161Z",
+        "scale": 2,
+        "width": 488,
+        "height": 512,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 488,
+          "height": 512
+        },
+        "anchor": {
+          "x": 0.4979508196721312,
+          "y": 0.9453125
+        },
+        "iso": {
+          "footprint": [
+            1,
+            1
+          ]
+        },
+        "isoKey": "{\"cell\":2,\"footprint\":[1,1],\"height\":4}",
+        "detail": 1,
+        "sourceScale": 1.898
+      }
+    }
+  },
+  "prompt": "TASK:\nCreate one production-ready game sprite: a small round Japanese maple tree with warm red leaves and a short trunk.\n\nPROJECT CONTEXT:\nTea Yard: Isometric tea house yard: place stalls, lanterns and plants, and watch a fox visit.\n\nSTYLE:\nSTYLE LOCK: A warm, cosy tea garden in flat isometric shapes.\n\nPRIMARY GOAL: Cute sprites for a phone game on an isometric grid. All sprites must look like one illustrator drew them.\n\nCORE AESTHETIC: Lineless flat colour. Chunky wooden furniture, rounded plants, simple animals with small dark dot eyes.\n\nEDGES: No outlines. Where two shapes of the same colour meet, one has a lighter or darker flat shade.\n\nCOLOR: Cream (#F3E2C0), wood (#C08A5A) with dark wood (#7D5238), leaf (#7FA65A) with deep leaf (#557A42), maple red (#D2573F), fox orange (#E58A3C), stone (#A7ADB0). Pure white is only the background.\n\nSHADING: Three flat shades for each object: light top, middle left side, dark right side.\n\nVIEW AND PROPORTION: 2:1 isometric with parallel lines and no vanishing point. Characters are two or three heads tall.\n\nDETAIL LEVEL: Readable at very small sizes. No small patterns, no text.\n\nCOMPOSITION: Every asset is isolated on the plain background, with no ground, no shadow on the ground and no particles around it.\n\nPALETTE:\nPaper #FFFFFF (background), Cream #F3E2C0 (fill), Wood #C08A5A (fill), Dark Wood #7D5238 (shade), Leaf #7FA65A (fill), Deep Leaf #557A42 (shade), Maple Red #D2573F (fill), Fox Orange #E58A3C (fill), Stone #A7ADB0 (fill)\n\nSHAPE LANGUAGE:\nchunky, rounded corners, simple silhouettes, clear top, left and right sides\n\nRENDERING RULES:\n- no outlines: shapes are separated by colour alone\n- one flat colour for each side of an object\n- crisp edges, high resolution\n- readable at small sizes\n- isolated presentation with large spacing\n\nCANVAS AND LAYOUT:\nOutput size 1024x1024. Solid flat background #FFFFFF with no texture, no vignette, no border. Nothing in the picture may use a colour close to the background colour.\nOne asset only, centred, filling about 80% of the canvas, fully inside the frame.\nIsometric view (2:1 dimetric): the camera looks down at 30 degrees from a corner. The top, the left side and the right side of every solid object show. Parallel edges stay parallel, with no perspective and no vanishing point. Vertical edges stay vertical. Every edge along the ground goes up or down exactly 1 px for each 2 px across, about 27 degrees from the horizontal. The base of each asset on the ground is a square, 1 cell on each side. It shows as a diamond that is twice as wide as it is tall. The light comes from the upper left: the top is the lightest, the left side is darker, and the right side is the darkest. No cast shadow and no ground tile under the art. No ground line, no scene, no labels, no text.\n\nSPRITE RULES:\nStrong rounded silhouette, readable when shrunk.\nNo outlines: shapes are separated by flat colour alone, with a lighter top edge.\nFlat fills. The top of each object is the lightest, the left side is a middle shade and the right side is the darkest. No gradients.\n\nNEGATIVE PROMPT:\noutlines, dark contour lines, gradients, perspective, vanishing point, cast shadow, ground plane, realism, photo, 3D render, glossy highlights, tiny details, text, labels, watermark, sparkles, particles\n\nFINAL CHECK:\nExactly one asset, complete, isolated, and crop-safe.",
+  "promptVersion": "v1",
+  "references": [
+    {
+      "n": 1,
+      "path": "art/generated/maple/guide.png",
+      "role": "guide",
+      "source": "guide",
+      "sha256": "9103cc7e41395f25"
+    },
+    {
+      "n": 2,
+      "path": "art/generated/tea-stall/raw.png",
+      "role": "style",
+      "source": "first-target",
+      "sha256": "2177c756135350b8"
+    }
+  ],
+  "generatedAt": "2026-12-22T04:03:00.549Z",
+  "provider": "codex",
+  "finalScale": 2,
+  "isoKey": "[2,[1,1],null,null,null]"
+}

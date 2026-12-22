@@ -144,3 +144,32 @@ Run `ukiyo proof <texture>` and look at the 3x3 repeat.
 `raw.png` (the map that was sent) and `frames/edge.png` (the edit). Run
 `ukiyo gen --force <tileset>` for a new edit. Describe a narrower change in
 `edge` when it happens again.
+
+## Isometric: the art does not sit on the grid
+
+Look at the picture "footprint and pivot" on the card in the proof.
+
+- `final` warns about the angle of the lower edges: run
+  `ukiyo gen --force <target>`. Check that the style file does not ask for a
+  front-facing view (`ukiyo doctor`).
+- The angle is correct but the pivot is wrong: set `origin`, then run
+  `ukiyo final <target>`. This is common for art with an open base, such as a
+  gate.
+- The art is too small on its cells because a roof is wider than the footprint:
+  set `width`.
+- The art is too large on its tiles in the game: `iso.tile` differs from the
+  `width` of the isometric tileset.
+
+## Background colour left between posts or under a roof
+
+`flood` mode removes only the background that touches the edge of the image. Set
+`"cutout": { "mode": "chroma", "chroma": "<background colour>" }` to remove the
+colour everywhere, then run `ukiyo cut --force <target>` and
+`ukiyo final --force <target>`. The `threshold` must be below the difference
+between the background and the closest colour in the art. Keep `despill` on:
+without it, a thin line of the background colour stays on the edges.
+
+## Isometric: `pack` stops on wall frames
+
+The panel changed after the walls were made. Run `ukiyo final <iso-wall>` and
+review the walls.

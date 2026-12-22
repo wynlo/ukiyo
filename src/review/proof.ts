@@ -8,9 +8,11 @@ import { assetNames, isTileArt, loadManifest, splitRef, type Manifest, type Targ
 import { blockingGate, rawPath, readMeta, stagePath, targetDir, type AssetMeta, type ReviewStatus, type TargetMeta } from '../meta.js';
 import { motionGifPath, motionHash, previewBackground, renderMotion, renderStill, renderStrip, type ArtSource } from '../motion/gif.js';
 import { finalScene, isMultipart, packedScene, type SceneArt } from '../motion/scene.js';
+import { toScreen, type IsoMeta } from '../ops/iso.js';
 import { parseHex, readRaster, toSharp } from '../ops/raster.js';
 import { faceRows, sampleFront } from '../ops/front.js';
 import { BLOCK, sampleMap, tileBoard } from '../ops/tileset.js';
+import { cellPx } from '../view.js';
 import { applyEffectsChange, applyLightsChange, applyPlanChange, approvalProblem, reviewAssets } from './apply.js';
 import { COLORS, drawBoard, escapeXml, tinted, type Card, type Line, type Picture } from './board.js';
 
@@ -81,7 +83,7 @@ function shaOf({ config, manifest }: ProofProject, target: Target, item: Pick<Pr
   } else {
     for (const name of item.assets) {
       const asset = meta.assets[name];
-      seen.push([name, final(name), item.kind === 'art' || item.kind === 'tiles' ? null : asset?.lights, item.kind === 'wind' ? [asset?.effects?.wind, asset?.effects?.light] : null]);
+      seen.push([name, final(name), item.kind === 'art' ? (asset?.iso ? [asset.iso, asset.anchor] : null) : item.kind === 'tiles' ? null : asset?.lights, item.kind === 'wind' ? [asset?.effects?.wind, asset?.effects?.light] : null]);
     }
   }
   return createHash('sha256').update(JSON.stringify(seen)).digest('hex').slice(0, 16);
@@ -152,6 +154,39 @@ function problems(meta: TargetMeta, note?: string): Line[] {
   ];
 }
 
+/** The art on its footprint: the grid cells, the pivot and the direction it faces. */
+async function onGrid(file: string, iso: IsoMeta, anchor: { x: number; y: number }, cell: number): Promise<Buffer> {
+  const { width = 1, height = 1 } = await sharp(file).metadata();
+  const [w, d] = iso.footprint ?? [1, 1];
+  const px = { x: anchor.x * width, y: anchor.y * height };
+  const at = (x: number, y: number) => {
+    const p = toScreen(x - w / 2, y - d / 2, cell);
+    return { x: px.x + p.x, y: px.y + p.y };
+  };
+  const corners = [at(0, 0), at(w, 0), at(w, d), at(0, d)];
+  const step = { se: [1, 0], nw: [-1, 0], sw: [0, 1], ne: [0, -1] } as const;
+  const tip = iso.facing ? at(w / 2 + step[iso.facing][0] * (w / 2 + 0.4), d / 2 + step[iso.facing][1] * (d / 2 + 0.4)) : undefined;
+  const pad = 4;
+  const all = [...corners, ...(tip ? [tip] : []), { x: 0, y: 0 }, { x: width, y: height }];
+  const left = Math.ceil(-Math.min(...all.map((p) => p.x))) + pad;
+  const top = Math.ceil(-Math.min(...all.map((p) => p.y))) + pad;
+  const full = { width: Math.ceil(Math.max(...all.map((p) => p.x))) + left + pad, height: Math.ceil(Math.max(...all.map((p) => p.y))) + top + pad };
+  const line = (a: { x: number; y: number }, b: { x: number; y: number }, color: string, stroke: number) => `<line x1="${a.x + left}" y1="${a.y + top}" x2="${b.x + left}" y2="${b.y + top}" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round"/>`;
+  const thick = Math.max(1.5, full.width / 160);
+  const grid = [
+    ...Array.from({ length: Math.floor(w) + 1 }, (_, i) => line(at(i, 0), at(i, d), '#1d6fd8', thick)),
+    ...Array.from({ length: Math.floor(d) + 1 }, (_, i) => line(at(0, i), at(w, i), '#1d6fd8', thick)),
+    line(at(w, 0), at(w, d), '#1d6fd8', thick),
+    line(at(0, d), at(w, d), '#1d6fd8', thick),
+  ];
+  const mark = [...(tip ? [line(px, tip, '#e0372c', thick * 1.5), `<circle cx="${tip.x + left}" cy="${tip.y + top}" r="${thick * 2.5}" fill="#e0372c"/>`] : []), `<circle cx="${px.x + left}" cy="${px.y + top}" r="${thick * 2}" fill="#e0372c" stroke="#ffffff" stroke-width="${thick / 2}"/>`];
+  const svg = (shapes: string[]) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${full.width}" height="${full.height}">${shapes.join('')}</svg>`);
+  return sharp({ create: { ...full, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite([{ input: file, left, top }, { input: svg([...grid, ...mark]), left: 0, top: 0 }])
+    .png()
+    .toBuffer();
+}
+
 async function artCard({ n, project: { config }, target, meta, item }: Numbered): Promise<Card> {
   const name = item.assets[0]!;
   const asset = meta.assets[name]!;
@@ -161,6 +196,9 @@ async function artCard({ n, project: { config }, target, meta, item }: Numbered)
   const css = [Math.max(1, Math.round(width / scale)), Math.max(1, Math.round(height / scale))] as const;
   const approved = approvedOf(config, target.target, asset);
   const pictures: Picture[] = approved && approved.sha256 !== fileSha(file) ? [{ image: approvedPath(config, target.target, 'final', name), caption: 'approved now' }, { image: file, caption: 'new' }] : [{ image: file }];
+  const iso = asset.iso;
+  if (iso && !iso.wall && asset.anchor) pictures.push({ image: await onGrid(file, iso, asset.anchor, iso.tile ?? cellPx(config, scale)), caption: iso.footprint ? 'footprint and pivot' : 'cell and pivot' });
+  const ground = iso?.wall ? `${iso.wall} back wall, ${iso.length} cells` : [iso?.footprint ? `footprint ${iso.footprint.join('×')}` : '', iso?.facing ? `faces ${iso.facing}${iso.flip ? `, mirrored ${iso.flip}` : ''}` : ''].filter(Boolean).join(' · ');
   const small: Picture[] = [];
   const actual = css[0] <= 110 && css[1] <= 200 ? await sharp(file).resize(css[0], css[1], { fit: 'fill' }).png().toBuffer() : undefined;
   const channel = asset.tint ?? target.tint;
@@ -179,6 +217,7 @@ async function artCard({ n, project: { config }, target, meta, item }: Numbered)
     small,
     lines: [
       { text: `${target.kind} · ${width}×${height} px · ${css[0]}×${css[1]} at 1x` },
+      ...(ground ? [{ text: ground }] : []),
       ...(fit ? [{ text: `layer overlap ${fit.iou}, scale ${fit.scale}, covers ${Math.round(fit.coverage * 100)}% of the base`, ...(fit.iou < 0.8 ? { color: COLORS.bad } : {}) }] : []),
       ...problems(meta, asset.note),
     ],

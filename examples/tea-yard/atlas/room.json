@@ -1,0 +1,59 @@
+{
+  "frames": {
+    "tea-room": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 1062,
+        "h": 1015
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 1062,
+        "h": 1015
+      },
+      "sourceSize": {
+        "w": 1062,
+        "h": 1015
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 0.6952275862068965
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 0.6952275862068965
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 1062,
+        "h": 1015
+      },
+      "source": 1186,
+      "iso": {
+        "footprint": [
+          4,
+          4
+        ]
+      }
+    }
+  },
+  "meta": {
+    "app": "ukiyo",
+    "version": "1",
+    "image": "room.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1062,
+      "h": 1015
+    },
+    "scale": "2",
+    "iso": {
+      "tile": 256
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "project": {
+    "name": "Tea Yard",
+    "description": "Isometric tea house yard: place stalls, lanterns and plants, and watch a fox visit."
+  },
+  "view": "isometric",
+  "style": { "file": "art/style.md" },
+  "manifest": "art/manifest.json",
+  "out": "art/generated",
+  "provider": { "name": "codex", "concurrency": 1, "gapMs": 6000, "model": "gpt-image-2", "effort": "low", "timeoutMs": 420000 },
+  "cutout": { "mode": "chroma", "chroma": "#FFFFFF", "threshold": 44 },
+  "atlas": { "dir": "atlas", "groupBy": "game", "scale": 2, "unit": 64, "padding": 8 },
+  "iso": { "tile": 2 },
+  "kinds": {
+    "building": { "height": 3, "anchor": "bottom-center" },
+    "prop": { "height": 1.5, "anchor": "bottom-center" },
+    "tree": { "height": 4, "anchor": "bottom-center" },
+    "visitor": { "height": 1.5, "anchor": "bottom-center" },
+    "wall": { "height": 3, "anchor": "bottom-left", "view": "front" },
+    "room": { "width": 8, "anchor": "center" }
+  },
+  "references": { "firstTarget": true, "auto": { "max": 2, "match": ["kind"] } }
+}

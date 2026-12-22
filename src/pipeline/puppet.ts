@@ -21,7 +21,7 @@ export type PuppetSteps = ReturnType<typeof createPuppetSteps>;
 
 /** The body of a puppet, and `ukiyo final` of puppet targets. */
 export function createPuppetSteps(core: Core, split: SplitSteps) {
-  const { config, emit, backgroundFor, byName, frameNameOf } = core;
+  const { config, emit, backgroundFor, byName, basePivot, frameNameOf } = core;
   const { partRig } = split;
 
   // ---- puppet ----------------------------------------------------------------------
@@ -265,6 +265,10 @@ export function createPuppetSteps(core: Core, split: SplitSteps) {
     const kindAnchor = config.kinds[target.kind]?.anchor ?? 'bottom-center';
     const anchorPoint = anchorFraction(kindAnchor);
     const placed = { x: 0, y: 0, width: 0, height: 0 };
+    const pivot = basePivot(byName.get(baseName)!, baseAsset, { x: 0, y: 0, width: base.width, height: base.height });
+    const iso = readMeta(config, byName.get(baseName)!).assets[baseAsset]?.iso;
+    /** The pivot of every part: the pivot of the base on isometric art, else the body's anchor point. */
+    const pivotAt = () => (pivot ? { x: margin + pivot.x * base.width, y: margin + pivot.y * base.height } : { x: placed.x + anchorPoint.x * placed.width, y: placed.y + anchorPoint.y * placed.height });
     const limbIds = target.limbs.map((limb) => limb.id);
     const animations = Object.fromEntries(Object.entries(target.animations).map(([name, clip]) => [name, typeof clip === 'string' ? presetClip(clip, limbIds, bodyBox.height, target.bend?.id) : clip]));
     for (const part of parts) {
@@ -292,8 +296,9 @@ export function createPuppetSteps(core: Core, split: SplitSteps) {
         width: pad.width,
         height: pad.height,
         content: { x: pad.dx, y: pad.dy, width: w, height: h },
-        // Every pivot is the body's anchor point, so tools that stack frames by pivot line them up.
-        anchor: { x: (placed.x + anchorPoint.x * placed.width - x) / pad.width, y: (placed.y + anchorPoint.y * placed.height - y) / pad.height },
+        // All parts have one pivot, so tools that stack frames by pivot line them up.
+        anchor: { x: (pivotAt().x - x) / pad.width, y: (pivotAt().y - y) / pad.height },
+        iso,
         part: {
           base: bodyFrame,
           baseWidth: placed.width,

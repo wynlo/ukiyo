@@ -122,3 +122,13 @@ export const starterStyle: StyleGuide = {
 
 Describe the look of your game here. This text goes into every prompt as the STYLE section. Cover the core aesthetic, edges and outlines, colour, shading, view and proportion, detail level and composition. Keep it specific: name colours by hex and say what is not allowed.`,
 };
+
+/** Written by `ukiyo init --view isometric`. */
+export const isometricStarterStyle: StyleGuide = {
+  ...starterStyle,
+  description: 'Cute flat isometric game sprites with a soft dark-brown outline, flat fills with one shade for each side, chunky rounded shapes, readable at small sizes.',
+  shapeLanguage: ['chunky', 'rounded corners', 'simple silhouettes', 'isometric', 'clear top, left and right sides'],
+  renderingRules: ['flat fills, with a lighter top and a darker right side', ...starterStyle.renderingRules.slice(1)],
+  bannedTraits: [...starterStyle.bannedTraits, 'perspective', 'vanishing point', 'cast shadow'],
+  styleLock: starterStyle.styleLock.replace('Cute flat sprites', 'Cute flat isometric sprites'),
+};

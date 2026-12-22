@@ -24,6 +24,8 @@ export type TemplateSet = {
   version: string;
   render(name: string, view: object): string;
   poses: Record<string, string>;
+  /** Pose text that replaces `poses` on isometric art. */
+  isoPoses: Record<string, string>;
 };
 
 const cache = new Map<string, TemplateSet>();
@@ -59,12 +61,15 @@ export function loadTemplates(version: string, overrideDir?: string): TemplateSe
     else templates.set(name, hb.compile(source, { noEscape: true, strict: false }));
   }
 
-  const posesFile = files.get('poses.json');
-  const poses = posesFile ? (JSON.parse(fs.readFileSync(posesFile, 'utf8')) as Record<string, string>) : {};
+  const readPoses = (file: string): Record<string, string> => {
+    const full = files.get(file);
+    return full ? (JSON.parse(fs.readFileSync(full, 'utf8')) as Record<string, string>) : {};
+  };
 
   const set: TemplateSet = {
     version,
-    poses,
+    poses: readPoses('poses.json'),
+    isoPoses: readPoses('poses-iso.json'),
     render(name, view) {
       const template = templates.get(name);
       if (!template) throw new Error(`Prompt template "${name}.md" not found in prompts/${version}`);

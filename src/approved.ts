@@ -82,10 +82,12 @@ export function snapshotApproved(config: ResolvedConfig, target: Target, meta: T
   const sha = fileSha(final);
   if (!sha) return false;
   if (asset.approved?.sha256 === sha && fs.existsSync(approvedPath(config, target.target, 'final', name))) {
+    const before = JSON.stringify(asset.approved);
     // A record from before the scale was kept.
-    if (asset.approved.scale !== undefined || meta.finalScale === undefined) return false;
-    asset.approved.scale = meta.finalScale;
-    return true;
+    if (asset.approved.scale === undefined && meta.finalScale !== undefined) asset.approved.scale = meta.finalScale;
+    // A new footprint, direction or origin can leave the pixels as they are.
+    if (asset.isoKey !== asset.approved.isoKey) Object.assign(asset.approved, { iso: asset.iso, isoKey: asset.isoKey, anchor: asset.anchor });
+    return JSON.stringify(asset.approved) !== before;
   }
   for (const stage of ['cut', 'frames'] as const) {
     const from = candidatePath(config, target.target, stage, name);
@@ -103,6 +105,8 @@ export function snapshotApproved(config: ResolvedConfig, target: Target, meta: T
     ...(asset.height !== undefined ? { height: asset.height } : {}),
     ...(asset.content ? { content: asset.content } : {}),
     ...(asset.anchor ? { anchor: asset.anchor } : {}),
+    ...(asset.iso ? { iso: asset.iso } : {}),
+    ...(asset.isoKey ? { isoKey: asset.isoKey } : {}),
     ...(asset.tint ? { tint: asset.tint } : {}),
     ...(asset.detail !== undefined ? { detail: asset.detail } : {}),
     ...(asset.sourceScale !== undefined ? { sourceScale: asset.sourceScale } : {}),
@@ -163,6 +167,8 @@ export function restoreApproved(config: ResolvedConfig, target: Target, meta: Ta
   meta.assets[name] = {
     ...asset,
     content: undefined,
+    iso: undefined,
+    isoKey: undefined,
     lights: undefined,
     part: undefined,
     detail: undefined,

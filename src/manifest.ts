@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { faceNames } from './ops/front.js';
+import { FACINGS } from './ops/iso.js';
 import { BLOCK, TILE_NAMES } from './ops/tileset.js';
 
 const nameSchema = z
@@ -107,8 +108,22 @@ const base = {
   stroke: z.number().positive().optional(),
   /** Outline colour for `stroke`, e.g. the furniture's outline colour. Default: the target's own outline colour. */
   strokeColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
-  /** Kept for manifests that mark UI art front-facing; every style is front-facing now. */
-  view: z.enum(['front']).optional(),
+  /** The camera of the art. Overrides the kind's `view` and the project's `view`. */
+  view: z.enum(['front', 'isometric']).optional(),
+  /**
+   * Isometric `single`, `sheet` and `backdrop` only. The ground area of the
+   * art in grid cells: `[w, d]`, with `w` along the edge that runs down to the
+   * right and `d` along the edge that runs down to the left. It sets the size
+   * of the art (unless `height` or `width` is set) and its pivot. All assets
+   * of a sheet have the same footprint. A `backdrop` is a room of this size.
+   */
+  footprint: z.tuple([z.number().positive().multipleOf(0.5), z.number().positive().multipleOf(0.5)]).optional(),
+  /** Isometric art only. The pivot as fractions of the art's box, when the pivot that `final` finds is wrong. */
+  origin: z.tuple([z.number(), z.number()]).optional(),
+  /** With `footprint`: how tall the box of the guide image is, in board units. For a room, the height of its walls. Default: from `height`, else 1 cell (1.5 for a room). */
+  rise: z.number().positive().optional(),
+  /** Isometric `single` and `strip` only. The grid direction the subject faces: `se` is down to the right. */
+  facing: z.enum(FACINGS).optional(),
   /** Reference images for this target's generation calls (see `references` in `ukiyo.json`). */
   references: z.array(referenceEntrySchema).optional(),
   /**
@@ -179,6 +194,8 @@ export const targetSchema = z.discriminatedUnion('compose', [
      * when the body of a frame differs from it.
      */
     character: assetRef.optional(),
+    /** Isometric strips: the direction of each frame, same order. Replaces `facing`. */
+    facings: z.array(z.enum(FACINGS)).optional(),
   }),
   z.object({
     ...base,
@@ -221,6 +238,16 @@ export const targetSchema = z.discriminatedUnion('compose', [
     side: assetRef.optional(),
     /** Height of the `block` tile, in board units. */
     depth: z.number().positive().default(0.5),
+  }),
+  z.object({
+    ...base,
+    compose: z.literal('iso-wall'),
+    /** The front-facing panel both walls are made from (`<target>/<asset>`). */
+    base: assetRef,
+    /** Length of the wall in grid cells. `height` is its height in board units. */
+    length: z.number().positive().multipleOf(0.5),
+    /** How much darker the left wall is, 0 to 1. The light comes from the upper left, so the left wall faces away from it. */
+    shade: z.number().min(0).max(0.9).default(0.12),
   }),
   z.object({
     ...base,
@@ -522,6 +549,7 @@ export type SplitTarget = Extract<Target, { compose: 'split' }>;
 export type PuppetTarget = Extract<Target, { compose: 'puppet' }>;
 export type TextureTarget = Extract<Target, { compose: 'texture' }>;
 export type TilesetTarget = Extract<Target, { compose: 'tileset' }>;
+export type IsoWallTarget = Extract<Target, { compose: 'iso-wall' }>;
 /** A target that is made from the art of its `base`. */
 export type DerivedTarget = LayerTarget | SplitTarget | PuppetTarget;
 
@@ -532,6 +560,11 @@ export function isDerived(target: Target): target is DerivedTarget {
 /** Textures and tilesets. They fill their frame, and `pack` writes each one to its own files. */
 export function isTileArt(target: Target): target is TextureTarget | TilesetTarget {
   return target.compose === 'texture' || target.compose === 'tileset';
+}
+
+/** An isometric room: a floor with two back walls. Only an isometric backdrop has a `footprint` (`checkViews`). */
+export function isRoom(target: Target): boolean {
+  return target.compose === 'backdrop' && target.footprint !== undefined;
 }
 
 /** The targets a tileset is made from: its textures, or the top-down tileset and the side texture of an isometric one. */
@@ -590,6 +623,8 @@ export function assetNames(target: Target): string[] {
       return ['body', ...target.limbs.map((limb) => limb.id), ...target.faces.map((face) => face.id)];
     case 'tileset':
       return [...TILE_NAMES, ...(target.view === 'front' ? faceNames(target.height) : []), ...(target.side ? [BLOCK] : [])];
+    case 'iso-wall':
+      return ['left', 'right'];
     case 'single':
     case 'backdrop':
     case 'texture':
@@ -641,6 +676,27 @@ function checkTilesets(manifest: Manifest): void {
   }
 }
 
+/** Refuses an iso-wall whose base cannot be a wall panel, and a target that uses a wall as its character or base. */
+function checkWalls(manifest: Manifest): void {
+  const at = new Map(manifest.map((t, i) => [t.target, i]));
+  for (const target of manifest) {
+    const refs = target.compose === 'layer' ? [target.base, ...target.layers.map((l) => l.base)] : target.compose === 'split' || target.compose === 'puppet' ? [target.base] : target.compose === 'strip' ? [target.character] : target.compose === 'parts' ? [target.reference] : [];
+    for (const ref of refs) {
+      if (ref && manifest[at.get(splitRef(ref)[0]) ?? -1]?.compose === 'iso-wall') throw new Error(`Target "${target.target}": "${ref}" is an iso-wall output. Use a character or a prop.`);
+    }
+    if (target.compose !== 'iso-wall') continue;
+    const head = `Iso-wall target "${target.target}"`;
+    const [name, asset] = splitRef(target.base);
+    const owner = manifest[at.get(name) ?? -1];
+    if (!owner) throw new Error(`${head}: base target "${name}" is not in the manifest`);
+    if (!assetNames(owner).includes(asset)) throw new Error(`${head}: "${name}" has no asset "${asset}"`);
+    if (at.get(name)! >= at.get(target.target)!) throw new Error(`${head} must come after its base target "${name}" in the manifest`);
+    if (owner.compose !== 'single' && owner.compose !== 'backdrop' && owner.compose !== 'texture' && owner.compose !== 'sheet') throw new Error(`${head}: base "${target.base}" is a ${owner.compose} output. Use a panel from a single, sheet, backdrop or texture target.`);
+    if (target.drawn !== undefined) throw new Error(`${head}: remove "drawn". Set it on the base target.`);
+    if (target.width !== undefined) throw new Error(`${head}: remove "width". "length" sets the width.`);
+  }
+}
+
 export function loadManifest(manifestPath: string): Manifest {
   if (!fs.existsSync(manifestPath)) {
     throw new Error(`Manifest not found: ${manifestPath}`);
@@ -652,6 +708,7 @@ export function loadManifest(manifestPath: string): Manifest {
   }
   const seen = new Set<string>();
   checkTilesets(parsed.data);
+  checkWalls(parsed.data);
   for (const target of parsed.data) {
     if (seen.has(target.target)) {
       throw new Error(`Duplicate target "${target.target}" in manifest`);
@@ -768,7 +825,16 @@ export function loadManifest(manifestPath: string): Manifest {
   return parsed.data;
 }
 
-export function exampleManifest(): Manifest {
+export function exampleManifest(view: 'front' | 'isometric' = 'front'): Manifest {
+  if (view === 'isometric') {
+    return [
+      { target: 'counter', kind: 'furniture', compose: 'single', game: 'main', subject: 'a wooden cafe counter with a small till and a cake dome', footprint: [2, 1] },
+      { target: 'props-1', kind: 'furniture', compose: 'sheet', game: 'main', category: 'Cafe furniture', assets: ['round stool', 'potted fern', 'wooden crate', 'square side table'], footprint: [1, 1] },
+      { target: 'guest-fox', kind: 'visitor', compose: 'strip', game: 'main', subject: 'a small round fox in a knitted scarf', frames: ['idle-se', 'idle-ne'], facings: ['se', 'ne'] },
+      { target: 'wall-panel', kind: 'wall', compose: 'backdrop', game: 'main', subject: 'warm wood-panel cafe wall with one window', aspect: '1:1', seamless: true, width: 2 },
+      { target: 'cafe-wall', kind: 'wall', compose: 'iso-wall', game: 'main', base: 'wall-panel/wall-panel', length: 3, shade: 0.12 },
+    ];
+  }
   return [
     {
       target: 'items-1',

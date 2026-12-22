@@ -6,7 +6,7 @@ Create one production-ready game sprite: {{subject}}.
 CANVAS AND LAYOUT:
 {{> canvas}}
 One asset only, centred, filling about 80% of the canvas, fully inside the frame.
-Front-facing view. No ground line, no scene, no labels, no text.
+{{#if iso}}{{> iso}} {{else}}Front-facing view. {{/if}}No ground line, no scene, no labels, no text.
 
 SPRITE RULES:
 Strong rounded silhouette, readable when shrunk.

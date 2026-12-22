@@ -40,7 +40,7 @@ CANVAS AND LAYOUT:
 Parts-sheet layout: a 3-column grid, one part per invisible cell, filled in reading order (left to right, then top to bottom) in EXACTLY the order the parts are listed above. The first listed part is top-left; the last is bottom-right. Do not rearrange for looks.
 Large crop-safe gutters between cells. No part touches another. Do not show the assembled character.
 No labels, text, numbers, arrows, scene, or decorative filler.
-{{#unless rigged}}Draw each part front-facing, as it appears on the assembled character.{{/unless}}
+{{#unless rigged}}{{#if iso}}Draw each part in the isometric view it has on the assembled character: a 2:1 dimetric camera that looks down at 30 degrees, with no perspective.{{else}}Draw each part front-facing, as it appears on the assembled character.{{/if}}{{/unless}}
 {{> tint}}
 
 {{> negative}}

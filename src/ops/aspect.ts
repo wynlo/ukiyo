@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import sharp from 'sharp';
 import type { Anchor, ResolvedConfig } from '../config.js';
-import { isTileArt, type Target } from '../manifest.js';
+import { isRoom, isTileArt, type Target } from '../manifest.js';
 import { anchorFraction } from './crop.js';
 
 /**
@@ -20,9 +20,9 @@ export function parseAspect(value: string): number {
   return w / h;
 }
 
-/** The target's declared aspect ratio, or null when neither the target nor its kind declares one. The view of tile art sets its shape. */
+/** The target's declared aspect ratio, or null when neither the target nor its kind declares one. The view of tile art sets its shape, and the grid sets the shape of a room and of a wall. */
 export function declaredAspect(config: ResolvedConfig, target: Target): { label: string; ratio: number } | null {
-  if (isTileArt(target)) return null;
+  if (isTileArt(target) || isRoom(target) || target.compose === 'iso-wall') return null;
   const label = target.aspect ?? config.kinds[target.kind]?.aspect;
   return label ? { label, ratio: parseAspect(label) } : null;
 }

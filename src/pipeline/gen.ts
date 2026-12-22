@@ -429,6 +429,10 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
         if (await genPuppet(target, force)) break;
         continue;
       }
+      if (target.compose === 'iso-wall') {
+        emit({ type: 'skip', step: 'gen', target: target.target, message: `nothing to generate: the walls are made from ${target.base}` });
+        continue;
+      }
       if (target.compose === 'tileset') {
         if (await genTileset(target, force)) break;
         if (i < targets.length - 1 && target.edge) await pause();
@@ -518,6 +522,7 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
       emit({ type: 'done', step: 'import', target: target.target, message: `frames/${asset}.png` });
       return;
     }
+    if (target.compose === 'iso-wall') throw new Error(`"${name}" is an iso-wall, so it takes no image. Import its base ${target.base}.`);
     if (target.compose === 'tileset' && !target.edge) throw new Error(`Tileset target "${name}" has no "edge", so it takes no image`);
     const extra = target.compose === 'tileset' ? 'edge' : target.compose === 'texture' && asset === 'repair' ? 'repair' : undefined;
     if (extra) {
@@ -592,6 +597,7 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
   const edit = async (name: string, asset: string, instruction: string) => {
     const target = byName.get(name);
     if (!target) throw new Error(`Unknown target "${name}"`);
+    if (target.compose === 'iso-wall') throw new Error(`"${name}" is an iso-wall. Edit its base ${target.base}, then run \`ukiyo final\`.`);
     if (target.compose === 'tileset') throw new Error(`"${name}" is a tileset: its tiles are drawn together. Change "edge" or "notes" in the manifest and run \`ukiyo gen --force ${name}\`.`);
     protectApproved(config, target);
     const source = stagePath(config, target.target, 'cut', asset);

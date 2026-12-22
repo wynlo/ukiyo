@@ -3,7 +3,9 @@ import path from 'node:path';
 import { MaxRectsPacker } from 'maxrects-packer';
 import sharp from 'sharp';
 import type { PartMeta, RigClip } from '../meta.js';
+import { fromWall, toWall, type IsoMeta } from './iso.js';
 import { atlasLights, type LightPoint } from './lights.js';
+import { readRaster, toSharp } from './raster.js';
 
 export type PackInput = {
   /** Frame name in the atlas, e.g. "guest-fox/idle" or "counter". */
@@ -24,6 +26,8 @@ export type PackInput = {
   detail?: number;
   /** The most px the frame's longest side can have from its source without enlarging it. Written to the frame as is. */
   source?: number;
+  /** Isometric art: its footprint and direction. Written to the frame. */
+  iso?: IsoMeta;
 };
 
 export type PackOptions = {
@@ -36,6 +40,8 @@ export type PackOptions = {
   /** Power-of-two sheet size, for mipmaps on WebGL 1. */
   pot?: boolean;
   quality?: number;
+  /** The width of a grid cell in atlas px. Written to `meta.iso.tile` when a frame is isometric. */
+  isoTile?: number;
 };
 
 type PhaserFrame = {
@@ -74,6 +80,14 @@ type PhaserFrame = {
    * width. `piece` names the split piece that carries the light.
    */
   lights?: ReturnType<typeof atlasLights>;
+  /**
+   * Isometric art. `footprint`: cells along the grid x and y axes, with the
+   * pivot on its centre. `facing`: the direction the art faces. `flip`: the
+   * direction it shows when it is mirrored. `wall`: a back wall, `length`
+   * cells long, with the pivot on the lower end of the back corner. `tile`:
+   * the width of a cell in this frame, when it is not `meta.iso.tile`.
+   */
+  iso?: IsoMeta;
 };
 
 /** A side of `px` resampled by `factor`: rounded, at least 1 px. */
@@ -109,6 +123,8 @@ export async function resampleInputs(inputs: PackInput[], factor: number, dir: s
       const width = edges ? Math.max(1, edges.x1 - edges.x0) : shipSide(input.width, factor);
       const height = edges ? Math.max(1, edges.y1 - edges.y0) : shipSide(input.height, factor);
       const file = path.join(dir, `${i}.png`);
+      const wall = input.iso?.wall;
+      if (wall) return resampleWall(input, wall, factor, file);
       await sharp(input.file).resize(width, height, { fit: 'fill', kernel: 'lanczos3' }).png({ compressionLevel: 1 }).toFile(file);
       const fx = width / input.width;
       const fy = height / input.height;
@@ -123,11 +139,31 @@ export async function resampleInputs(inputs: PackInput[], factor: number, dir: s
         ...(part ? { part } : {}),
         ...(input.lights ? { lights: input.lights.map((l) => ({ ...l, x: l.x * fx, y: l.y * fy, radius: l.radius * fx })) } : {}),
         ...(input.source !== undefined ? { source: Math.floor(input.source * factor) } : {}),
+        ...(input.iso?.tile !== undefined ? { iso: { ...input.iso, tile: scaled(input.iso.tile, factor) } } : {}),
       };
     }),
   );
   if (baseFile) await closeSeams(out, inputs.map((input) => input.file), dir, baseFile);
   return out;
+}
+
+/** Resamples a wall as a flat panel, so its slanted edges still move by whole px and meet the floor tiles. */
+async function resampleWall(input: PackInput, side: 'left' | 'right', factor: number, file: string): Promise<PackInput> {
+  const width = scaled(input.width, factor);
+  const height = scaled(input.height - input.width / 2, factor);
+  if (width % 2 !== 0 || !Number.isInteger(height)) throw new Error(`the wall ${input.name} is ${width} px wide and ${height} px tall at the ship scale. Choose a "length", a "height" or an "atlas.shipScale" that gives an even width and a whole height.`);
+  const panel = await toSharp(fromWall(await readRaster(input.file), side)).resize(width, height, { fit: 'fill', kernel: 'lanczos3' }).png().toBuffer();
+  const wall = toWall(await readRaster(panel), side);
+  await toSharp(wall).png({ compressionLevel: 1 }).toFile(file);
+  return {
+    ...input,
+    file,
+    width: wall.width,
+    height: wall.height,
+    content: { x: 0, y: 0, width: wall.width, height: wall.height },
+    ...(input.lights ? { lights: input.lights.map((l) => ({ ...l, x: l.x * factor, y: l.y * factor, radius: l.radius * factor })) } : {}),
+    ...(input.source !== undefined ? { source: Math.floor(input.source * factor) } : {}),
+  };
 }
 
 type Raw = { data: Buffer; width: number; height: number };
@@ -333,10 +369,10 @@ export type PackResult = { png: string; json: string; width: number; height: num
  * Phaser loads with `this.load.atlas`. `pivot` sets Phaser's custom pivot per
  * frame; `anchor` is the same value for other engines.
  */
-type PackRect = { name: string; file: string; anchor: { x: number; y: number }; tint?: string; detail?: number; source?: number; content?: PackInput['content']; part?: PartMeta; lights?: LightPoint[]; width: number; height: number; x: number; y: number };
+type PackRect = { name: string; file: string; anchor: { x: number; y: number }; tint?: string; detail?: number; source?: number; content?: PackInput['content']; part?: PartMeta; lights?: LightPoint[]; iso?: IsoMeta; width: number; height: number; x: number; y: number };
 
 function rectsOf(inputs: PackInput[]): PackRect[] {
-  return inputs.map((input) => ({ width: input.width, height: input.height, name: input.name, file: input.file, anchor: input.anchor, tint: input.tint, detail: input.detail, source: input.source, content: input.content, part: input.part, lights: input.lights, x: 0, y: 0 }));
+  return inputs.map((input) => ({ width: input.width, height: input.height, name: input.name, file: input.file, anchor: input.anchor, tint: input.tint, detail: input.detail, source: input.source, content: input.content, part: input.part, lights: input.lights, iso: input.iso, x: 0, y: 0 }));
 }
 
 /**
@@ -417,6 +453,7 @@ export async function packAtlas(group: string, inputs: PackInput[], outDir: stri
       ...(rect.detail !== undefined && rect.detail < 1 ? { detail: rect.detail } : {}),
       ...(rect.source !== undefined ? { source: rect.source } : {}),
       ...(rect.part ? { part: rect.part } : {}),
+      ...(rect.iso ? { iso: rect.iso } : {}),
       ...(rect.lights?.length ? { lights: atlasLights(rect.lights, rect.content ?? { x: 0, y: 0, width: rect.width, height: rect.height }) } : {}),
     };
   }
@@ -430,6 +467,7 @@ export async function packAtlas(group: string, inputs: PackInput[], outDir: stri
       size: { w: width, h: height },
       scale: String(options.scale),
       ...(options.masterScale !== undefined && options.masterScale !== options.scale ? { masterScale: String(options.masterScale) } : {}),
+      ...(options.isoTile !== undefined && bin.rects.some((rect) => rect.iso) ? { iso: { tile: options.isoTile } } : {}),
     },
   };
   fs.writeFileSync(json, `${JSON.stringify(document, null, 2)}\n`);

@@ -71,6 +71,11 @@ Cover these, one short paragraph each: primary goal, core aesthetic, edges and
 outlines, colour (with hex values), shading, view and proportion, detail
 level, composition. Say what is not allowed as well as what is.
 
+For an isometric project, the style file must not ask for a front-facing view or
+ban an isometric one. `ukiyo doctor` warns about both. Describe the view as 2:1
+isometric with parallel lines and no vanishing point.
+`ukiyo init --view isometric` writes a starter style with these rules.
+
 The composition paragraph bans effect particles around a subject: sparkles,
 stars, glints, dust, smoke, confetti and petals in the air. The game draws
 them over the sprite. A particle is its own asset. Put the same words in

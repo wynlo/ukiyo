@@ -1,0 +1,110 @@
+{
+  "target": "tea-wall",
+  "compose": "iso-wall",
+  "kind": "wall",
+  "game": "yard",
+  "warnings": [],
+  "assets": {
+    "left": {
+      "name": "left",
+      "status": "approved",
+      "width": 512,
+      "height": 576,
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 512,
+        "height": 576
+      },
+      "anchor": {
+        "x": 1,
+        "y": 0.5555555555555556
+      },
+      "iso": {
+        "wall": "left",
+        "length": 4
+      },
+      "detail": 1,
+      "sourceScale": 1,
+      "builtOn": "a3eb0a4050c31a25",
+      "isoKey": "{\"cell\":2,\"height\":2.5,\"length\":4,\"shade\":0.12}",
+      "reviewedAt": "2026-12-22T05:08:13.132Z",
+      "approved": {
+        "sha256": "884165a94de86ef9",
+        "at": "2026-12-22T05:08:13.135Z",
+        "scale": 2,
+        "width": 512,
+        "height": 576,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 512,
+          "height": 576
+        },
+        "anchor": {
+          "x": 1,
+          "y": 0.5555555555555556
+        },
+        "iso": {
+          "wall": "left",
+          "length": 4
+        },
+        "isoKey": "{\"cell\":2,\"height\":2.5,\"length\":4,\"shade\":0.12}",
+        "detail": 1,
+        "sourceScale": 1,
+        "builtOn": "a3eb0a4050c31a25"
+      }
+    },
+    "right": {
+      "name": "right",
+      "status": "approved",
+      "width": 512,
+      "height": 576,
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 512,
+        "height": 576
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0.5555555555555556
+      },
+      "iso": {
+        "wall": "right",
+        "length": 4
+      },
+      "detail": 1,
+      "sourceScale": 1,
+      "builtOn": "a3eb0a4050c31a25",
+      "isoKey": "{\"cell\":2,\"height\":2.5,\"length\":4,\"shade\":0.12}",
+      "reviewedAt": "2026-12-22T05:08:13.136Z",
+      "approved": {
+        "sha256": "e0c579ae834350a5",
+        "at": "2026-12-22T05:08:13.137Z",
+        "scale": 2,
+        "width": 512,
+        "height": 576,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 512,
+          "height": 576
+        },
+        "anchor": {
+          "x": 0,
+          "y": 0.5555555555555556
+        },
+        "iso": {
+          "wall": "right",
+          "length": 4
+        },
+        "isoKey": "{\"cell\":2,\"height\":2.5,\"length\":4,\"shade\":0.12}",
+        "detail": 1,
+        "sourceScale": 1,
+        "builtOn": "a3eb0a4050c31a25"
+      }
+    }
+  },
+  "finalScale": 2
+}

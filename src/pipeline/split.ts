@@ -16,7 +16,7 @@ export type SplitSteps = ReturnType<typeof createSplitSteps>;
 
 /** `ukiyo final` of split targets and of rigged parts. */
 export function createSplitSteps(core: Core, lights: LightsSteps) {
-  const { config, manifest, emit, frameNameOf, scaleFor, byName } = core;
+  const { config, manifest, emit, frameNameOf, scaleFor, byName, basePivot } = core;
   const { lightRules, emitsOf, isLightSource } = lights;
 
   /**
@@ -341,7 +341,9 @@ export function createSplitSteps(core: Core, lights: LightsSteps) {
     // Write every output: cropped to its art, padded to the declared aspect about its centre.
     const declared = declaredAspect(config, target);
     const baseFrame = frameNameOf(target.base);
-    const baseAnchor = anchorFraction(config.kinds[byName.get(baseName)!.kind]?.anchor ?? 'bottom-center');
+    const owner = byName.get(baseName)!;
+    const baseAnchor = basePivot(owner, splitRef(target.base)[1], { x: 0, y: 0, width, height }) ?? anchorFraction(config.kinds[owner.kind]?.anchor ?? 'bottom-center');
+    const iso = readMeta(config, owner).assets[splitRef(target.base)[1]]?.iso;
     const write = async (name: string, raster: Raster, role: PartMeta['role'], joint: [number, number] | null, z: number, extra: Partial<PartMeta> = {}) => {
       const bounds = alphaBounds(raster, 0);
       const file = stagePath(config, target.target, 'final', name);
@@ -374,6 +376,7 @@ export function createSplitSteps(core: Core, lights: LightsSteps) {
         content: { x: pad.dx, y: pad.dy, width: w, height: h },
         // The atlas pivot is the base's anchor point, like a layer, so tools that stack frames by pivot line them up.
         anchor: { x: (baseAnchor.x * width - x) / pad.width, y: (baseAnchor.y * height - y) / pad.height },
+        iso,
         part: { base: baseFrame, baseWidth: width, baseHeight: height, x, y, joint: { x: jx - x, y: jy - y }, z, role, ...extra },
       };
     };

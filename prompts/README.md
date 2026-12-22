@@ -13,11 +13,13 @@ Every prompt ukiyo sends is built from the files in this folder. Each folder
 | `puppet-body.md`, `puppet-limb.md` | `ukiyo gen` for a `puppet`: the body edit, and one edit per limb with `draw` |
 | `texture.md`, `texture-repair.md` | `ukiyo gen` for a `texture`: the material, and the edit of its joins with `repair` |
 | `tileset-edge.md` | `ukiyo gen` for a `tileset` with `edge` |
+| `room.md` | `ukiyo gen` for an isometric `backdrop` |
 | `edit.md` | `ukiyo edit` and `ukiyo animate` |
 | `frame.md` | The per-frame instruction for `ukiyo animate` |
 | `codex-relay.md` | The wrapper sent to Codex around every image prompt |
 | `_*.md` | Partials, included with `{{> name}}` (file name without `_`) |
 | `poses.json` | Default pose text per strip frame name |
+| `poses-iso.json` | Pose text that replaces an entry of `poses.json` in an isometric strip |
 
 Templates use [Handlebars](https://handlebarsjs.com/guide/) with HTML
 escaping off. Runs of blank lines are collapsed and the result is trimmed.

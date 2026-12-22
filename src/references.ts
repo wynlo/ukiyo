@@ -3,11 +3,13 @@ import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { fileSha } from './approved.js';
-import type { ResolvedConfig } from './config.js';
-import { assetNames, isDerived, isTileArt, splitRef, type Manifest, type ReferenceEntry, type Target } from './manifest.js';
-import { readMeta, rawPath, refPath, stagePath, type AssetMeta, type Box, type ReferenceRecord, type ReferenceRole, type ReferenceSource, type ReviewStatus } from './meta.js';
+import type { ResolvedConfig, View } from './config.js';
+import { assetNames, isDerived, isRoom, isTileArt, splitRef, type Manifest, type ReferenceEntry, type Target } from './manifest.js';
+import { readMeta, rawPath, refPath, stagePath, targetDir, type AssetMeta, type Box, type ReferenceRecord, type ReferenceRole, type ReferenceSource, type ReviewStatus } from './meta.js';
 import { declaredAspect } from './ops/aspect.js';
+import { boxGuide, roomGuide } from './ops/isoGuide.js';
 import { templatesFor } from './prompt/compose.js';
+import { footprintUnits, guideRise, viewOf } from './view.js';
 
 /**
  * Reference images for a generation call. Every call can attach images that
@@ -66,6 +68,8 @@ export type ResolvedReference = ReferenceRecord & {
   file: string;
   /** Text for the prompt: size and framing of an asset reference. */
   framing?: string;
+  /** The view of an asset of the project. The view of another file is not known. */
+  view?: View;
 };
 
 export type ReferencePlan = {
@@ -90,6 +94,20 @@ function hashOf(file: string): string {
   return sha;
 }
 
+/**
+ * Writes the guide image of an isometric target with a footprint: a box on
+ * the footprint, or an empty room, at the exact angle. Returns its path.
+ */
+export async function writeGuide(config: ResolvedConfig, target: Target, background: string): Promise<string | undefined> {
+  if (!target.footprint || viewOf(config, target) !== 'isometric') return undefined;
+  const rise = guideRise(config, target);
+  const file = path.join(targetDir(config, target.target), 'guide.png');
+  const image = isRoom(target) ? await roomGuide(1024, 1024, target.footprint, rise, background) : await boxGuide(target.footprint, rise, background);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, image);
+  return file;
+}
+
 type Candidate = { id?: string; file: string; source: ReferenceSource; role?: ReferenceRole; status?: ReviewStatus; owner?: Target; asset?: string; meta?: AssetMeta; locked?: boolean };
 
 export function createReferenceResolver(config: ResolvedConfig, manifest: Manifest) {
@@ -105,10 +123,16 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
     }
     return meta;
   };
-  const unitsOf = (target: Target): number | undefined => {
+  /** The size of an asset in the game, e.g. "2 units tall". */
+  const gameSize = (target: Target): string | undefined => {
     const kind = config.kinds[target.kind];
-    return target.compose === 'backdrop' || isTileArt(target) ? (target.width ?? kind?.width) : (target.height ?? kind?.height);
+    const ground = footprintUnits(config, target);
+    const wide = target.compose === 'backdrop' || isTileArt(target);
+    const units = ground ?? (wide ? (target.width ?? kind?.width) : (target.height ?? kind?.height));
+    return units ? `${unitText(units)} ${wide || ground ? 'wide' : 'tall'} in the game` : undefined;
   };
+  /** The view of a target. A layer, a split and a puppet have the view of their base. */
+  const viewAt = (target: Target) => viewOf(config, (isDerived(target) && byName.get(splitRef(target.base)[0])) || target);
 
   /** The file of an asset reference: its final PNG, else its cut PNG. */
   const assetFile = (owner: Target, asset: string): string | null => {
@@ -158,7 +182,9 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
     for (const owner of manifest) {
       if (owner.target === current.target) continue;
       // Overlays and split pieces are fragments of another asset, not whole art.
-      if (isDerived(owner)) continue;
+      if (isDerived(owner) || owner.compose === 'iso-wall') continue;
+      // Art of another view would pass its camera angle on.
+      if (viewAt(owner) !== viewAt(current)) continue;
       // A tile is a fragment too, and a texture shows only a material: it helps another texture or its tileset, not a character.
       if (owner.compose === 'tileset' || (owner.compose === 'texture' && !isTileArt(current))) continue;
       const sameKind = owner.kind === current.kind;
@@ -215,8 +241,8 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
     }
     const anchor = config.kinds[c.owner.kind]?.anchor;
     if (anchor) parts.push(`anchored ${anchor.replace('-', ' ')}`);
-    const units = unitsOf(c.owner);
-    if (units) parts.push(`${unitText(units)} ${c.owner.compose === 'backdrop' || isTileArt(c.owner) ? 'wide' : 'tall'} in the game`);
+    const size = gameSize(c.owner);
+    if (size) parts.push(size);
     return parts.join(', ');
   };
 
@@ -240,6 +266,7 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
     status: c.status,
     sha256: hashOf(c.file),
     framing: settings.framing ? framingOf(c) : undefined,
+    view: c.owner && viewAt(c.owner),
   });
 
   /**
@@ -247,8 +274,9 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
    * `editing` is set for `ukiyo edit` and `ukiyo animate`: they may use other
    * assets of the same target (never the asset itself, which is the input).
    * `character` is the image of the character to draw again: a path, or an id. Default: the target's `character`.
+   * `guide` is the file from `writeGuide`. Only --no-refs drops it.
    */
-  const resolve = (current: Target, options: { request?: ReferenceRequest; input?: ReferenceInput; editing?: string; exclude?: string[]; character?: string } = {}): ReferencePlan => {
+  const resolve = (current: Target, options: { request?: ReferenceRequest; input?: ReferenceInput; editing?: string; exclude?: string[]; character?: string; guide?: string } = {}): ReferencePlan => {
     const request = options.request ?? {};
     const mode = current.referencesMode ?? 'add';
     const dropped: ReferencePlan['dropped'] = [];
@@ -260,6 +288,7 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
     // The character a target draws again goes first and does not use up its cap. Only --no-refs drops it.
     const character = options.character ?? ('character' in current ? current.character : undefined);
     if (character && !request.none) push(character, 'explicit', 'character', true);
+    if (options.guide && !request.none) queue.push({ file: options.guide, source: 'guide', role: 'guide', locked: true });
     // Locked anchors go first in every mode, and under --refs-only. Only --no-refs drops them.
     const locked = settings.lockAnchors && !request.none;
     if (locked) for (const e of settings.anchors.map(entryOf)) push(e.ref, 'anchor', e.role, true);
@@ -322,8 +351,7 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
   const ownFraming = (current: Target): string | undefined => {
     if (!settings.framing) return undefined;
     const aspect = declaredAspect(config, current)?.label;
-    const units = unitsOf(current);
-    const parts = [aspect ? `each asset goes in a ${aspect} frame` : '', units ? `${unitText(units)} ${current.compose === 'backdrop' || isTileArt(current) ? 'wide' : 'tall'} in the game` : ''].filter(Boolean);
+    const parts = [aspect ? `each asset goes in a ${aspect} frame` : '', gameSize(current) ?? ''].filter(Boolean);
     return parts.length ? parts.join(', ') : undefined;
   };
 
@@ -342,6 +370,8 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
         // A limb edit adds one part to a body in the marker colour, so the character is only the model for that part.
         part: r.role === 'character' && current.compose === 'puppet',
         style: r.role === 'style',
+        otherView: r.view ? r.view !== viewAt(current) : viewAt(current) === 'isometric',
+        guide: r.role === 'guide',
         proportions: r.role === 'proportions',
         family: r.role === 'family',
         framing: r.framing,

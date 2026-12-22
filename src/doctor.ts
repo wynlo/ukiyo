@@ -2,11 +2,29 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { findConfigPath, loadConfig, type ResolvedConfig } from './config.js';
-import { loadManifest } from './manifest.js';
+import { loadManifest, type Manifest } from './manifest.js';
 import { createProvider } from './providers/index.js';
 import { skillInstallState } from './skill.js';
+import { checkViews, viewOf } from './view.js';
 
 export type Check = { name: string; ok: boolean; details: string[] };
+
+/** Warnings about a style file or project templates that ask for another view than the isometric targets. */
+export function viewWarnings(config: ResolvedConfig, manifest: Manifest): string[] {
+  const isometric = manifest.filter((t) => t.compose !== 'iso-wall' && viewOf(config, t) === 'isometric');
+  if (isometric.length === 0) return [];
+  const style = config.styleGuide;
+  const file = path.relative(config.root, config.styleFile);
+  const out: string[] = [];
+  const asks = [style.description, style.styleLock, ...style.shapeLanguage, ...style.renderingRules, config.style.additionalDetails].join('\n').match(/front[- ]facing|straight[- ]on|side view|eye[- ]level/i);
+  if (asks) out.push(`warning: ${file} says "${asks[0]}", but ${isometric.length} target${isometric.length === 1 ? ' is' : 's are'} isometric. Remove it, or say which targets it is for.`);
+  const bans = style.bannedTraits.find((trait) => /isometric|dimetric|three[- ]quarter|angled/i.test(trait));
+  if (bans) out.push(`warning: ${file} bans "${bans}", but ${isometric.length} target${isometric.length === 1 ? ' is' : 's are'} isometric. Remove it from bannedTraits.`);
+  const { promptsDir } = config;
+  const old = promptsDir ? ['single', 'sheet', 'strip', 'parts'].map((name) => path.join(promptsDir, `${name}.md`)).filter((file) => fs.existsSync(file) && !/\{\{(#if|>) *iso/.test(fs.readFileSync(file, 'utf8'))) : [];
+  if (old.length) out.push(`warning: ${old.map((template) => path.basename(template)).join(', ')} in ${path.relative(config.root, promptsDir!)} has no isometric text. Copy the {{#if iso}} block from the built-in template.`);
+  return out;
+}
 
 export async function runDoctor(configPath?: string): Promise<Check[]> {
   const checks: Check[] = [];
@@ -37,8 +55,9 @@ export async function runDoctor(configPath?: string): Promise<Check[]> {
   if (config) {
     try {
       const manifest = loadManifest(config.manifestPath);
+      checkViews(config, manifest);
       const unknownKinds = manifest.filter((t) => !config!.kinds[t.kind]).map((t) => `${t.target} uses kind "${t.kind}"`);
-      checks.push({ name: 'manifest', ok: unknownKinds.length === 0, details: [`${manifest.length} targets in ${path.relative(config.root, config.manifestPath)}`, ...unknownKinds] });
+      checks.push({ name: 'manifest', ok: unknownKinds.length === 0, details: [`${manifest.length} targets in ${path.relative(config.root, config.manifestPath)}`, ...unknownKinds, ...viewWarnings(config, manifest)] });
     } catch (error) {
       checks.push({ name: 'manifest', ok: false, details: [error instanceof Error ? error.message : String(error)] });
     }

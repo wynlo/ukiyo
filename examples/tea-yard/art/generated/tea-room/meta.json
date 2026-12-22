@@ -1,0 +1,100 @@
+{
+  "target": "tea-room",
+  "compose": "backdrop",
+  "kind": "room",
+  "game": "room",
+  "warnings": [],
+  "assets": {
+    "tea-room": {
+      "name": "tea-room",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/tea-room/guide.png",
+          "role": "guide",
+          "source": "guide",
+          "sha256": "03dd87305c856dc5"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/tea-stall/raw.png",
+          "role": "style",
+          "source": "first-target",
+          "sha256": "2177c756135350b8"
+        }
+      ],
+      "cutFrom": "486d657acf723904",
+      "width": 1062,
+      "height": 1015,
+      "detail": 1,
+      "sourceScale": 1.117,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.6952275862068965
+      },
+      "isoKey": "{\"cell\":2,\"footprint\":[4,4],\"origin\":[0.5,0.696],\"width\":8.3}",
+      "iso": {
+        "footprint": [
+          4,
+          4
+        ]
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 1062,
+        "height": 1015
+      },
+      "reviewedAt": "2026-12-22T05:08:13.138Z",
+      "approved": {
+        "sha256": "2c2a8ebe0c117206",
+        "at": "2026-12-22T05:08:13.145Z",
+        "scale": 2,
+        "width": 1062,
+        "height": 1015,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 1062,
+          "height": 1015
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 0.6952275862068965
+        },
+        "iso": {
+          "footprint": [
+            4,
+            4
+          ]
+        },
+        "isoKey": "{\"cell\":2,\"footprint\":[4,4],\"origin\":[0.5,0.696],\"width\":8.3}",
+        "detail": 1,
+        "sourceScale": 1.117
+      }
+    }
+  },
+  "prompt": "TASK:\nCreate one empty isometric game room: an empty tea house room with a tatami mat floor and cream plaster walls with wood beams.\n\nPROJECT CONTEXT:\nTea Yard: Isometric tea house yard: place stalls, lanterns and plants, and watch a fox visit.\n\nSTYLE:\nSTYLE LOCK: A warm, cosy tea garden in flat isometric shapes.\n\nPRIMARY GOAL: Cute sprites for a phone game on an isometric grid. All sprites must look like one illustrator drew them.\n\nCORE AESTHETIC: Lineless flat colour. Chunky wooden furniture, rounded plants, simple animals with small dark dot eyes.\n\nEDGES: No outlines. Where two shapes of the same colour meet, one has a lighter or darker flat shade.\n\nCOLOR: Cream (#F3E2C0), wood (#C08A5A) with dark wood (#7D5238), leaf (#7FA65A) with deep leaf (#557A42), maple red (#D2573F), fox orange (#E58A3C), stone (#A7ADB0). Pure white is only the background.\n\nSHADING: Three flat shades for each object: light top, middle left side, dark right side.\n\nVIEW AND PROPORTION: 2:1 isometric with parallel lines and no vanishing point. Characters are two or three heads tall.\n\nDETAIL LEVEL: Readable at very small sizes. No small patterns, no text.\n\nCOMPOSITION: Every asset is isolated on the plain background, with no ground, no shadow on the ground and no particles around it.\n\nPALETTE:\nPaper #FFFFFF (background), Cream #F3E2C0 (fill), Wood #C08A5A (fill), Dark Wood #7D5238 (shade), Leaf #7FA65A (fill), Deep Leaf #557A42 (shade), Maple Red #D2573F (fill), Fox Orange #E58A3C (fill), Stone #A7ADB0 (fill)\n\nSHAPE LANGUAGE:\nchunky, rounded corners, simple silhouettes, clear top, left and right sides\n\nRENDERING RULES:\n- no outlines: shapes are separated by colour alone\n- one flat colour for each side of an object\n- crisp edges, high resolution\n- readable at small sizes\n- isolated presentation with large spacing\n\nCANVAS AND LAYOUT:\nOutput size 1024x1024. Solid flat background #FFFFFF with no texture, no vignette, no border. Nothing in the picture may use a colour close to the background colour.\nOne room only, centred, filling about 90% of the canvas, fully inside the frame, on the flat background.\nThe room is a floor with two back walls that meet at the back corner. The two front sides are open. No ceiling, no front walls, no outside of the building.\nIsometric view (2:1 dimetric): the camera looks down at 30 degrees from a corner. Parallel edges stay parallel, with no perspective and no vanishing point. Vertical edges stay vertical. Every edge along the floor and along the top of the walls goes up or down exactly 1 px for each 2 px across, about 27 degrees from the horizontal.\nThe floor is a square, 4 cells on each side. It shows as a diamond that is twice as wide as it is tall.\nThe floor is thin and flat. Its lowest corner is the lowest point of the picture. The walls have no thickness that hangs over the floor.\nNo characters, no furniture or props that were not asked for, no labels, no text.\n\nRENDERING:\nNo outlines: shapes are separated by flat colour alone, with a lighter top edge.\nFlat fills. The top of each object is the lightest, the left side is a middle shade and the right side is the darkest. No gradients.\nThe light comes from the upper left: the right wall is lighter, and the left wall is a little darker.\nKeep detail low and even so sprites placed over it stay readable.\n\nNEGATIVE PROMPT:\noutlines, dark contour lines, gradients, perspective, vanishing point, cast shadow, ground plane, realism, photo, 3D render, glossy highlights, tiny details, text, labels, watermark, sparkles, particles\n\nFINAL CHECK:\nOne empty room with a floor and two back walls, open at the front, isolated and crop-safe, no text.",
+  "promptVersion": "v1",
+  "references": [
+    {
+      "n": 1,
+      "path": "art/generated/tea-room/guide.png",
+      "role": "guide",
+      "source": "guide",
+      "sha256": "03dd87305c856dc5"
+    },
+    {
+      "n": 2,
+      "path": "art/generated/tea-stall/raw.png",
+      "role": "style",
+      "source": "first-target",
+      "sha256": "2177c756135350b8"
+    }
+  ],
+  "generatedAt": "2026-12-22T04:30:12.919Z",
+  "provider": "codex",
+  "finalScale": 2,
+  "isoKey": "[2,[4,4],[0.5,0.696],null,null]"
+}

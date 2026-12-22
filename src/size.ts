@@ -11,7 +11,7 @@
  * when the estimate is under `drawn` x 3.
  */
 import type { ResolvedConfig } from './config.js';
-import { drawnFloor, isDerived, isTileArt, splitRef, type Manifest, type Target } from './manifest.js';
+import { drawnFloor, isDerived, isRoom, isTileArt, splitRef, type Manifest, type Target } from './manifest.js';
 import { declaredAspect } from './ops/aspect.js';
 import { OVERLAP } from './ops/texture.js';
 import { defaultSize } from './prompt/compose.js';
@@ -99,7 +99,7 @@ function estimate(config: ResolvedConfig, target: Target, n: number): { request:
   const limits = config.provider.limits;
   const request = requestFor(target, n);
   const image = outputSize(limits, request);
-  if (target.compose === 'backdrop') return { request, image, cols: 1, rows: 1, px: Math.max(image.width, image.height) };
+  if (target.compose === 'backdrop' && !isRoom(target)) return { request, image, cols: 1, rows: 1, px: Math.max(image.width, image.height) };
   // The opposite edges of a texture are laid over each other.
   if (target.compose === 'texture') return { request, image, cols: 1, rows: 1, px: Math.floor(Math.min(image.width, image.height) * (1 - OVERLAP)) };
   const aspect = declaredAspect(config, target)?.ratio ?? 1;
@@ -108,10 +108,10 @@ function estimate(config: ResolvedConfig, target: Target, n: number): { request:
 
 /**
  * The size report of a target, or null for a `layer`, `split` or `puppet` target: those
- * are edits of their base and take its scale. Null for a `tileset` too: it has the px of its textures.
+ * are edits of their base and take its scale. Null for a `tileset` and an `iso-wall` too: they have the px of their sources.
  */
 export function sizeReport(config: ResolvedConfig, target: Target): SizeReport | null {
-  if (isDerived(target) || target.compose === 'tileset') return null;
+  if (isDerived(target) || target.compose === 'tileset' || target.compose === 'iso-wall') return null;
   const frames = frameCount(target);
   const now = estimate(config, target, frames);
   const floor = drawnFloor(target);

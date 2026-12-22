@@ -1,6 +1,8 @@
 import type { ResolvedConfig } from '../config.js';
-import { isDerived, type LayerTarget, type PuppetTarget, type SplitTarget, type Target, type TextureTarget, type TilesetTarget } from '../manifest.js';
+import { isDerived, isRoom, type LayerTarget, type PuppetTarget, type SplitTarget, type Target, type TextureTarget, type TilesetTarget } from '../manifest.js';
 import { declaredAspect } from '../ops/aspect.js';
+import type { Facing } from '../ops/iso.js';
+import { viewOf } from '../view.js';
 import { loadTemplates, type TemplateSet } from './templates.js';
 
 /**
@@ -29,8 +31,29 @@ function styleView(config: ResolvedConfig) {
   };
 }
 
+/** The prompt text for each direction. */
+const FACING_TEXT: Record<Facing, string> = {
+  se: 'facing the lower right of the picture, so its front shows on the right side',
+  sw: 'facing the lower left of the picture, so its front shows on the left side',
+  ne: 'facing the upper right of the picture, away from the viewer, so its back shows on the left side and its face does not show',
+  nw: 'facing the upper left of the picture, away from the viewer, so its back shows on the right side and its face does not show',
+};
+
+/** The fields of the `_iso` partial, or undefined for front-facing art. */
+function isoView(config: ResolvedConfig, target: Target) {
+  if (viewOf(config, target) !== 'isometric') return undefined;
+  const [w, d] = target.footprint ?? [];
+  const cells = (n: number) => `${n} cell${n === 1 ? '' : 's'}`;
+  return {
+    footprint: w && d ? { w: cells(w), d: cells(d), square: w === d } : undefined,
+    facing: target.facing ? FACING_TEXT[target.facing] : '',
+    facings: target.compose === 'strip' && Boolean(target.facings),
+  };
+}
+
 function baseView(config: ResolvedConfig, target: Target) {
   return {
+    iso: isoView(config, target),
     project: { name: config.project.name, description: config.project.description.trim() },
     style: styleView(config),
     additional: [config.style.additionalDetails.trim(), target.notes?.trim() ?? ''].filter(Boolean).join('\n'),
@@ -39,7 +62,7 @@ function baseView(config: ResolvedConfig, target: Target) {
     background: target.background ?? config.styleGuide.canvas.backgroundColor,
     tint: Boolean(target.tint),
     // Backdrops state their aspect in their own template; a layer copies its base.
-    aspect: target.compose === 'backdrop' || isDerived(target) ? '' : (declaredAspect(config, target)?.label ?? ''),
+    aspect: target.compose === 'backdrop' || target.compose === 'iso-wall' || isDerived(target) ? '' : (declaredAspect(config, target)?.label ?? ''),
   };
 }
 
@@ -55,12 +78,15 @@ export function defaultSize(target: Target): string {
     case 'puppet':
     case 'texture':
     case 'tileset':
+    case 'iso-wall':
       return '1024x1024';
     case 'single':
       return '1024x1024';
     case 'strip':
       return target.frames.length > 3 ? '1536x1024' : '1024x1024';
     case 'backdrop':
+      // A room is about as tall as it is wide. Its `aspect` has no effect.
+      if (isRoom(target)) return '1024x1024';
       switch (target.aspect) {
         case '3:1':
           return '1536x512';
@@ -76,11 +102,22 @@ export function defaultSize(target: Target): string {
   }
 }
 
-function posesFor(templates: TemplateSet, target: Extract<Target, { compose: 'strip' }>): string[] {
+function posesFor(config: ResolvedConfig, templates: TemplateSet, target: Extract<Target, { compose: 'strip' }>): string[] {
   if (target.poses && target.poses.length === target.frames.length) {
     return target.poses;
   }
-  return target.frames.map((frame) => templates.poses[frame] ?? frame.replace(/-/g, ' '));
+  if (viewOf(config, target) !== 'isometric') return target.frames.map((frame) => templates.poses[frame] ?? frame.replace(/-/g, ' '));
+  // The prompt names the direction separately, so `idle-se` uses the pose `idle`.
+  return target.frames.map((frame) => {
+    const pose = frame.replace(/^(se|sw|ne|nw)-|-(se|sw|ne|nw)$/, '');
+    return templates.isoPoses[pose] ?? templates.poses[pose] ?? pose.replace(/-/g, ' ');
+  });
+}
+
+/** The direction of a strip frame, when the strip has one for each frame. */
+function frameFacing(target: Extract<Target, { compose: 'strip' }>, index: number): string {
+  const facing = target.facings?.[index];
+  return facing ? FACING_TEXT[facing] : '';
 }
 
 export function composePrompt(config: ResolvedConfig, target: Target): string {
@@ -103,11 +140,12 @@ export function composePrompt(config: ResolvedConfig, target: Target): string {
       return templates.render('single', view);
 
     case 'strip': {
-      const poses = posesFor(templates, target);
-      return templates.render('strip', { ...view, character: Boolean(target.character), frames: target.frames.map((name, index) => ({ n: index + 1, name, pose: poses[index] })) });
+      const poses = posesFor(config, templates, target);
+      return templates.render('strip', { ...view, character: Boolean(target.character), frames: target.frames.map((name, index) => ({ n: index + 1, name, pose: poses[index], facing: frameFacing(target, index) })) });
     }
 
     case 'backdrop':
+      if (isRoom(target)) return templates.render('room', view);
       return templates.render('backdrop', { ...view, aspect: target.aspect, seamless: Boolean(target.seamless) });
 
     case 'texture': {
@@ -118,6 +156,9 @@ export function composePrompt(config: ResolvedConfig, target: Target): string {
 
     case 'tileset':
       return target.edge ? composeEdgePrompt(config, target) : '(no generation: the tiles are made from the textures)';
+
+    case 'iso-wall':
+      return '(no generation: both walls are made from the base)';
 
     case 'layer':
       return target.layers.map((layer) => `## ${layer.id}\n${composeLayerPrompt(config, target, layer)}`).join('\n\n');
@@ -223,6 +264,8 @@ export function composeEditPrompt(config: ResolvedConfig, originalPrompt: string
 /** A per-frame edit instruction for `ukiyo animate`. */
 export function framePoseInstruction(config: ResolvedConfig, target: Extract<Target, { compose: 'strip' }>, frame: string): string {
   const templates = templatesFor(config);
-  const pose = posesFor(templates, target)[target.frames.indexOf(frame)] ?? frame;
-  return templates.render('frame', { pose });
+  const index = target.frames.indexOf(frame);
+  const pose = posesFor(config, templates, target)[index] ?? frame;
+  const facing = frameFacing(target, index);
+  return templates.render('frame', { pose: facing ? `${pose}, ${facing}` : pose });
 }

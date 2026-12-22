@@ -24,7 +24,8 @@ the joints and added the clips.
 **Contents:** [How it works](#how-it-works) · [Requirements](#requirements) ·
 [Install](#install) · [Usage](#usage) · [Review](#review) ·
 [Examples](#examples) · [Animated art](#animated-art) ·
-[Textures and tilesets](#textures-and-tilesets) · [Commands](#commands) ·
+[Textures and tilesets](#textures-and-tilesets) ·
+[Isometric art](#isometric-art) · [Commands](#commands) ·
 [Manifest](#manifest) · [Configuration](#configuration) ·
 [Troubleshooting](#troubleshooting)
 
@@ -49,6 +50,9 @@ the joints and added the clips.
 - **Textures and tilesets.** Ground and wall textures that repeat, and 16-tile
   sets that join two of them, for top-down, side and isometric maps. See
   [Textures and tilesets](#textures-and-tilesets).
+- **Isometric art.** Props, buildings, characters and rooms in a 2:1 view, with
+  the footprint and the direction in the atlas. See
+  [Isometric art](#isometric-art).
 - **Lights and wind.** `final` finds lit regions in the art and `pack` writes
   them into the atlas. `ukiyo plan` proposes which sprites the wind moves.
 - **Protected art.** Approved art is kept when you generate a new version.
@@ -117,7 +121,7 @@ does not start a server. Each review has a number, and `approve`, `reject` and
 
 ## Examples
 
-Eight projects in [`examples/`](examples). All are lineless.
+Nine projects in [`examples/`](examples). All are lineless.
 
 | Example | Style |
 |---|---|
@@ -126,6 +130,7 @@ Eight projects in [`examples/`](examples). All are lineless.
 | [`lucky-cat-shrine`](examples/lucky-cat-shrine) | Kawaii oblique, soft cel shading |
 | [`ramen-inc`](examples/ramen-inc) | Same style, different game |
 | [`zen-garden`](examples/zen-garden) | Soft watercolour |
+| [`tea-yard`](examples/tea-yard) | Flat isometric tea house, with walls, a room and a fox in two directions |
 | [`starfall`](examples/starfall) | Vinyl toy spaceships |
 | [`neon-alley`](examples/neon-alley) | Cosy cyberpunk |
 | [`runeforge`](examples/runeforge) | Toon RPG weapons, runes and rigged blob heroes |
@@ -135,6 +140,8 @@ Eight projects in [`examples/`](examples). All are lineless.
 ![Ramen Inc](docs/examples/ramen-inc.png)
 
 ![Zen Garden](docs/examples/zen-garden.png)
+
+![Tea Yard](docs/examples/tea-yard.png)
 
 ![Starfall](docs/examples/starfall.png)
 
@@ -201,6 +208,27 @@ See [`texture`](skills/ukiyo/reference/manifest.md#texture),
 [`tileset`](skills/ukiyo/reference/manifest.md#tileset) and
 [Phaser](skills/ukiyo/reference/phaser.md#textures-and-tilesets).
 
+## Isometric art
+
+![A tea yard drawn from the atlas of examples/tea-yard](docs/examples/tea-yard-scene.png)
+
+Set `"view": "isometric"` in `ukiyo.json`, or run
+`ukiyo init --view isometric`. A kind or a target can override the view.
+
+```json
+{ "target": "tea-stall", "compose": "single", "kind": "furniture", "game": "yard",
+  "subject": "a wooden tea stall", "footprint": [2, 1], "facing": "sw" }
+```
+
+`footprint` is the ground area in grid cells. `gen` sends a guide image with that
+area at the correct angle. `final` sets the size and the pivot from it, and
+`pack` writes both to the atlas. An `iso-wall` target turns one front-facing
+panel into the left and right walls of a room and uses no image. Isometric
+ground tiles are `tileset` targets.
+
+See [Isometric art](skills/ukiyo/reference/manifest.md#isometric-art) and
+[Phaser](skills/ukiyo/reference/phaser.md#isometric-art).
+
 ## Commands
 
 `-C <path>` before a command sets the `ukiyo.json` to use. `ukiyo <command>
@@ -210,7 +238,7 @@ See [`texture`](skills/ukiyo/reference/manifest.md#texture),
 
 | Command | Description |
 |---|---|
-| `init` | Write `ukiyo.json`, a starter style file and manifest. |
+| `init` | Write `ukiyo.json`, a starter style file and manifest. `--view isometric` writes them for an isometric game. |
 | `doctor` | Check the setup. |
 | `style` | Validate the style file. |
 | `prompt <target>` | Print the prompt and its reference images. |
@@ -294,9 +322,10 @@ goes into every prompt. See [`style.md`](skills/ukiyo/reference/style.md).
 | `single` | One sprite. |
 | `sheet` | Several sprites from one image. |
 | `strip` | Animation frames, aligned to each other. |
-| `backdrop` | A full background. |
+| `backdrop` | A full background, or an isometric room. |
 | `texture` | A material that repeats in both directions. |
 | `tileset` | 16 tiles that join two textures, or one texture and empty space. |
+| `iso-wall` | The left and right walls of an isometric room, from one front-facing panel. |
 | `layer` | Overlays on a shared base, such as hats or faces. |
 | `split` | An approved sprite cut into moving pieces. |
 | `parts` | A character drawn as separate parts, with an optional rig. |
@@ -325,6 +354,7 @@ Every field is in the [manifest reference](skills/ukiyo/reference/manifest.md).
 | Field | Purpose |
 |---|---|
 | `kinds` | Size, anchor and aspect ratio of each kind of sprite. `height` and `width` are in units of `atlas.unit` CSS px. |
+| `view`, `iso.tile` | The camera of the art (`front` or `isometric`), and the width of an isometric grid cell. |
 | `atlas.scale`, `atlas.shipScale` | Pixel ratio of the finals, and an optional lower one for the packed atlas. |
 | `references` | Style anchors, and how approved art is picked as a reference. |
 | `tints` | Sample colours that the proof uses to show tinted art. |

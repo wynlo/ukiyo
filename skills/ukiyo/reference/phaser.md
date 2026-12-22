@@ -159,6 +159,67 @@ When a split has no `plate` output (every piece is `cover`), draw the base
 sprite under the pieces. Bake a shadow or a hit box from the base sprite, not
 from the pieces, so they do not move with a piece.
 
+## Isometric art
+
+`json.meta.iso.tile` is the width of a grid cell in atlas px. A frame that `drawn`
+made larger than the grid has its own cell width in `iso.tile`. A frame with a
+footprint has its pivot on the centre of the footprint.
+
+```ts
+const json = this.cache.json.get('yard-json');
+const T = json.meta.iso.tile * scale; // scale: 1 / atlas scale
+
+/** The screen position of a grid point. */
+const toScreen = (x: number, y: number) => ({ x: ((x - y) * T) / 2, y: ((x + y) * T) / 4 });
+
+/** Draws a frame with the back corner of its footprint on cell (x, y). */
+function place(name: string, x: number, y: number, mirrored = false) {
+  const { pivot, iso } = json.frames[name];
+  const [w, d] = mirrored ? [iso.footprint[1], iso.footprint[0]] : iso.footprint;
+  const at = toScreen(x + w / 2, y + d / 2);
+  const image = this.add.image(at.x, at.y, 'yard', name).setOrigin(pivot.x, pivot.y);
+  const size = T / (iso.tile ?? json.meta.iso.tile);
+  image.setScale(mirrored ? -size : size, size);
+  return { image, x, y, w, d };
+}
+```
+
+Mirroring swaps the footprint: a 2x1 stall covers 1x2 cells. Mirror with a
+negative `scaleX`, which turns the frame about its pivot. `iso.flip` is the
+direction that the mirrored frame shows.
+
+An `iso-wall` has its pivot on the lower end of the back corner. Draw `left` at
+`toScreen(0, y)` and `right` at `toScreen(x, 0)`. The next panel is `iso.length`
+cells further along the same axis. Draw walls after the floor and before
+everything else.
+
+### Draw order
+
+Sorting by screen y is correct only when all objects cover one cell. For larger
+footprints, compare the cells: `a` is behind `b` when it ends before `b` starts
+on either axis.
+
+```ts
+type Placed = { image: Phaser.GameObjects.Image; x: number; y: number; w: number; d: number };
+const behind = (a: Placed, b: Placed) => a.x + a.w <= b.x || a.y + a.d <= b.y;
+
+function setDepths(items: Placed[]) {
+  const left = new Set(items);
+  let depth = 0;
+  while (left.size) {
+    const all = [...left];
+    // An object that has nothing behind it. The fallback is for overlapping footprints.
+    const next = all.find((a) => all.every((b) => a === b || !behind(b, a) || behind(a, b))) ?? all[0]!;
+    next.image.setDepth(depth++);
+    left.delete(next);
+  }
+}
+```
+
+A character has no footprint. Give it a small one, such as 0.5x0.5, around the
+grid point it stands on. Run `setDepths` again when an object moves to another
+cell.
+
 ## Textures and tilesets
 
 `ukiyo pack` writes each `texture` and `tileset` to its own files, named after

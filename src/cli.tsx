@@ -5,17 +5,18 @@ import open from 'open';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { CONFIG_FILE, defaultConfig, findConfigPath, findNestedConfigs, loadConfig, writeConfig, type ResolvedConfig } from './config.js';
+import { CONFIG_FILE, defaultConfig, findConfigPath, findNestedConfigs, loadConfig, viewSchema, writeConfig, type ResolvedConfig } from './config.js';
 import { runDoctor } from './doctor.js';
 import { assetNames, exampleManifest, isDerived, loadManifest, splitRef, writeManifest, type Manifest } from './manifest.js';
 import { createPipeline, type Emit, type Pipeline, type PipelineOptions } from './pipeline.js';
-import { createReferenceResolver, describePlan, type ReferenceRequest } from './references.js';
+import { createReferenceResolver, describePlan, writeGuide, type ReferenceRequest } from './references.js';
 import { rawPath, readMeta, stagePath, type ReviewStatus } from './meta.js';
 import { archiveEntries, defaultArchiveDir, findPrunable, formatBytes } from './prune.js';
 import { sizeLine, sizeReport } from './size.js';
 import { staleFrames } from './stale.js';
 import { composePrompt } from './prompt/compose.js';
-import { renderStyle, starterStyle } from './style.js';
+import { isometricStarterStyle, renderStyle, starterStyle } from './style.js';
+import { checkViews } from './view.js';
 import { BUILTIN_PROMPTS_DIR, builtinVersions } from './prompt/templates.js';
 import { applyEffectsChange, applyLightsChange, applyPlanChange, reviewAssets, windValue } from './review/apply.js';
 import { makeProof, PROOF_KINDS, reviewProof, type ProofKind, type ProofProject } from './review/proof.js';
@@ -37,6 +38,7 @@ function ctx(): Ctx {
   const opts = program.opts<{ config?: string }>();
   const config = loadConfig(opts.config);
   const manifest = loadManifest(config.manifestPath);
+  checkViews(config, manifest);
   return { config, manifest };
 }
 
@@ -114,23 +116,26 @@ program
   .command('init')
   .description(`write ${CONFIG_FILE}, a starter style file, and an example manifest into the current directory`)
   .option('-n, --name <name>', 'project name', path.basename(process.cwd()))
+  .option('--view <view>', 'front or isometric', 'front')
   .option('--force', 'overwrite existing files')
-  .action((opts: { name: string; force?: boolean }) => {
+  .action((opts: { name: string; view: string; force?: boolean }) => {
+    const view = viewSchema.safeParse(opts.view);
+    if (!view.success) fail(`--view expects ${viewSchema.options.join(' or ')}, got "${opts.view}"`);
     const dir = process.cwd();
     const configFile = path.join(dir, CONFIG_FILE);
     if (fs.existsSync(configFile) && !opts.force) fail(`${CONFIG_FILE} already exists (use --force to overwrite)`);
-    const config = defaultConfig(opts.name);
+    const config = defaultConfig(opts.name, view.data);
     writeConfig(dir, config);
     const written = [CONFIG_FILE];
     const stylePath = path.join(dir, config.style.file);
     if (!fs.existsSync(stylePath) || opts.force) {
       fs.mkdirSync(path.dirname(stylePath), { recursive: true });
-      fs.writeFileSync(stylePath, renderStyle(starterStyle));
+      fs.writeFileSync(stylePath, renderStyle(view.data === 'isometric' ? isometricStarterStyle : starterStyle));
       written.push(config.style.file);
     }
     const manifestPath = path.join(dir, config.manifest);
     if (!fs.existsSync(manifestPath) || opts.force) {
-      writeManifest(manifestPath, exampleManifest());
+      writeManifest(manifestPath, exampleManifest(view.data));
       written.push(config.manifest);
     }
     console.log(`wrote ${written.join(', ')}. Describe your art in ${config.style.file}, edit the manifest, then run \`ukiyo doctor\` and \`ukiyo all\`.`);
@@ -203,7 +208,9 @@ withRefFlags(
           : target.compose === 'tileset' && target.edge
             ? { file: rawPath(config, target.target) }
             : undefined;
-    const plan = resolver.resolve(target, { request: refRequest(opts), input, exclude: input?.id ? [input.id] : undefined });
+    const background = target.background ?? (config.cutout.mode === 'chroma' ? config.cutout.chroma : config.styleGuide.canvas.backgroundColor);
+    const guide = input || opts.refs === false ? undefined : await writeGuide(config, target, background);
+    const plan = resolver.resolve(target, { request: refRequest(opts), input, exclude: input?.id ? [input.id] : undefined, guide });
     const block = resolver.promptBlock(target, plan);
     const text = block ? `${composePrompt(config, target)}\n\n${block}` : composePrompt(config, target);
     const size = sizeReport(config, target);
@@ -283,6 +290,7 @@ program
         for (const { target, report } of reports) {
           if (report) console.log(sizeLine(report));
           else if (target.compose === 'tileset') console.log(`${target.target} (tileset): has the px of its ${target.source ? 'source' : 'textures'}. Run \`ukiyo size ${[target.source, target.upper, target.lower, target.side].flatMap((ref) => (ref ? [ref.split('/')[0]] : [])).join(' ')}\`.`);
+          else if (target.compose === 'iso-wall') console.log(`${target.target} (iso-wall): has the px of its base ${target.base}. Run \`ukiyo size ${splitRef(target.base)[0]}\`.`);
           else if (isDerived(target)) console.log(`${target.target} (${target.compose}): takes the scale of its base ${target.base}${target.drawn !== undefined ? `. drawn ${target.drawn} CSS px needs ${Math.ceil(target.drawn * 3)} px on each layer frame: final of the base raises its export for it` : ''}. Run \`ukiyo size ${splitRef(target.base)[0]}\`.`);
         }
       if (reports.some((r) => r.report && !r.report.ok)) process.exitCode = 1;

@@ -6,6 +6,10 @@ import { loadStyle, type StyleGuide } from './style.js';
 
 export const CONFIG_FILE = 'ukiyo.json';
 
+/** The camera of a project's art. `isometric` is the 2:1 dimetric projection (`ops/iso.ts`). */
+export const viewSchema = z.enum(['front', 'isometric']);
+export type View = z.infer<typeof viewSchema>;
+
 const anchorSchema = z.enum(['top-left', 'top-center', 'center', 'bottom-center', 'bottom-left']);
 export type Anchor = z.infer<typeof anchorSchema>;
 
@@ -21,6 +25,8 @@ const kindSchema = z.object({
    * `anchor`. Omit to leave the trimmed size as it is.
    */
   aspect: z.string().regex(/^\d+(\.\d+)?:\d+(\.\d+)?$/, 'expected "width:height", e.g. "3:2"').optional(),
+  /** Overrides the project's `view` for targets of this kind. */
+  view: viewSchema.optional(),
 });
 
 /** `[low, high]`: a value is picked in this band per piece, from its id, so pieces never move in step. */
@@ -170,6 +176,15 @@ export const configSchema = z.object({
       version: z.string().default('v1'),
       /** Project folder with template files that override the built-in ones by name. */
       dir: z.string().optional(),
+    })
+    .prefault({}),
+  /** The camera of the art. A kind or a target can override it. */
+  view: viewSchema.default('front'),
+  /** The grid of isometric art. */
+  iso: z
+    .object({
+      /** Width of one grid cell in board units. Default: the width of kind `tile`, else 1. Use the width of the isometric tileset. */
+      tile: z.number().positive().optional(),
     })
     .prefault({}),
   manifest: z.string().default('art/manifest.json'),
@@ -419,8 +434,11 @@ export function loadConfig(explicitPath?: string): ResolvedConfig {
   };
 }
 
-export function defaultConfig(name: string): UkiyoConfig {
-  return configSchema.parse({ project: { name, description: '' } });
+export function defaultConfig(name: string, view: View = 'front'): UkiyoConfig {
+  const config = configSchema.parse({ project: { name, description: '' }, view });
+  // Wall panels are drawn from the front, and an `iso-wall` target turns them into isometric walls.
+  if (view === 'isometric') config.kinds.wall = { height: 2, anchor: 'bottom-left', view: 'front' };
+  return config;
 }
 
 export function writeConfig(dir: string, config: UkiyoConfig): string {

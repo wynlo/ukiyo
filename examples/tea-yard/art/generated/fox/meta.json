@@ -1,0 +1,156 @@
+{
+  "target": "fox",
+  "compose": "strip",
+  "kind": "visitor",
+  "game": "yard",
+  "warnings": [],
+  "assets": {
+    "idle-se": {
+      "name": "idle-se",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/tea-stall/raw.png",
+          "role": "style",
+          "source": "first-target",
+          "sha256": "2177c756135350b8"
+        }
+      ],
+      "sourceBox": {
+        "x": 91,
+        "y": 349,
+        "width": 451,
+        "height": 556,
+        "area": 161504
+      },
+      "cutFrom": "aec38ab074a3dd91",
+      "width": 156,
+      "height": 192,
+      "detail": 1,
+      "sourceScale": 2.917,
+      "anchor": {
+        "x": 0.5888461538461538,
+        "y": 0.9552083333333333
+      },
+      "isoKey": "{\"cell\":2,\"origin\":[0.59,0.96],\"facings\":[\"se\",\"ne\"]}",
+      "iso": {
+        "facing": "se",
+        "flip": "sw"
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 156,
+        "height": 192
+      },
+      "reviewedAt": "2026-12-22T05:08:13.147Z",
+      "approved": {
+        "sha256": "6d5e0f064a2c6142",
+        "at": "2026-12-22T05:08:13.151Z",
+        "scale": 2,
+        "width": 156,
+        "height": 192,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 156,
+          "height": 192
+        },
+        "anchor": {
+          "x": 0.5888461538461538,
+          "y": 0.9552083333333333
+        },
+        "iso": {
+          "facing": "se",
+          "flip": "sw"
+        },
+        "isoKey": "{\"cell\":2,\"origin\":[0.59,0.96],\"facings\":[\"se\",\"ne\"]}",
+        "detail": 1,
+        "sourceScale": 2.917
+      }
+    },
+    "idle-ne": {
+      "name": "idle-ne",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/tea-stall/raw.png",
+          "role": "style",
+          "source": "first-target",
+          "sha256": "2177c756135350b8"
+        }
+      ],
+      "sourceBox": {
+        "x": 700,
+        "y": 351,
+        "width": 435,
+        "height": 554,
+        "area": 159887
+      },
+      "cutFrom": "aec38ab074a3dd91",
+      "width": 156,
+      "height": 192,
+      "detail": 1,
+      "sourceScale": 2.917,
+      "anchor": {
+        "x": 0.5888461538461538,
+        "y": 0.9552083333333333
+      },
+      "isoKey": "{\"cell\":2,\"origin\":[0.59,0.96],\"facings\":[\"se\",\"ne\"]}",
+      "iso": {
+        "facing": "ne",
+        "flip": "nw"
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 156,
+        "height": 192
+      },
+      "reviewedAt": "2026-12-22T05:08:13.152Z",
+      "approved": {
+        "sha256": "fb7ed3641303a1c0",
+        "at": "2026-12-22T05:08:13.155Z",
+        "scale": 2,
+        "width": 156,
+        "height": 192,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 156,
+          "height": 192
+        },
+        "anchor": {
+          "x": 0.5888461538461538,
+          "y": 0.9552083333333333
+        },
+        "iso": {
+          "facing": "ne",
+          "flip": "nw"
+        },
+        "isoKey": "{\"cell\":2,\"origin\":[0.59,0.96],\"facings\":[\"se\",\"ne\"]}",
+        "detail": 1,
+        "sourceScale": 2.917
+      }
+    }
+  },
+  "prompt": "TASK:\nCreate one animation frame strip of a single game character: a small round orange fox in a leaf green neckerchief, standing on two legs.\nDraw the SAME character exactly 2 times in one horizontal row, one pose per frame, in this order:\n1. idle-se: standing still in a relaxed rest pose, facing the lower right of the picture, so its front shows on the right side\n2. idle-ne: standing still in a relaxed rest pose, facing the upper right of the picture, away from the viewer, so its back shows on the left side and its face does not show\n\nPROJECT CONTEXT:\nTea Yard: Isometric tea house yard: place stalls, lanterns and plants, and watch a fox visit.\n\nSTYLE:\nSTYLE LOCK: A warm, cosy tea garden in flat isometric shapes.\n\nPRIMARY GOAL: Cute sprites for a phone game on an isometric grid. All sprites must look like one illustrator drew them.\n\nCORE AESTHETIC: Lineless flat colour. Chunky wooden furniture, rounded plants, simple animals with small dark dot eyes.\n\nEDGES: No outlines. Where two shapes of the same colour meet, one has a lighter or darker flat shade.\n\nCOLOR: Cream (#F3E2C0), wood (#C08A5A) with dark wood (#7D5238), leaf (#7FA65A) with deep leaf (#557A42), maple red (#D2573F), fox orange (#E58A3C), stone (#A7ADB0). Pure white is only the background.\n\nSHADING: Three flat shades for each object: light top, middle left side, dark right side.\n\nVIEW AND PROPORTION: 2:1 isometric with parallel lines and no vanishing point. Characters are two or three heads tall.\n\nDETAIL LEVEL: Readable at very small sizes. No small patterns, no text.\n\nCOMPOSITION: Every asset is isolated on the plain background, with no ground, no shadow on the ground and no particles around it.\n\nPALETTE:\nPaper #FFFFFF (background), Cream #F3E2C0 (fill), Wood #C08A5A (fill), Dark Wood #7D5238 (shade), Leaf #7FA65A (fill), Deep Leaf #557A42 (shade), Maple Red #D2573F (fill), Fox Orange #E58A3C (fill), Stone #A7ADB0 (fill)\n\nSHAPE LANGUAGE:\nchunky, rounded corners, simple silhouettes, clear top, left and right sides\n\nRENDERING RULES:\n- no outlines: shapes are separated by colour alone\n- one flat colour for each side of an object\n- crisp edges, high resolution\n- readable at small sizes\n- isolated presentation with large spacing\n\nCANVAS AND LAYOUT:\nOutput size 1024x1024. Solid flat background #FFFFFF with no texture, no vignette, no border. Nothing in the picture may use a colour close to the background colour.\n2 frames in a single horizontal row, evenly spaced, same size, same camera, same scale, feet on one shared invisible baseline.\nKeep every frame isolated with wide crop-safe gaps. Frames must not touch.\nNo labels, numbers, text, ground line, scene, or decorative filler.\n\nCHARACTER RULES:\nIdentical design in every frame: same colours, same edges, same proportions, same accessories.\nOnly the pose and the direction change. Keep the head size constant.\nNo outlines: shapes are separated by flat colour alone, with a lighter top edge.\nIsometric view (2:1 dimetric): the camera looks down at 30 degrees from a corner. The top, the left side and the right side of every solid object show. Parallel edges stay parallel, with no perspective and no vanishing point. Vertical edges stay vertical. Every edge along the ground goes up or down exactly 1 px for each 2 px across, about 27 degrees from the horizontal. The light comes from the upper left: the top is the lightest, the left side is darker, and the right side is the darkest. No cast shadow and no ground tile under the art.\nNEGATIVE PROMPT:\noutlines, dark contour lines, gradients, perspective, vanishing point, cast shadow, ground plane, realism, photo, 3D render, glossy highlights, tiny details, text, labels, watermark, sparkles, particles\n\nFINAL CHECK:\nExactly 2 frames of one identical character, in order, separate and crop-safe.",
+  "promptVersion": "v1",
+  "references": [
+    {
+      "n": 1,
+      "path": "art/generated/tea-stall/raw.png",
+      "role": "style",
+      "source": "first-target",
+      "sha256": "2177c756135350b8"
+    }
+  ],
+  "generatedAt": "2026-12-22T04:43:45.207Z",
+  "provider": "codex",
+  "detected": 2,
+  "expected": 2,
+  "finalScale": 2,
+  "isoKey": "[2,null,null,null,[\"se\",\"ne\"]]"
+}

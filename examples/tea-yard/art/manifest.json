@@ -1,0 +1,118 @@
+[
+  {
+    "target": "tea-stall",
+    "kind": "building",
+    "compose": "single",
+    "game": "yard",
+    "subject": "a small open wooden tea stall: a counter with a teapot and cups, four corner posts and a flat striped cloth awning in cream and leaf green, the awning no wider than the counter",
+    "footprint": [
+      2,
+      1
+    ],
+    "rise": 3,
+    "facing": "sw"
+  },
+  {
+    "target": "gate",
+    "kind": "building",
+    "compose": "single",
+    "game": "yard",
+    "subject": "a wooden garden gate: two thick plain posts joined at the ground by one long flat stone doorstep, a crossbar, and a small gabled roof of plain dark brown wood shingles. The passage is open, with no doors, no cloth and no stripes",
+    "footprint": [
+      2,
+      0.5
+    ],
+    "width": 3.3,
+    "rise": 3,
+    "facing": "sw"
+  },
+  {
+    "target": "props",
+    "kind": "prop",
+    "compose": "sheet",
+    "game": "yard",
+    "category": "Tea garden props",
+    "assets": [
+      "a stone lantern",
+      "a square wooden crate of oranges",
+      "a low square tea table with one cup",
+      "a square planter box with a round clipped bush"
+    ],
+    "names": [
+      "stone-lantern",
+      "crate",
+      "tea-table",
+      "planter"
+    ],
+    "footprint": [
+      1,
+      1
+    ]
+  },
+  {
+    "target": "maple",
+    "kind": "tree",
+    "compose": "single",
+    "game": "yard",
+    "subject": "a small round Japanese maple tree with warm red leaves and a short trunk",
+    "footprint": [
+      1,
+      1
+    ],
+    "height": 4
+  },
+  {
+    "target": "fox",
+    "kind": "visitor",
+    "compose": "strip",
+    "game": "yard",
+    "subject": "a small round orange fox in a leaf green neckerchief, standing on two legs",
+    "frames": [
+      "idle-se",
+      "idle-ne"
+    ],
+    "facings": [
+      "se",
+      "ne"
+    ],
+    "origin": [
+      0.59,
+      0.96
+    ]
+  },
+  {
+    "target": "wall-panel",
+    "kind": "wall",
+    "compose": "backdrop",
+    "game": "yard",
+    "subject": "a flat tea house wall of cream plaster with a dark wood beam along the top and the bottom, and one round lattice window in the middle. The beams run to both ends of the picture",
+    "aspect": "2:1",
+    "width": 5
+  },
+  {
+    "target": "tea-wall",
+    "kind": "wall",
+    "compose": "iso-wall",
+    "game": "yard",
+    "base": "wall-panel/wall-panel",
+    "length": 4,
+    "height": 2.5
+  },
+  {
+    "target": "tea-room",
+    "kind": "room",
+    "compose": "backdrop",
+    "game": "room",
+    "subject": "an empty tea house room with a tatami mat floor and cream plaster walls with wood beams",
+    "footprint": [
+      4,
+      4
+    ],
+    "width": 8.3,
+    "origin": [
+      0.5,
+      0.696
+    ],
+    "rise": 3
+  }
+]

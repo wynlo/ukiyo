@@ -1,0 +1,337 @@
+{
+  "target": "props",
+  "compose": "sheet",
+  "kind": "prop",
+  "game": "yard",
+  "warnings": [],
+  "assets": {
+    "stone-lantern": {
+      "name": "stone-lantern",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/props/guide.png",
+          "role": "guide",
+          "source": "guide",
+          "sha256": "51ee157f17a1b440"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/tea-stall/raw.png",
+          "role": "style",
+          "source": "first-target",
+          "sha256": "2177c756135350b8"
+        }
+      ],
+      "sourceBox": {
+        "x": 171,
+        "y": 88,
+        "width": 353,
+        "height": 521,
+        "area": 121192
+      },
+      "cutFrom": "92a198065ba97e5a",
+      "width": 259,
+      "height": 381,
+      "detail": 1,
+      "sourceScale": 1.378,
+      "anchor": {
+        "x": 0.5019305019305019,
+        "y": 0.8274278215223098
+      },
+      "isoKey": "{\"cell\":2,\"footprint\":[1,1]}",
+      "iso": {
+        "footprint": [
+          1,
+          1
+        ]
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 259,
+        "height": 381
+      },
+      "reviewedAt": "2026-12-22T05:08:13.162Z",
+      "approved": {
+        "sha256": "4ef9428bd1294c75",
+        "at": "2026-12-22T05:08:13.165Z",
+        "scale": 2,
+        "width": 259,
+        "height": 381,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 259,
+          "height": 381
+        },
+        "anchor": {
+          "x": 0.5019305019305019,
+          "y": 0.8274278215223098
+        },
+        "iso": {
+          "footprint": [
+            1,
+            1
+          ]
+        },
+        "isoKey": "{\"cell\":2,\"footprint\":[1,1]}",
+        "detail": 1,
+        "sourceScale": 1.378
+      }
+    },
+    "crate": {
+      "name": "crate",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/props/guide.png",
+          "role": "guide",
+          "source": "guide",
+          "sha256": "51ee157f17a1b440"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/tea-stall/raw.png",
+          "role": "style",
+          "source": "first-target",
+          "sha256": "2177c756135350b8"
+        }
+      ],
+      "sourceBox": {
+        "x": 693,
+        "y": 127,
+        "width": 424,
+        "height": 474,
+        "area": 142528
+      },
+      "cutFrom": "92a198065ba97e5a",
+      "width": 258,
+      "height": 288,
+      "detail": 1,
+      "sourceScale": 1.659,
+      "anchor": {
+        "x": 0.4941860465116279,
+        "y": 0.7751736111111112
+      },
+      "isoKey": "{\"cell\":2,\"footprint\":[1,1]}",
+      "iso": {
+        "footprint": [
+          1,
+          1
+        ]
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 258,
+        "height": 288
+      },
+      "reviewedAt": "2026-12-22T05:08:13.167Z",
+      "approved": {
+        "sha256": "7d08b413ed4512b0",
+        "at": "2026-12-22T05:08:13.169Z",
+        "scale": 2,
+        "width": 258,
+        "height": 288,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 258,
+          "height": 288
+        },
+        "anchor": {
+          "x": 0.4941860465116279,
+          "y": 0.7751736111111112
+        },
+        "iso": {
+          "footprint": [
+            1,
+            1
+          ]
+        },
+        "isoKey": "{\"cell\":2,\"footprint\":[1,1]}",
+        "detail": 1,
+        "sourceScale": 1.659
+      }
+    },
+    "tea-table": {
+      "name": "tea-table",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/props/guide.png",
+          "role": "guide",
+          "source": "guide",
+          "sha256": "51ee157f17a1b440"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/tea-stall/raw.png",
+          "role": "style",
+          "source": "first-target",
+          "sha256": "2177c756135350b8"
+        }
+      ],
+      "sourceBox": {
+        "x": 124,
+        "y": 753,
+        "width": 441,
+        "height": 413,
+        "area": 117712
+      },
+      "cutFrom": "92a198065ba97e5a",
+      "width": 258,
+      "height": 242,
+      "detail": 1,
+      "sourceScale": 1.725,
+      "anchor": {
+        "x": 0.5038759689922481,
+        "y": 0.731404958677686
+      },
+      "isoKey": "{\"cell\":2,\"footprint\":[1,1]}",
+      "iso": {
+        "footprint": [
+          1,
+          1
+        ]
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 258,
+        "height": 242
+      },
+      "reviewedAt": "2026-12-22T05:08:13.170Z",
+      "approved": {
+        "sha256": "0cc9b9af8b53624b",
+        "at": "2026-12-22T05:08:13.172Z",
+        "scale": 2,
+        "width": 258,
+        "height": 242,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 258,
+          "height": 242
+        },
+        "anchor": {
+          "x": 0.5038759689922481,
+          "y": 0.731404958677686
+        },
+        "iso": {
+          "footprint": [
+            1,
+            1
+          ]
+        },
+        "isoKey": "{\"cell\":2,\"footprint\":[1,1]}",
+        "detail": 1,
+        "sourceScale": 1.725
+      }
+    },
+    "planter": {
+      "name": "planter",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/props/guide.png",
+          "role": "guide",
+          "source": "guide",
+          "sha256": "51ee157f17a1b440"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/tea-stall/raw.png",
+          "role": "style",
+          "source": "first-target",
+          "sha256": "2177c756135350b8"
+        }
+      ],
+      "sourceBox": {
+        "x": 691,
+        "y": 686,
+        "width": 428,
+        "height": 511,
+        "area": 158591
+      },
+      "cutFrom": "92a198065ba97e5a",
+      "width": 258,
+      "height": 308,
+      "detail": 1,
+      "sourceScale": 1.671,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.788961038961039
+      },
+      "isoKey": "{\"cell\":2,\"footprint\":[1,1]}",
+      "iso": {
+        "footprint": [
+          1,
+          1
+        ]
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 258,
+        "height": 308
+      },
+      "reviewedAt": "2026-12-22T05:08:13.173Z",
+      "approved": {
+        "sha256": "9b8a1194b3f20fb6",
+        "at": "2026-12-22T05:08:13.179Z",
+        "scale": 2,
+        "width": 258,
+        "height": 308,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 258,
+          "height": 308
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 0.788961038961039
+        },
+        "iso": {
+          "footprint": [
+            1,
+            1
+          ]
+        },
+        "isoKey": "{\"cell\":2,\"footprint\":[1,1]}",
+        "detail": 1,
+        "sourceScale": 1.671
+      }
+    }
+  },
+  "prompt": "TASK:\nCreate one production-ready sticker sheet containing exactly 4 game sprites.\n\nPROJECT CONTEXT:\nTea Yard: Isometric tea house yard: place stalls, lanterns and plants, and watch a fox visit.\n\nSTYLE:\nSTYLE LOCK: A warm, cosy tea garden in flat isometric shapes.\n\nPRIMARY GOAL: Cute sprites for a phone game on an isometric grid. All sprites must look like one illustrator drew them.\n\nCORE AESTHETIC: Lineless flat colour. Chunky wooden furniture, rounded plants, simple animals with small dark dot eyes.\n\nEDGES: No outlines. Where two shapes of the same colour meet, one has a lighter or darker flat shade.\n\nCOLOR: Cream (#F3E2C0), wood (#C08A5A) with dark wood (#7D5238), leaf (#7FA65A) with deep leaf (#557A42), maple red (#D2573F), fox orange (#E58A3C), stone (#A7ADB0). Pure white is only the background.\n\nSHADING: Three flat shades for each object: light top, middle left side, dark right side.\n\nVIEW AND PROPORTION: 2:1 isometric with parallel lines and no vanishing point. Characters are two or three heads tall.\n\nDETAIL LEVEL: Readable at very small sizes. No small patterns, no text.\n\nCOMPOSITION: Every asset is isolated on the plain background, with no ground, no shadow on the ground and no particles around it.\n\nPALETTE:\nPaper #FFFFFF (background), Cream #F3E2C0 (fill), Wood #C08A5A (fill), Dark Wood #7D5238 (shade), Leaf #7FA65A (fill), Deep Leaf #557A42 (shade), Maple Red #D2573F (fill), Fox Orange #E58A3C (fill), Stone #A7ADB0 (fill)\n\nSHAPE LANGUAGE:\nchunky, rounded corners, simple silhouettes, clear top, left and right sides\n\nRENDERING RULES:\n- no outlines: shapes are separated by colour alone\n- one flat colour for each side of an object\n- crisp edges, high resolution\n- readable at small sizes\n- isolated presentation with large spacing\n\nCATEGORY:\nTea garden props\n\nEXACT ASSETS:\n1. a stone lantern\n2. a square wooden crate of oranges\n3. a low square tea table with one cup\n4. a square planter box with a round clipped bush\n\nCANVAS AND LAYOUT:\nOutput size 1024x1024. Solid flat background #FFFFFF with no texture, no vignette, no border. Nothing in the picture may use a colour close to the background colour.\nArrange the assets in a neat grid in reading order (left to right, then top to bottom), one asset per cell.\nKeep every asset isolated.\nDo not let assets touch or overlap.\nIsometric view (2:1 dimetric): the camera looks down at 30 degrees from a corner. The top, the left side and the right side of every solid object show. Parallel edges stay parallel, with no perspective and no vanishing point. Vertical edges stay vertical. Every edge along the ground goes up or down exactly 1 px for each 2 px across, about 27 degrees from the horizontal. The base of each asset on the ground is a square, 1 cell on each side. It shows as a diamond that is twice as wide as it is tall. The light comes from the upper left: the top is the lightest, the left side is darker, and the right side is the darkest. No cast shadow and no ground tile under the art.Leave generous crop-safe spacing around every asset, at least one asset-width apart.\nNo labels, text, numbers, scene, ground line, or decorative filler.\n\nSPRITE RULES:\nUse strong, rounded silhouettes that remain readable at 48x48px.\nUse no more than 5 base colours per asset, plus their shading tones.\nFlat fills. The top of each object is the lightest, the left side is a middle shade and the right side is the darkest. No gradients.\nAvoid tiny details, intricate textures, and visual clutter.\nNo outlines: shapes are separated by flat colour alone, with a lighter top edge.\nKeep the palette, edge treatment, proportions, and detail level consistent across the whole sheet.\nDraw every asset at a similar visual scale.\n\nNEGATIVE PROMPT:\noutlines, dark contour lines, gradients, perspective, vanishing point, cast shadow, ground plane, realism, photo, 3D render, glossy highlights, tiny details, text, labels, watermark, sparkles, particles\n\nFINAL CHECK:\nExactly 4 assets.\nEvery requested asset is present once, in the listed order.\nEvery asset is separate, readable, and crop-safe.",
+  "promptVersion": "v1",
+  "references": [
+    {
+      "n": 1,
+      "path": "art/generated/props/guide.png",
+      "role": "guide",
+      "source": "guide",
+      "sha256": "51ee157f17a1b440"
+    },
+    {
+      "n": 2,
+      "path": "art/generated/tea-stall/raw.png",
+      "role": "style",
+      "source": "first-target",
+      "sha256": "2177c756135350b8"
+    }
+  ],
+  "generatedAt": "2026-12-22T03:53:31.182Z",
+  "provider": "codex",
+  "detected": 4,
+  "expected": 4,
+  "finalScale": 2,
+  "isoKey": "[2,[1,1],null,null,null]"
+}

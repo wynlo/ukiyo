@@ -16,7 +16,11 @@ CANVAS AND LAYOUT:
 Arrange the assets in a neat grid in reading order (left to right, then top to bottom), one asset per cell.
 Keep every asset isolated.
 Do not let assets touch or overlap.
+{{#if iso}}
+{{> iso}}
+{{else}}
 Use front-facing views only.
+{{/if}}
 Leave generous crop-safe spacing around every asset, at least one asset-width apart.
 No labels, text, numbers, scene, ground line, or decorative filler.
 

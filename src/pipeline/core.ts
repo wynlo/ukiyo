@@ -3,11 +3,12 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import sharp from 'sharp';
 import type { ResolvedConfig } from '../config.js';
-import { frameName, isTileArt, splitRef, type Manifest, type Target } from '../manifest.js';
-import { stagePath } from '../meta.js';
+import { frameName, isDerived, isTileArt, splitRef, type Manifest, type Target } from '../manifest.js';
+import { readMeta, stagePath, type Box } from '../meta.js';
 import { anchorFraction } from '../ops/crop.js';
 import { createProvider, RateLimitError, type ImageProvider, type LimitScope } from '../providers/index.js';
-import { createReferenceResolver, referenceRecords, type ReferenceInput } from '../references.js';
+import { createReferenceResolver, referenceRecords, writeGuide, type ReferenceInput } from '../references.js';
+import { checkViews, isoKey } from '../view.js';
 import { fileSha, markSplitsStale, settleRejected } from '../approved.js';
 import { createLimiter } from '../limiter.js';
 import type { StepName, Emit, PipelineOptions } from './types.js';
@@ -16,6 +17,7 @@ import type { StepName, Emit, PipelineOptions } from './types.js';
 export type Core = ReturnType<typeof createCore>;
 
 export function createCore(config: ResolvedConfig, manifest: Manifest, emit: Emit, providerOverride?: ImageProvider, options: PipelineOptions = {}) {
+  checkViews(config, manifest);
   const provider = providerOverride ?? createProvider(config);
   const references = createReferenceResolver(config, manifest);
   // One rate limit across every ukiyo process on the machine (see src/limiter.ts).
@@ -41,6 +43,36 @@ export function createCore(config: ResolvedConfig, manifest: Manifest, emit: Emi
 
   const anchorFor = (target: Target) => anchorFraction(config.kinds[target.kind]?.anchor ?? 'bottom-center');
 
+  /**
+   * The pivot of an isometric base with a footprint or an origin, as fractions
+   * of `box` (px of the base's final), or undefined when the pivot is the
+   * kind's anchor.
+   */
+  const basePivot = (base: Target, asset: string, box: Box): { x: number; y: number } | undefined => {
+    const meta = readMeta(config, base).assets[asset];
+    if ((!base.footprint && !base.origin) || !meta?.anchor || !meta.width || !meta.height) return undefined;
+    return { x: (meta.anchor.x * meta.width - box.x) / box.width, y: (meta.anchor.y * meta.height - box.y) / box.height };
+  };
+
+  /** The base an asset of a layer, a split or a puppet is made from (`<target>/<asset>`), or undefined for other art. */
+  const baseOf = (target: Target, asset: string): string | undefined => {
+    if (!isDerived(target)) return undefined;
+    return (target.compose === 'layer' && target.layers.find((l) => l.id === asset)?.base) || target.base;
+  };
+
+  /** The `isoKey` that an asset must have to match the current settings. Art with a base has the key of its base. */
+  const gridKey = (target: Target, asset: string): string | undefined => {
+    const base = baseOf(target, asset);
+    return isoKey(config, base ? byName.get(splitRef(base)[0])! : target);
+  };
+
+  /** The `isoKey` to record for a new final. Art with a base takes its pivot from the final of the base, so it takes the key of that final. */
+  const madeKey = (target: Target, asset: string): string | undefined => {
+    const base = baseOf(target, asset);
+    if (!base) return isoKey(config, target);
+    const [name, of] = splitRef(base);
+    return readMeta(config, byName.get(name)!).assets[of]?.isoKey;
+  };
 
   /**
    * The reference images for one call (see `references.ts`): the prompt with
@@ -48,7 +80,9 @@ export function createCore(config: ResolvedConfig, manifest: Manifest, emit: Emi
    * for meta.json.
    */
   const withReferences = async (target: Target, prompt: string, extra: { input?: ReferenceInput; editing?: string; exclude?: string[]; character?: string } = {}) => {
-    const plan = references.resolve(target, { request: options.refs, ...extra });
+    // The input image of an edit shows the angle already.
+    const guide = extra.input || options.refs?.none ? undefined : await writeGuide(config, target, backgroundFor(target));
+    const plan = references.resolve(target, { request: options.refs, ...extra, guide });
     for (const d of plan.dropped) emit({ type: 'log', message: `${target.target}: reference ${d.ref} not used (${d.reason})` });
     if (plan.refs.length) emit({ type: 'log', message: `${target.target}: references ${plan.refs.map((r) => r.id ?? r.path).join(', ')}` });
     const block = references.promptBlock(target, plan);
@@ -158,5 +192,5 @@ export function createCore(config: ResolvedConfig, manifest: Manifest, emit: Emi
     return restored;
   };
 
-  return { config, manifest, emit, options, groupOf, scaleFor, pick, frameNameOf, byName, backgroundFor, withReferences, withRetry, provider, copyIn, failure, pause, anchorFor, settle, references };
+  return { config, manifest, emit, options, groupOf, scaleFor, pick, frameNameOf, byName, backgroundFor, withReferences, withRetry, provider, copyIn, failure, pause, anchorFor, basePivot, baseOf, gridKey, madeKey, settle, references };
 }

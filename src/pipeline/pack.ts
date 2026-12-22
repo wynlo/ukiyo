@@ -2,13 +2,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { assetNames, drawnFloor, frameName, isTileArt, splitRef, type PuppetTarget, type SplitTarget, type Target, type TextureTarget, type TilesetTarget } from '../manifest.js';
+import { assetNames, drawnFloor, frameName, isTileArt, splitRef, type IsoWallTarget, type PuppetTarget, type SplitTarget, type Target, type TextureTarget, type TilesetTarget } from '../manifest.js';
 import { blockingGate, readMeta, stagePath, targetDir, type AssetMeta } from '../meta.js';
 import { packAtlas, resampleInputs, shippedFrames, shipScaleOf, type PackInput } from '../ops/pack.js';
 import { declaredAspect, matchesAspect, pngSize } from '../ops/aspect.js';
 import { contactSheet, type SheetEntry } from '../ops/sheet.js';
 import { approvedOf, approvedPath, fileSha, protectApproved } from '../approved.js';
 import { sizeReport } from '../size.js';
+import { cellPx } from '../view.js';
 import type { Core } from './core.js';
 import type { LightsSteps } from './lights.js';
 import { readRaster, type Raster } from '../ops/raster.js';
@@ -21,7 +22,7 @@ export type PackSteps = ReturnType<typeof createPackSteps>;
 
 /** `ukiyo sheet` and `ukiyo pack`. */
 export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileSteps) {
-  const { config, emit, manifest, pick, byName, groupOf, settle, anchorFor } = core;
+  const { config, emit, manifest, pick, byName, groupOf, settle, anchorFor, gridKey } = core;
   const { frameLights } = lights;
 
   // ---- sheet -----------------------------------------------------------------------
@@ -107,6 +108,15 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
     if (name === 'body' || !source.fields.builtBody) return null;
     const body = shipSource(target, meta, 'body', allowPending);
     return !('held' in body) && fileSha(body.file) !== source.fields.builtBody ? 'placed on another body than the one that ships' : null;
+  };
+
+  /** Why a wall must not ship with the panel that ships, or null when it was made from it. */
+  const wallMismatch = (target: IsoWallTarget, source: ShipSource, allowPending: boolean): string | null => {
+    const [baseName, baseAsset] = splitRef(target.base);
+    const owner = byName.get(baseName)!;
+    const base = isTileArt(owner) ? tileFiles(owner, readMeta(config, owner), allowPending) : shipSource(owner, readMeta(config, owner), baseAsset, allowPending);
+    if ('held' in base) return `${target.base} cannot ship (${base.held})`;
+    return source.builtOn === fileSha('file' in base ? base.file : base.fileOf(baseAsset)) ? null : `made from another ${target.base} than the one that ships`;
   };
 
   /** The master file a frame ships from (`shipSource`), by frame name: `target` or `target/asset`. Null when it does not ship. */
@@ -253,6 +263,8 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
       const held = new Map<string, string>();
       const staleSplits: string[] = [];
       const stalePuppets: string[] = [];
+      const staleWalls: string[] = [];
+      const oldGrid: string[] = [];
       const oldScale: string[] = [];
       const shaCache = new Map<string, string | null>();
       for (const target of targets) {
@@ -313,6 +325,10 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
             oldScale.push(`${frame} (${exported.toFixed(2)}x)`);
             continue;
           }
+          if (source.fields.isoKey !== gridKey(target, name)) {
+            oldGrid.push(frame);
+            continue;
+          }
           if (target.compose === 'split') {
             const why = splitMismatch(target, meta, source, allowPending, shaCache);
             if (why) {
@@ -327,6 +343,15 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
             if (why) {
               stalePuppets.push(`${frame} is ${why}`);
               held.set(frame, `stale puppet: ${why}`);
+              skipped.push(`${frame} (stale)`);
+              continue;
+            }
+          }
+          if (target.compose === 'iso-wall') {
+            const why = wallMismatch(target, source, allowPending);
+            if (why) {
+              staleWalls.push(`${frame}: ${why}`);
+              held.set(frame, `stale wall: ${why}`);
               skipped.push(`${frame} (stale)`);
               continue;
             }
@@ -356,7 +381,7 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
           }
           const content = asset.content && asset.content.x + asset.content.width <= (m.width ?? 0) && asset.content.y + asset.content.height <= (m.height ?? 0) ? asset.content : undefined;
           const lights = source.from === 'approved' && (target.compose === 'split' || target.lights?.[name]?.locked) ? source.fields.lights : frameLights(target, name, meta) ?? (source.from === 'approved' ? source.fields.lights : undefined);
-          inputs.push({ name: frame, file, width: m.width ?? 0, height: m.height ?? 0, anchor: asset.anchor ?? anchorFor(target), tint: asset.tint, content, part: asset.part, ...(lights?.length ? { lights } : {}), ...(asset.detail !== undefined && asset.detail < 1 ? { detail: asset.detail } : {}), ...(asset.sourceScale !== undefined ? { source: Math.floor(Math.max(m.width ?? 0, m.height ?? 0) * asset.sourceScale) } : {}) });
+          inputs.push({ name: frame, file, width: m.width ?? 0, height: m.height ?? 0, anchor: asset.anchor ?? anchorFor(target), tint: asset.tint, content, part: asset.part, ...(asset.iso ? { iso: asset.iso } : {}), ...(lights?.length ? { lights } : {}), ...(asset.detail !== undefined && asset.detail < 1 ? { detail: asset.detail } : {}), ...(asset.sourceScale !== undefined ? { source: Math.floor(Math.max(m.width ?? 0, m.height ?? 0) * asset.sourceScale) } : {}) });
         }
       }
       if (stale.length > 0) {
@@ -365,6 +390,10 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
       }
       if (oldScale.length > 0) {
         emit({ type: 'error', step: 'pack', target: group, message: `packs at ${groupScale}x, but this approved art was exported at another scale: ${oldScale.join(', ')}. Run \`ukiyo final --force\` on it, then approve the new finals that are pending. The atlas was not written.` });
+        continue;
+      }
+      if (oldGrid.length > 0) {
+        emit({ type: 'error', step: 'pack', target: group, message: `the isometric settings of this art changed after its finals were made: ${oldGrid.join(', ')}. Run \`ukiyo final\` on it, then approve the new finals that are pending. The atlas was not written.` });
         continue;
       }
       if (small.length > 0) {
@@ -379,6 +408,10 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
       }
       if (stalePuppets.length > 0 && !allowDrop) {
         emit({ type: 'error', step: 'pack', target: group, message: `${stalePuppets.length} puppet frame${stalePuppets.length === 1 ? ' does' : 's do'} not match the art that ships: ${stalePuppets.join('; ')}. If the base changed, run \`ukiyo gen --force <puppet>\`, \`ukiyo cut <puppet>\` and \`ukiyo final <puppet>\`. Then review every output of the puppet. The atlas was not written.` });
+        continue;
+      }
+      if (staleWalls.length > 0 && !allowDrop) {
+        emit({ type: 'error', step: 'pack', target: group, message: `${staleWalls.length} wall frame${staleWalls.length === 1 ? ' does' : 's do'} not match the panel that ships: ${staleWalls.join('; ')}. Approve the panel, run \`ukiyo final\` on the walls, then review them. The atlas was not written.` });
         continue;
       }
       // A frame that moved to another group's atlas is not lost.
@@ -410,7 +443,7 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
           let result: Awaited<ReturnType<typeof packAtlas>>;
           try {
             const shipped = tmp ? await resampleInputs(inputs, shipScale / groupScale, tmp, (frame) => masterFile(frame, allowPending)) : inputs;
-            result = await packAtlas(group, shipped, config.atlasDir, { padding: config.atlas.padding, maxSize: config.atlas.maxSize, scale: shipScale, masterScale: groupScale, quantize: config.atlas.quantize, quality: config.atlas.quality, pot: config.atlas.pot });
+            result = await packAtlas(group, shipped, config.atlasDir, { padding: config.atlas.padding, maxSize: config.atlas.maxSize, scale: shipScale, masterScale: groupScale, quantize: config.atlas.quantize, quality: config.atlas.quality, pot: config.atlas.pot, isoTile: cellPx(config, shipScale) });
           } finally {
             if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
           }
