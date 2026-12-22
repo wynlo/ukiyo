@@ -12,7 +12,7 @@ export type Anchor = z.infer<typeof anchorSchema>;
 const kindSchema = z.object({
   /** Target height in board units. Omit for backdrops (they use `width`). */
   height: z.number().positive().optional(),
-  /** Target width in board units. Backdrops only. */
+  /** Target width in board units. Backdrops, textures and tiles only. */
   width: z.number().positive().optional(),
   anchor: anchorSchema.default('bottom-center'),
   /**
@@ -333,6 +333,7 @@ export const configSchema = z.object({
     item: { height: 0.75, anchor: 'center' },
     icon: { height: 0.5, anchor: 'center' },
     fx: { height: 0.75, anchor: 'center' },
+    tile: { width: 1, anchor: 'top-left' },
   }),
 });
 

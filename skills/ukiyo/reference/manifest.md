@@ -8,19 +8,19 @@ targets. A target is one generated image. It yields one or more assets.
 | Field | Required | Meaning |
 |---|---|---|
 | `target` | yes | Unique id. Lowercase letters, digits, dashes. Output folder name. |
-| `compose` | yes | `sheet`, `single`, `strip`, `backdrop`, `parts`, `puppet`, `layer`, `split`. |
+| `compose` | yes | `sheet`, `single`, `strip`, `backdrop`, `parts`, `puppet`, `layer`, `split`, `texture`, `tileset`. |
 | `kind` | yes | Key in `ukiyo.json` `kinds`. Sets default height, anchor and aspect. |
 | `game` | no | Atlas group. Default field for `atlas.groupBy`. |
 | `height` | no | Override kind height, in board units. |
-| `width` | no | Override kind width, in board units (backdrops). |
-| `drawn` | no | The largest size in CSS px that any game draws this art at, on its longest side. See "Drawn size". Not allowed on `split` or `puppet`. On a `layer`, it raises the base export. |
+| `width` | no | Override kind width, in board units (backdrops, textures and tilesets). |
+| `drawn` | no | The largest size in CSS px that any game draws this art at, on its longest side. See "Drawn size". Not allowed on `split`, `puppet` or `tileset`. On a `layer`, it raises the base export. |
 | `aspect` | no | Override the kind's `aspect`: width:height of every final PNG of this target, e.g. `"16:9"`. For a backdrop this is also the generation aspect. |
 | `notes` | no | Extra prompt lines for this target only. |
 | `size` | no | Output size hint, `WxH`, multiples of 16. |
 | `tint` | no | Tint channel (`fur`, `fabric`). Prompt asks for white and light-grey fills. `final` makes fills neutral and keeps the outline. The atlas frame gets `tint`. |
 | `stroke` | no | Outline width in final atlas px. `final` redraws the dark outline on its inner side so it has this width after the resize, whatever the target's scale. Isolated dark marks (eyes) do not change. Thin fills keep at least half their depth. Use one value for targets drawn together. |
 | `strokeColor` | no | Outline colour for `stroke`, `#RRGGBB`. Default: the target's own outline colour. |
-| `view` | no | `front`. Every style is front-facing; kept for older manifests. |
+| `view` | no | `front`. Every style is front-facing; kept for older manifests. A `tileset` has its own values. |
 | `background` | no | Generate and cut on this solid colour instead of the style background. |
 | `references` | no | Reference images for this target: `<target>/<asset>` ids or file paths relative to `ukiyo.json`. An entry can be `{ "ref": "...", "role": "style" \| "proportions" \| "family" \| "character" }` to set its role in the prompt. See "References". |
 | `referencesMode` | no | `add` (default): the list is added to the project anchors and automatic picks. `replace`: only this list. `none`: no reference images. `--ref` still adds to all three. |
@@ -55,11 +55,12 @@ Per compose:
 
 | Compose | What `drawn` measures |
 |---|---|
-| `single`, `backdrop` | The one frame. |
+| `single`, `backdrop`, `texture` | The one frame. |
 | `sheet`, `strip` | Each frame. `final` uses one factor for all frames, so the assets keep their relative sizes. |
 | `parts` | The reference part: `uniformFrom` when set, else the part with the longest side. `final` scales every part by the same factor. `pack` checks only the reference part, because the other parts use its scale. |
 | `layer` | Each layer frame. A layer takes the scale of its base, so `final` of the base raises the base export until the layer reaches `drawn` x 3. It uses the ratio of the current base and layer finals. The first time, `final` of the layer fails and names the base: run `final --force` on the base, then on the layer. |
 | `split` | Not allowed. A split takes the scale of its base. Set `drawn` on the base target. |
+| `tileset` | Not allowed. A tileset has the px of its textures. Set the same `drawn` on each texture. |
 
 ```json
 { "target": "shrine-cat", "compose": "parts", "kind": "critter", "game": "critters",
@@ -84,6 +85,7 @@ frame gets a part of it:
 | 4 frames in a row, 1536x1024 | 350 |
 | 6 assets in a grid, 1254x1254 | 370 |
 | backdrop, 2172x724 | 2172 (the whole image) |
+| texture, 1254x1254 | 1097 (the edges overlap by 1/8) |
 
 `ukiyo size [targets]` prints the estimate for each target and checks it
 against `drawn` x 3. `ukiyo prompt` prints the same line under `SIZE`. When a
@@ -165,6 +167,89 @@ the declared aspect of the final PNG too. A seamless backdrop is never padded;
   "subject": "warm wood-panel cafe wall with one window and a shelf line",
   "aspect": "3:1", "seamless": true }
 ```
+
+### texture
+
+One material that repeats in both directions, such as grass, sand or a wall.
+The model draws the material, and `final` makes the opposite edges match.
+
+```json
+{ "target": "grass", "compose": "texture", "kind": "tile", "game": "ground",
+  "subject": "short soft grass, with small tufts in close greens" }
+```
+
+| Field | Meaning |
+|---|---|
+| `subject` | Required. The material only. A large stone or a flower shows again in every repeat. |
+| `surface` | `ground` (default) is seen from above. `wall` is seen from the front. |
+| `flatten` | How much of the slow light changes `final` removes, 0 to 1. Default 0.7. Use 0 to keep them. |
+| `repair` | `true`: `gen` makes one more edit that redraws the joins. Default `false`. Use it for a regular pattern, such as bricks. |
+
+- `width` (or the kind's) is the size of one repeat, in board units. The final
+  is square. Change a texture with `ukiyo edit`, like a `single`.
+- `final` lays the opposite edges over each other and cuts along the path where
+  they differ least. It saves a join score. About 1 is the texture's own
+  variation. Over 2, `final` warns: set `repair`, or generate it again.
+- With the manual provider, `ukiyo gen` writes `repair-input.png`. Bring in the
+  edit of it with `ukiyo import <file> --target <target> --asset repair`.
+
+### tileset
+
+16 tiles that join two textures, or one texture and empty space. A tile is
+chosen from its four corners. Each corner has the upper or the lower material,
+so 16 tiles cover every case.
+
+```json
+{ "target": "grass-path", "compose": "tileset", "kind": "tile", "game": "ground",
+  "upper": "grass/grass", "lower": "sand/sand",
+  "edge": "short grass tufts that hang a little over the path" },
+{ "target": "cliff", "compose": "tileset", "kind": "tile", "game": "ground",
+  "view": "side", "upper": "soil/soil", "background": "#FF00FF",
+  "edge": "a thick layer of grass on every top surface" },
+{ "target": "grass-path-iso", "compose": "tileset", "kind": "tile", "game": "ground",
+  "view": "isometric", "source": "grass-path", "side": "soil/soil", "width": 2 }
+```
+
+| Field | Meaning |
+|---|---|
+| `view` | `top-down` (default), `side` or `isometric`. |
+| `upper` | The texture on the set corners. Required for `top-down` and `side`. |
+| `lower` | The texture on the other corners. Required for `top-down`. Not allowed for `side`, where they are transparent. |
+| `edge` | What the model draws where the two meet. One edit for the whole set. Without it, nothing is generated and the materials meet at a plain border. |
+| `shape` | `round` (default) or `square` corners. |
+| `source` | `isometric` only, required. The top-down tileset to project. No image is generated. |
+| `side` | `isometric` only. A texture for the sides of one more tile, `block`: the upper material raised by `depth`. |
+| `depth` | The height of `block` in board units. Default 0.5. |
+
+- The textures come first in the manifest, and are approved first. A texture
+  and its tileset have the same `width`.
+- The outputs are `00` to `15`, named by corner mask: top-left 1, top-right 2,
+  bottom-left 4, bottom-right 8. `15` is all upper, `00` is all lower.
+- The model edits one map that holds all 16 tiles. `final` keeps the edit near
+  the borders only, and gives every tile the same px on edges of the same kind.
+  Any two tiles whose corners agree therefore fit.
+- On a `side` view, set `background` to a colour that is in neither the texture
+  nor the edge. The edit is cut from it. There are no slope tiles.
+- The `width` of an isometric tile is the width of its diamond, which is 2:1. A
+  square tile of 1 unit has about the same detail at 1.4 units.
+- When a texture changes, run `final` on the tileset and review it again. Run
+  `gen --force` as well when the edge no longer fits.
+- The tiles are reviewed together. Neither `approve` nor `redo` takes one tile.
+
+#### Tile files
+
+`pack` writes textures and tilesets to their own files in `atlas.dir`, and not
+into the atlas of their group. A target cannot have the name of an atlas group.
+
+| File | Content |
+|---|---|
+| `<target>.png` | A texture: the bare image. A tileset: 4 columns, with 2 px of each tile's edge repeated around it (`margin` 2, `spacing` 4). |
+| `<target>.json` | The frames, in the format of an atlas. For a tileset, `meta.tileset` has the tile size, `margin`, `spacing`, the `view`, and `frames`: the frame of each corner mask. |
+| `<target>.tsj` | Tilesets only. A Tiled tileset with a corner terrain set. |
+
+- With `atlas.shipScale`, the shipped tile must be a whole number of px, and an
+  isometric one a multiple of 4 px wide. `pack` stops when it is not.
+- `atlas.quantize`, `atlas.pot` and `atlas.format` do not apply to these files.
 
 ### layer
 
@@ -593,11 +678,14 @@ of the atlas, to check the packed art.
   "furniture": { "height": 2,   "anchor": "bottom-center", "aspect": "2:1" },
   "visitor":   { "height": 1.5, "anchor": "bottom-center", "aspect": "1:1" },
   "item":      { "height": 0.75, "anchor": "center",       "aspect": "1:1" },
-  "icon":      { "height": 0.5, "anchor": "center",        "aspect": "1:1" }
+  "icon":      { "height": 0.5, "anchor": "center",        "aspect": "1:1" },
+  "tile":      { "width": 1,    "anchor": "top-left" }
 }
 ```
 
-The `aspect` values above are an example. Each project picks its own.
+The `aspect` values above are an example. Each project picks its own. `aspect`
+does not apply to textures and tilesets. A project that sets `kinds` replaces
+the default list, so add `tile` to it.
 
 ### Aspect ratio
 

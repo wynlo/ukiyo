@@ -39,6 +39,8 @@ function knownNames(target: Target): Set<string> {
   const names = new Set(assetNames(target));
   // A split's `add` entries without `rest` are cut but never finalised: pieces come from them.
   if (target.compose === 'split') for (const entry of target.add) names.add(entry.id);
+  // The cut edit of a side view tileset.
+  if (target.compose === 'tileset') names.add('edge');
   // The joint check of a puppet, in `registered/`.
   if (target.compose === 'puppet') names.add('joints');
   return names;

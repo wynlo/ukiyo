@@ -3,7 +3,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import sharp from 'sharp';
 import type { ResolvedConfig } from '../config.js';
-import { frameName, splitRef, type Manifest, type Target } from '../manifest.js';
+import { frameName, isTileArt, splitRef, type Manifest, type Target } from '../manifest.js';
 import { stagePath } from '../meta.js';
 import { anchorFraction } from '../ops/crop.js';
 import { createProvider, RateLimitError, type ImageProvider, type LimitScope } from '../providers/index.js';
@@ -34,6 +34,10 @@ export function createCore(config: ResolvedConfig, manifest: Manifest, emit: Emi
   const groupOf = (target: Target): string => ((target as unknown as Record<string, unknown>)[config.atlas.groupBy] as string | undefined) ?? 'atlas';
   /** Atlas px per CSS px for the target's group. */
   const scaleFor = (target: Target): number => config.atlas.groupScale[groupOf(target)] ?? config.atlas.scale;
+
+  // `pack` names a sprite atlas after its group, and the files of tile art after its target.
+  const groups = new Set(manifest.filter((t) => !isTileArt(t)).map(groupOf));
+  for (const target of manifest) if (isTileArt(target) && groups.has(target.target)) throw new Error(`Target "${target.target}" has the name of an atlas group, and both write ${target.target}.png. Rename the target.`);
 
   const anchorFor = (target: Target) => anchorFraction(config.kinds[target.kind]?.anchor ?? 'bottom-center');
 

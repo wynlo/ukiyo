@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { assetNames, drawnFloor, frameName, splitRef, type LayerTarget, type PuppetTarget, type SplitTarget, type Target } from '../manifest.js';
+import { assetNames, drawnFloor, frameName, isTileArt, splitRef, type LayerTarget, type PuppetTarget, type SplitTarget, type Target, type TilesetTarget } from '../manifest.js';
 import { readMeta, stagePath, targetDir, writeMeta } from '../meta.js';
 import { alphaBounds, fitTo, trimAndAlign } from '../ops/crop.js';
 import { extractLayer, register, tintRaster } from '../ops/register.js';
@@ -19,11 +19,12 @@ import type { Core } from './core.js';
 import type { LightsSteps } from './lights.js';
 import type { SplitSteps } from './split.js';
 import type { PuppetSteps } from './puppet.js';
+import { filesSha, type TileSteps } from './tiles.js';
 
 export type FinalSteps = ReturnType<typeof createFinalSteps>;
 
 /** `ukiyo final` and `ukiyo motion`. */
-export function createFinalSteps(core: Core, lights: LightsSteps, split: SplitSteps, puppet: PuppetSteps) {
+export function createFinalSteps(core: Core, lights: LightsSteps, split: SplitSteps, puppet: PuppetSteps, tiles: TileSteps) {
   const { config, manifest, emit, options, scaleFor, byName, anchorFor, settle, pick } = core;
   const { ownLights } = lights;
   const { finalizeSplit, assembleRig } = split;
@@ -286,6 +287,7 @@ export function createFinalSteps(core: Core, lights: LightsSteps, split: SplitSt
 
   /** Writes `lights` of each output that is not a split output. Returns how many lights. */
   const storeLights = async (target: Target, meta: ReturnType<typeof readMeta>, outputs: string[]): Promise<number> => {
+    if (isTileArt(target)) return 0;
     let count = 0;
     for (const name of outputs) {
       const asset = meta.assets[name];
@@ -370,11 +372,38 @@ export function createFinalSteps(core: Core, lights: LightsSteps, split: SplitSt
     return files;
   };
 
+  /** The tiles of a tileset fit each other, so a change of one tile sends all of them back to review. */
+  const finalizeTiles = async (target: TilesetTarget): Promise<void> => {
+    protectApproved(config, target);
+    const meta = readMeta(config, target);
+    const outputs = assetNames(target);
+    const shas = () => filesSha(outputs.map((n) => stagePath(config, target.target, 'final', n)));
+    const before = shas();
+    emit({ type: 'start', step: 'final', target: target.target });
+    try {
+      const summary = await tiles.finalizeTileset(target, meta);
+      const builtOn = filesSha(tiles.sourceFiles(target));
+      const changed = shas() !== before;
+      for (const n of outputs) meta.assets[n] = { ...meta.assets[n]!, builtOn, ...(changed ? { status: 'pending' as const, reviewedAt: undefined } : {}) };
+      meta.finalScale = scaleFor(target);
+      writeMeta(config, meta);
+      emit({ type: 'done', step: 'final', target: target.target, message: `${summary}${changed ? '' : ', unchanged'}` });
+      await gateTarget(target);
+    } catch (error) {
+      emit({ type: 'error', step: 'final', target: target.target, message: error instanceof Error ? error.message : String(error) });
+    }
+  };
+
   const finalize = async (names?: string[], force = false) => {
     // Splits and puppets are built on their base's final: finalize every base first.
     const picked = pick(names);
     const onBase = (t: Target): t is SplitTarget | PuppetTarget => t.compose === 'split' || t.compose === 'puppet';
-    for (const target of [...picked.filter((t) => !onBase(t)), ...picked.filter(onBase)]) {
+    const isTileset = (t: Target): t is TilesetTarget => t.compose === 'tileset';
+    for (const target of [...picked.filter((t) => !onBase(t) && !isTileset(t)), ...manifest.filter((t) => isTileset(t) && picked.includes(t)), ...picked.filter(onBase)]) {
+      if (isTileset(target)) {
+        await finalizeTiles(target);
+        continue;
+      }
       if (onBase(target)) {
         // Deterministic and quick: always rebuilt from the base and the manifest. An output whose pixels change goes back to pending.
         protectApproved(config, target);
@@ -426,7 +455,11 @@ export function createFinalSteps(core: Core, lights: LightsSteps, split: SplitSt
           const from = metaBefore.assets[n]?.builtOn;
           return from ? from !== fileSha(baseFinal) : fs.statSync(baseFinal).mtimeMs > fs.statSync(stagePath(config, target.target, 'final', n)).mtimeMs;
         };
-        const stale = finals.some((f, i) => fs.existsSync(f) && ((fs.existsSync(inputs[i]!) && fs.statSync(inputs[i]!).mtimeMs > fs.statSync(f).mtimeMs) || newBase(outputs[i]!)));
+        const newRepair = (f: string): boolean => {
+          const repair = path.join(targetDir(config, target.target), 'frames', 'repair.png');
+          return target.compose === 'texture' && target.repair && fs.existsSync(repair) && fs.statSync(repair).mtimeMs > fs.statSync(f).mtimeMs;
+        };
+        const stale = finals.some((f, i) => fs.existsSync(f) && ((fs.existsSync(inputs[i]!) && fs.statSync(inputs[i]!).mtimeMs > fs.statSync(f).mtimeMs) || newBase(outputs[i]!) || newRepair(f)));
         if (finals.every((f) => fs.existsSync(f)) && !force && !stale) {
           // Finals exist: only bring them to the declared aspect ratio.
           const declared = declaredAspect(config, target);
@@ -462,6 +495,8 @@ export function createFinalSteps(core: Core, lights: LightsSteps, split: SplitSt
               if (warning.failed) failedLayers.push(warning.message);
               else emit({ type: 'warn', step: 'final', target: target.target, message: warning.message });
             }
+          } else if (target.compose === 'texture') {
+            px = { width: await tiles.finalizeTexture(target, meta) };
           } else if (target.compose === 'backdrop') {
             px = await raiseToDrawn(target, px, [inputs[0]!], floors);
             const size = await fitTo(inputs[0]!, finals[0]!, px);

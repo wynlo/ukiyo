@@ -23,7 +23,8 @@ the joints and added the clips.
 
 **Contents:** [How it works](#how-it-works) · [Requirements](#requirements) ·
 [Install](#install) · [Usage](#usage) · [Review](#review) ·
-[Examples](#examples) · [Animated art](#animated-art) · [Commands](#commands) ·
+[Examples](#examples) · [Animated art](#animated-art) ·
+[Textures and tilesets](#textures-and-tilesets) · [Commands](#commands) ·
 [Manifest](#manifest) · [Configuration](#configuration) ·
 [Troubleshooting](#troubleshooting)
 
@@ -45,6 +46,9 @@ the joints and added the clips.
   are packed as overlays and can be tint-ready.
 - **Animated art.** Props and characters can have moving parts. See
   [Animated art](#animated-art).
+- **Textures and tilesets.** Ground and wall textures that repeat, and 16-tile
+  sets that join two of them, for top-down, side and isometric maps. See
+  [Textures and tilesets](#textures-and-tilesets).
 - **Lights and wind.** `final` finds lit regions in the art and `pack` writes
   them into the atlas. `ukiyo plan` proposes which sprites the wind moves.
 - **Protected art.** Approved art is kept when you generate a new version.
@@ -179,6 +183,22 @@ weapons together. The GIF shows Runeforge's five heroes and six glowing staffs.
 
 ![Runeforge heroes and staffs moving about their joints](docs/examples/runeforge.gif)
 
+## Textures and tilesets
+
+A `texture` target is one material that repeats in both directions. The model
+draws the material. `final` removes uneven light and joins the opposite edges.
+
+A `tileset` target joins two approved textures with 16 tiles, one for each way
+to set the four corners of a tile. One edit draws the border, such as grass
+tufts over a path. `final` then makes the edges of all tiles match pixel by
+pixel. A side view has one texture and empty space. An isometric tileset is
+projected from a top-down one and uses no image.
+
+`pack` writes each one as a PNG, a JSON and, for a tileset, a Tiled `.tsj` file.
+See [`texture`](skills/ukiyo/reference/manifest.md#texture),
+[`tileset`](skills/ukiyo/reference/manifest.md#tileset) and
+[Phaser](skills/ukiyo/reference/phaser.md#textures-and-tilesets).
+
 ## Commands
 
 `-C <path>` before a command sets the `ukiyo.json` to use. `ukiyo <command>
@@ -225,7 +245,7 @@ approved yet.
 
 | Command | Description |
 |---|---|
-| `proof [targets]` | Draw the art that waits for review into numbered PNG boards and GIFs in `art/proofs/<id>/`, for this project and each `ukiyo.json` below it. `--group`, `--status` and `--only art,multipart,lights,wind` filter. `--limit` sets the most numbers (default 48). `--details` adds the generated image with its cut boxes and the references. `--packed` adds GIFs from the packed atlas. The last 10 proofs are kept. |
+| `proof [targets]` | Draw the art that waits for review into numbered PNG boards and GIFs in `art/proofs/<id>/`, for this project and each `ukiyo.json` below it. `--group`, `--status` and `--only art,tiles,multipart,lights,wind` filter. `--limit` sets the most numbers (default 48). `--details` adds the generated image with its cut boxes and the references. `--packed` adds GIFs from the packed atlas. The last 10 proofs are kept. |
 | `approve <target> [assets]` | Approve assets. `--plan`, `--lights` and `--wind` approve the part plan, the light points, or the wind and light review instead. |
 | `approve --proof <id> <numbers>` | Approve numbers of a proof: `3`, `2-5`, `1,4` or `all`, with `--except <numbers>`. Nothing is recorded when one of them changed after the proof. `reject` and `reset` take the same numbers. |
 | `reject <target> [assets] --note <text>` | Reject assets with a note. Takes the same options as `approve`. |
@@ -273,6 +293,8 @@ goes into every prompt. See [`style.md`](skills/ukiyo/reference/style.md).
 | `sheet` | Several sprites from one image. |
 | `strip` | Animation frames, aligned to each other. |
 | `backdrop` | A full background. |
+| `texture` | A material that repeats in both directions. |
+| `tileset` | 16 tiles that join two textures, or one texture and empty space. |
 | `layer` | Overlays on a shared base, such as hats or faces. |
 | `split` | An approved sprite cut into moving pieces. |
 | `parts` | A character drawn as separate parts, with an optional rig. |

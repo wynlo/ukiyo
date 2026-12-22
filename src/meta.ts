@@ -59,6 +59,8 @@ export type AssetMeta = {
    * frame as `source`, the most px the frame can have on its longest side.
    */
   sourceScale?: number;
+  /** Textures: how much the worst join shows. About 1 is the texture's own variation (`ops/texture.ts`). */
+  seam?: number;
   /** Layer targets: how well the edit lined up with its base. */
   registration?: { iou: number; scale: number; coverage: number };
   /** Split targets: where this output sits on its base and how it moves. Written to the atlas frame. */
@@ -91,7 +93,7 @@ export type AssetMeta = {
   approved?: ApprovedRecord;
   /** The hash of the image (`raw.png` or the asset's frame) the cut was made from. */
   cutFrom?: string;
-  /** Split, puppet and layer targets: the hash of the base final this output was made from. */
+  /** Split, puppet and layer targets: the hash of the base final this output was made from. Tilesets: one hash over the finals of all sources. */
   builtOn?: string;
   /** Puppet limbs: the hash of the final body this output was placed on. */
   builtBody?: string;
@@ -244,8 +246,10 @@ export type TargetMeta = {
   motion?: string;
   /** Puppet targets: the marker colour the limbs were drawn on. */
   marker?: string;
-  /** Puppet targets: the hash of the base cut the body was drawn from. */
+  /** Puppet targets: the hash of the base cut the body was drawn from. Tilesets: the hash over the sources of the edited map. */
   drawnFrom?: string;
+  /** Textures: the hash of the image whose joins `frames/repair.png` repairs. */
+  repairOf?: string;
   /** Split targets: the review of the part plan (pieces, joints, motion). A rejected plan does not pack. */
   plan?: { status: ReviewStatus; note?: string; reviewedAt?: string };
   /** Split targets: every light of the prop, in px of the base's final PNG, each with the piece that carries it. */
@@ -385,8 +389,9 @@ export function targetStatus(config: ResolvedConfig, target: Target, packedNames
   const aspect = aspectIssues(config, target);
   return {
     target: target.target,
-    raw: fs.existsSync(rawPath(config, target.target)) ? 'done' : 'missing',
-    cut: stageState(config, target, 'cut'),
+    // A tileset is composed from its textures: it can have no image of its own, and nothing is cut.
+    raw: fs.existsSync(rawPath(config, target.target)) || (target.compose === 'tileset' && !target.edge) ? 'done' : 'missing',
+    cut: stageState(config, target, target.compose === 'tileset' ? 'final' : 'cut'),
     final: stageState(config, target, 'final'),
     packed: packed === 0 ? 'missing' : packed === names.length ? 'done' : 'partial',
     review: count(present.map((asset) => asset.status)),
@@ -432,7 +437,7 @@ export function removeOutputs(config: ResolvedConfig, target: Target, asset?: st
   // The asset's own image is its source: drop it, so `gen` or `animate` draws it again.
   const frame = path.join(targetDir(config, target.target), 'frames', `${asset}.png`);
   // `raw.png` of a single asset holds only that asset. A sheet or a strip shares it.
-  const raw = target.compose === 'single' || target.compose === 'backdrop' ? [rawPath(config, target.target)] : [];
+  const raw = target.compose === 'single' || target.compose === 'backdrop' || target.compose === 'texture' ? [rawPath(config, target.target)] : [];
   for (const file of [frame, ...raw]) {
     if (!fs.existsSync(file)) continue;
     fs.rmSync(file);

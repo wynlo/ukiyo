@@ -30,3 +30,16 @@ export function AtlasSprite({ atlas, url, name, height }: { atlas: Atlas; url: s
 
 Or use `atlas.format: "folder"` in `ukiyo.json` to get one PNG per frame and
 render them with `<img>`.
+
+## Textures
+
+A `texture` target has its own image, so CSS can repeat it. `scale` is
+`meta.scale` in its JSON.
+
+```tsx
+<div style={{ backgroundImage: 'url(/assets/atlas/grass.png)', backgroundSize: `${width / scale}px` }} />
+```
+
+`width` is the frame's width in the JSON. The frames of a `tileset` work with
+`AtlasSprite`. `meta.tileset.frames[mask]` is the frame name for a corner mask.
+See [phaser.md](phaser.md#textures-and-tilesets) for how to compute the mask.

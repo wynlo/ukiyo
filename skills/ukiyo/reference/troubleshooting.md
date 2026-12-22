@@ -125,3 +125,21 @@ Open `registered/joints.png` first.
 - Holes in a limb: its colour is close to the marker. Set `marker` to another
   colour, or lower `diffThreshold`.
 - Marker colour on the edge of a limb: raise `diffThreshold`.
+
+## Texture: the join shows
+
+Run `ukiyo proof <texture>` and look at the 3x3 repeat.
+
+- A line or a cut shape: set `"repair": true` and run `ukiyo gen <texture>`,
+  then `ukiyo final <texture>`. This uses one image.
+- A light or dark spot in every repeat: raise `flatten` towards 1, then run
+  `ukiyo final --force <texture>`.
+- One detail that shows in every repeat: generate the texture again, and name
+  only small, even shapes in `subject`.
+
+## Tileset: the edit moved the borders
+
+`final` warns when the edit changed the map away from its borders. Look at
+`raw.png` (the map that was sent) and `frames/edge.png` (the edit). Run
+`ukiyo gen --force <tileset>` for a new edit. Describe a narrower change in
+`edge` when it happens again.

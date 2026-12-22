@@ -12,6 +12,7 @@ import { createLightsSteps } from './pipeline/lights.js';
 import { createCutSteps } from './pipeline/cut.js';
 import { createSplitSteps } from './pipeline/split.js';
 import { createPuppetSteps } from './pipeline/puppet.js';
+import { createTileSteps } from './pipeline/tiles.js';
 import { createGenSteps } from './pipeline/gen.js';
 import { createPlanSteps } from './pipeline/plan.js';
 import { createFinalSteps } from './pipeline/final.js';
@@ -30,10 +31,11 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
   const cutSteps = createCutSteps(core);
   const splitSteps = createSplitSteps(core, lightsSteps);
   const puppetSteps = createPuppetSteps(core, splitSteps);
-  const genSteps = createGenSteps(core, cutSteps, puppetSteps);
+  const tileSteps = createTileSteps(core, cutSteps);
+  const genSteps = createGenSteps(core, cutSteps, puppetSteps, tileSteps);
   const planSteps = createPlanSteps(core, lightsSteps);
-  const finalSteps = createFinalSteps(core, lightsSteps, splitSteps, puppetSteps);
-  const packSteps = createPackSteps(core, lightsSteps);
+  const finalSteps = createFinalSteps(core, lightsSteps, splitSteps, puppetSteps, tileSteps);
+  const packSteps = createPackSteps(core, lightsSteps, tileSteps);
   const { cut } = cutSteps;
   const { gen, importFile, animate, edit } = genSteps;
   const { plan } = planSteps;
@@ -53,6 +55,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     if (!target) throw new Error(`Unknown target "${name}"`);
     // The name becomes a file path, so it is checked before anything is removed.
     if (asset !== undefined && !assetNames(target).includes(asset)) throw new Error(`"${name}" has no asset "${asset}"`);
+    if (asset !== undefined && target.compose === 'tileset') throw new Error(`"${name}" is a tileset: its tiles are drawn together. Run \`ukiyo redo ${name}\`.`);
     // Keep a copy first: a failed gen after a redo used to lose the art for good.
     protectApproved(config, target);
     const backup = backupTarget(config, name);

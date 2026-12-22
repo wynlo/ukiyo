@@ -1,5 +1,5 @@
 import type { ResolvedConfig } from '../config.js';
-import { isDerived, type LayerTarget, type PuppetTarget, type SplitTarget, type Target } from '../manifest.js';
+import { isDerived, type LayerTarget, type PuppetTarget, type SplitTarget, type Target, type TextureTarget, type TilesetTarget } from '../manifest.js';
 import { declaredAspect } from '../ops/aspect.js';
 import { loadTemplates, type TemplateSet } from './templates.js';
 
@@ -53,6 +53,8 @@ export function defaultSize(target: Target): string {
     case 'layer':
     case 'split':
     case 'puppet':
+    case 'texture':
+    case 'tileset':
       return '1024x1024';
     case 'single':
       return '1024x1024';
@@ -108,6 +110,12 @@ export function composePrompt(config: ResolvedConfig, target: Target): string {
     case 'backdrop':
       return templates.render('backdrop', { ...view, aspect: target.aspect, seamless: Boolean(target.seamless) });
 
+    case 'texture':
+      return [templates.render('texture', { ...view, wall: target.surface === 'wall', shown: Math.round((target.width ?? config.kinds[target.kind]?.width ?? 1) * config.atlas.unit), across: Math.round(8 * (target.width ?? config.kinds[target.kind]?.width ?? 1)) }), ...(target.repair ? [`## repair\n${composeRepairPrompt(config, target)}`] : [])].join('\n\n');
+
+    case 'tileset':
+      return target.edge ? composeEdgePrompt(config, target) : '(no generation: the tiles are made from the textures)';
+
     case 'layer':
       return target.layers.map((layer) => `## ${layer.id}\n${composeLayerPrompt(config, target, layer)}`).join('\n\n');
 
@@ -129,6 +137,26 @@ export function composePrompt(config: ResolvedConfig, target: Target): string {
         parts: target.parts.map((part) => ({ label: part.label, required: part.required, pivotHint: part.pivotHint?.toLowerCase() })),
       });
   }
+}
+
+/** The first call of a texture: the material, without the repair section that `ukiyo prompt` also prints. */
+export function composeTexturePrompt(config: ResolvedConfig, target: TextureTarget): string {
+  return composePrompt(config, { ...target, repair: false });
+}
+
+/** The edit of a texture's joins. The image shows them as a cross at the centre. */
+export function composeRepairPrompt(config: ResolvedConfig, target: TextureTarget): string {
+  return templatesFor(config).render('texture-repair', baseView(config, target));
+}
+
+/** The edit of a tileset's map: what is drawn where the two materials meet. */
+export function composeEdgePrompt(config: ResolvedConfig, target: TilesetTarget): string {
+  return templatesFor(config).render('tileset-edge', {
+    ...baseView(config, target),
+    background: target.background ?? (config.cutout.mode === 'chroma' ? config.cutout.chroma : config.styleGuide.canvas.backgroundColor),
+    edge: target.edge?.trim(),
+    side: target.view === 'side',
+  });
 }
 
 /**

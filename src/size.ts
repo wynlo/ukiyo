@@ -11,8 +11,9 @@
  * when the estimate is under `drawn` x 3.
  */
 import type { ResolvedConfig } from './config.js';
-import { drawnFloor, isDerived, splitRef, type Manifest, type Target } from './manifest.js';
+import { drawnFloor, isDerived, isTileArt, splitRef, type Manifest, type Target } from './manifest.js';
 import { declaredAspect } from './ops/aspect.js';
+import { OVERLAP } from './ops/texture.js';
 import { defaultSize } from './prompt/compose.js';
 
 export type Limits = ResolvedConfig['provider']['limits'];
@@ -99,16 +100,18 @@ function estimate(config: ResolvedConfig, target: Target, n: number): { request:
   const request = requestFor(target, n);
   const image = outputSize(limits, request);
   if (target.compose === 'backdrop') return { request, image, cols: 1, rows: 1, px: Math.max(image.width, image.height) };
+  // The opposite edges of a texture are laid over each other.
+  if (target.compose === 'texture') return { request, image, cols: 1, rows: 1, px: Math.floor(Math.min(image.width, image.height) * (1 - OVERLAP)) };
   const aspect = declaredAspect(config, target)?.ratio ?? 1;
   return { request, image, ...layout(limits, image, n, aspect, target.compose === 'strip') };
 }
 
 /**
  * The size report of a target, or null for a `layer`, `split` or `puppet` target: those
- * are edits of their base and take its scale.
+ * are edits of their base and take its scale. Null for a `tileset` too: it has the px of its textures.
  */
 export function sizeReport(config: ResolvedConfig, target: Target): SizeReport | null {
-  if (isDerived(target)) return null;
+  if (isDerived(target) || target.compose === 'tileset') return null;
   const frames = frameCount(target);
   const now = estimate(config, target, frames);
   const floor = drawnFloor(target);
@@ -137,11 +140,13 @@ export function sizeReport(config: ResolvedConfig, target: Target): SizeReport |
     report.maxFrames = fewer;
     report.fix = `${need}. Split it into targets of at most ${fewer} ${each}${fewer === 1 ? '' : 's'} each.`;
   } else {
-    const most = target.compose === 'backdrop' ? now.px : estimate(config, { ...target, compose: 'single', size: target.size } as Target, 1).px;
+    const most = target.compose === 'backdrop' || isTileArt(target) ? now.px : estimate(config, { ...target, compose: 'single', size: target.size } as Target, 1).px;
     report.fix =
       target.compose === 'backdrop'
         ? `${need}. That is above the provider cap: draw it as a nine-slice or as tiles, split it into several targets, or lower drawn.`
-        : `${need}, and one ${each} alone in an image gets about ${most} px. That is above the provider cap: draw it as a nine-slice or as tiles, split it into several targets, or lower drawn.`;
+        : target.compose === 'texture'
+          ? `${need}. That is above the provider cap: let the texture repeat more often, and lower drawn.`
+          : `${need}, and one ${each} alone in an image gets about ${most} px. That is above the provider cap: draw it as a nine-slice or as tiles, split it into several targets, or lower drawn.`;
   }
   return report;
 }

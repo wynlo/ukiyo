@@ -104,7 +104,7 @@ export function createPlanSteps(core: Core, lights: LightsSteps) {
         const base = await readRaster(file);
         const complexity = await measureComplexity(base, rig);
         meta.assets[asset] = { ...(meta.assets[asset] ?? { name: asset, status: 'pending' }), complexity };
-        const words = [target.target, asset, target.compose === 'sheet' ? (target.assets[assetNames(target).indexOf(asset)] ?? '') : target.subject].join(' ');
+        const words = [target.target, asset, target.compose === 'sheet' ? (target.assets[assetNames(target).indexOf(asset)] ?? '') : target.compose === 'tileset' ? '' : target.subject].join(' ');
         const hit = rig.triggers.find((t) => new RegExp(t.match, 'i').test(words));
         // The wind and light pass runs on every sprite the rules cover, planned or not.
         const effects = proposeEffects(target, asset, file, base, meta.assets[asset], words, opts.relabel);
@@ -154,7 +154,7 @@ export function createPlanSteps(core: Core, lights: LightsSteps) {
           }
           const grid = path.join(dir, 'plan-grid.png');
           await gridImage(file, grid);
-          const subject = (existing?.subject as string | undefined) ?? (target.compose === 'sheet' ? (target.assets[target.names?.indexOf(asset) ?? assetNames(target).indexOf(asset)] ?? asset) : target.subject);
+          const subject = (existing?.subject as string | undefined) ?? (target.compose === 'sheet' ? (target.assets[target.names?.indexOf(asset) ?? assetNames(target).indexOf(asset)] ?? asset) : target.compose === 'tileset' ? '' : target.subject);
           const prompt = templatesFor(config).render('plan-label', {
             subject,
             maxParts: rule.maxParts,
@@ -199,7 +199,7 @@ export function createPlanSteps(core: Core, lights: LightsSteps) {
           game: existing?.game ?? (rig.group && (config.atlas.groupScale[rig.group] ?? config.atlas.scale) === scaleFor(target) ? rig.group : baseTarget?.game),
           ...((existing?.aspect ?? rig.aspect) ? { aspect: existing?.aspect ?? rig.aspect } : {}),
           base: ref,
-          subject: existing?.subject ?? (target.compose === 'sheet' ? asset.replace(/-/g, ' ') : target.subject),
+          subject: existing?.subject ?? (target.compose === 'sheet' ? asset.replace(/-/g, ' ') : target.compose === 'tileset' ? '' : target.subject),
           ...((existing?.notes ?? rig.notes) ? { notes: existing?.notes ?? rig.notes } : {}),
           ...((existing?.background ?? baseTarget?.background) && (fills.length || existing?.add) ? { background: existing?.background ?? baseTarget?.background } : {}),
           ...(fills.length ? { plate: existing?.plate ?? `the ${fills.map((p) => p.id.replace(/-/g, ' ')).join(', ')}. Paint what is behind them` } : existing?.plate ? { plate: existing.plate } : {}),

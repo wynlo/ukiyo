@@ -11,6 +11,8 @@ Every prompt ukiyo sends is built from the files in this folder. Each folder
 |---|---|
 | `sheet.md`, `single.md`, `strip.md`, `backdrop.md`, `parts.md`, `layer.md` | `ukiyo gen`, one per compose mode |
 | `puppet-body.md`, `puppet-limb.md` | `ukiyo gen` for a `puppet`: the body edit, and one edit per limb with `draw` |
+| `texture.md`, `texture-repair.md` | `ukiyo gen` for a `texture`: the material, and the edit of its joins with `repair` |
+| `tileset-edge.md` | `ukiyo gen` for a `tileset` with `edge` |
 | `edit.md` | `ukiyo edit` and `ukiyo animate` |
 | `frame.md` | The per-frame instruction for `ukiyo animate` |
 | `codex-relay.md` | The wrapper sent to Codex around every image prompt |

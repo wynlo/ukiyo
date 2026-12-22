@@ -71,6 +71,12 @@ export function createCutSteps(core: Core) {
     for (const target of pick(names)) {
       protectApproved(config, target);
       const raw = rawPath(config, target.target);
+      if (target.compose === 'tileset') {
+        // Only the edge of a side view has a background.
+        const count = target.view === 'side' ? await cutEdits(target, ['edge'], force) : 0;
+        emit({ type: count > 0 ? 'done' : 'skip', step: 'cut', target: target.target, message: count > 0 ? 'edge' : 'nothing to cut' });
+        continue;
+      }
       if (target.compose === 'split' || target.compose === 'puppet') {
         // Only the generated edits are cut; `final` cuts the pieces from the base by mask, and the limbs from their edits.
         const count = await cutEdits(target, target.compose === 'puppet' ? assetNames(target) : [...(target.plate ? ['plate'] : []), ...target.add.map((entry) => entry.id)], force);
@@ -112,7 +118,7 @@ export function createCutSteps(core: Core) {
         if (target.compose === 'backdrop' && config.cutout.mode === 'ink') {
           // Line art on paper: the paper goes, the drawing stays at full size.
           await cutOne(source, stagePath(config, target.target, 'cut', target.target));
-        } else if (target.compose === 'backdrop') {
+        } else if (target.compose === 'backdrop' || target.compose === 'texture') {
           const out = stagePath(config, target.target, 'cut', target.target);
           fs.mkdirSync(path.dirname(out), { recursive: true });
           await sharp(source).png().toFile(out);

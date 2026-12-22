@@ -35,7 +35,7 @@ export function staleFrames(config: ResolvedConfig, manifest: Manifest): StaleFr
   const out: StaleFrame[] = [];
   for (const file of fs.readdirSync(config.atlasDir).filter((name) => name.endsWith('.json')).sort()) {
     const json = path.join(config.atlasDir, file);
-    let doc: { frames?: Record<string, { sourceSize?: { w: number; h: number }; frame?: { w: number; h: number }; part?: unknown }> };
+    let doc: { frames?: Record<string, { sourceSize?: { w: number; h: number }; frame?: { w: number; h: number }; part?: unknown }>; meta?: { group?: string } };
     try {
       doc = JSON.parse(fs.readFileSync(json, 'utf8'));
     } catch {
@@ -44,7 +44,8 @@ export function staleFrames(config: ResolvedConfig, manifest: Manifest): StaleFr
     const packedAt = fs.statSync(json).mtimeMs;
     // Under `atlas.shipScale` an atlas holds the finals resampled from the group's scale. The expected
     // scale comes from the config and not from the atlas, so an atlas packed at an old scale is reported.
-    const group = file.slice(0, -'.json'.length);
+    // The file of a texture or a tileset has the name of its target, so it records its group.
+    const group = doc.meta?.group ?? file.slice(0, -'.json'.length);
     const { groupScale, shipScale } = shipScaleOf(config.atlas, group);
     const factor = shipScale / groupScale;
     for (const [frame, data] of Object.entries(doc.frames ?? {})) {

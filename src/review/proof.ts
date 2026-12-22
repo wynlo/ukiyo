@@ -4,11 +4,12 @@ import path from 'node:path';
 import sharp, { type OverlayOptions } from 'sharp';
 import { approvedOf, approvedPath, fileSha } from '../approved.js';
 import { loadConfig, type ResolvedConfig } from '../config.js';
-import { assetNames, loadManifest, splitRef, type Manifest, type Target } from '../manifest.js';
+import { assetNames, isTileArt, loadManifest, splitRef, type Manifest, type Target } from '../manifest.js';
 import { blockingGate, rawPath, readMeta, stagePath, targetDir, type AssetMeta, type ReviewStatus, type TargetMeta } from '../meta.js';
 import { motionGifPath, motionHash, previewBackground, renderMotion, renderStill, renderStrip, type ArtSource } from '../motion/gif.js';
 import { finalScene, isMultipart, packedScene, type SceneArt } from '../motion/scene.js';
-import { parseHex } from '../ops/raster.js';
+import { parseHex, readRaster, toSharp } from '../ops/raster.js';
+import { BLOCK, sampleMap, tileBoard } from '../ops/tileset.js';
 import { applyEffectsChange, applyLightsChange, applyPlanChange, approvalProblem, reviewAssets } from './apply.js';
 import { COLORS, drawBoard, escapeXml, tinted, type Card, type Line, type Picture } from './board.js';
 
@@ -18,7 +19,7 @@ import { COLORS, drawBoard, escapeXml, tinted, type Card, type Line, type Pictur
  * shows and a hash of it, so a number approves only the art that was drawn.
  */
 
-export const PROOF_KINDS = ['art', 'multipart', 'lights', 'wind'] as const;
+export const PROOF_KINDS = ['art', 'tiles', 'multipart', 'lights', 'wind'] as const;
 export type ProofKind = (typeof PROOF_KINDS)[number];
 
 /** One number of a proof: one review, or every review of one multipart target. */
@@ -79,7 +80,7 @@ function shaOf({ config, manifest }: ProofProject, target: Target, item: Pick<Pr
   } else {
     for (const name of item.assets) {
       const asset = meta.assets[name];
-      seen.push([name, final(name), item.kind === 'art' ? null : asset?.lights, item.kind === 'wind' ? [asset?.effects?.wind, asset?.effects?.light] : null]);
+      seen.push([name, final(name), item.kind === 'art' || item.kind === 'tiles' ? null : asset?.lights, item.kind === 'wind' ? [asset?.effects?.wind, asset?.effects?.light] : null]);
     }
   }
   return createHash('sha256').update(JSON.stringify(seen)).digest('hex').slice(0, 16);
@@ -107,13 +108,17 @@ function collect(project: ProofProject, root: string, options: ProofOptions): Fo
         entries.push({ project, target, meta, item: { ...item, sha: shaOf(project, target, item) } });
       };
       const open = names.filter((name) => matches(meta.assets[name]?.status));
-      const artKind: ProofKind = isMultipart(target) ? 'multipart' : 'art';
+      const artKind: ProofKind = isMultipart(target) ? 'multipart' : isTileArt(target) ? 'tiles' : 'art';
       if (isMultipart(target)) {
         const plan = target.compose === 'split' && matches(meta.plan?.status);
         if (open.length || plan) {
           if (ready.length === names.length && finalScene(config, manifest, target)) add('multipart', open, plan);
           else if (kinds.includes(artKind)) notReady.push(target.target);
         }
+      } else if (isTileArt(target)) {
+        // The tiles are reviewed together: they fit only each other.
+        if (open.length && ready.length === names.length) add('tiles', names);
+        else if (open.length && kinds.includes('tiles')) notReady.push(target.target);
       } else {
         for (const name of open) {
           if (ready.includes(name)) add('art', [name]);
@@ -175,6 +180,40 @@ async function artCard({ n, project: { config }, target, meta, item }: Numbered)
       { text: `${target.kind} · ${width}×${height} px · ${css[0]}×${css[1]} at 1x` },
       ...(fit ? [{ text: `layer overlap ${fit.iou}, scale ${fit.scale}, covers ${Math.round(fit.coverage * 100)}% of the base`, ...(fit.iou < 0.8 ? { color: COLORS.bad } : {}) }] : []),
       ...problems(meta, asset.note),
+    ],
+  };
+}
+
+/** A texture on its own and repeated, or a tileset on a sample map and its tiles. The repeats show what one tile hides. */
+async function tilesCard({ n, project: { config }, target, meta, item }: Numbered): Promise<Card> {
+  const files = (stage: 'final' | 'approved') => item.assets.map((name) => (stage === 'final' ? stagePath(config, target.target, 'final', name) : approvedPath(config, target.target, 'final', name)));
+  const png = async (raster: Parameters<typeof toSharp>[0]) => toSharp(raster).png().toBuffer();
+  const show = async (paths: string[]): Promise<{ used: Buffer; parts: Buffer; size: string }> => {
+    const images = await Promise.all(paths.map((file) => readRaster(file)));
+    const { width, height } = images[0]!;
+    const size = `${width}×${height} px`;
+    if (target.compose !== 'tileset') return { used: await sharp({ create: { width: width * 3, height: height * 3, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: paths[0]!, tile: true, gravity: 'northwest' }]).png().toBuffer(), parts: await png(images[0]!), size };
+    return { used: await png(sampleMap(images, target.view, target.view === 'isometric' ? height - width / 2 : 0)), parts: await png(tileBoard(images)), size };
+  };
+  const now = await show(files('final'));
+  const records = item.assets.map((name) => approvedOf(config, target.target, meta.assets[name]));
+  const changed = records.every(Boolean) && item.assets.some((name, i) => records[i]!.sha256 !== fileSha(stagePath(config, target.target, 'final', name)));
+  const tileset = target.compose === 'tileset';
+  const statuses = item.assets.map((name) => meta.assets[name]!.status);
+  const seam = meta.assets[item.assets[0]!]!.seam;
+  return {
+    n,
+    title: target.target,
+    status: statuses.find((s) => s === 'rejected') ?? statuses.find((s) => s === 'pending') ?? 'approved',
+    background: previewBackground(config),
+    pictures: [
+      ...(changed ? [{ image: (await show(files('approved'))).used, caption: 'approved now' }] : []),
+      { image: now.used, caption: `${changed ? 'new, ' : ''}${tileset ? 'on a sample map' : 'repeated 3×3'}` },
+      { image: now.parts, caption: tileset ? `the ${item.assets.length} tiles` : 'one tile' },
+    ],
+    lines: [
+      { text: [tileset ? `${target.view} tileset` : 'texture', now.size, seam !== undefined ? `join score ${seam}` : '', item.assets.includes(BLOCK) ? 'the last tile is the raised block' : ''].filter(Boolean).join(' · ') },
+      ...problems(meta, item.assets.map((name) => meta.assets[name]!.note).find(Boolean)),
     ],
   };
 }
@@ -383,6 +422,7 @@ async function packedArt(config: ResolvedConfig, target: Target): Promise<SceneA
 
 const LAYOUT: Record<ProofKind, { title: string; columns: number; rows: number; artHeight: number }> = {
   art: { title: 'Art', columns: 4, rows: 3, artHeight: 240 },
+  tiles: { title: 'Textures and tiles', columns: 2, rows: 2, artHeight: 400 },
   multipart: { title: 'Moving art', columns: 2, rows: 3, artHeight: 320 },
   lights: { title: 'Light points', columns: 4, rows: 3, artHeight: 260 },
   wind: { title: 'Wind and light', columns: 4, rows: 3, artHeight: 180 },
@@ -463,7 +503,7 @@ export async function makeProof(projects: ProofProject[], options: ProofOptions 
           file,
           draw: async () => {
             const cards = await pool(part, 4, async (e) => {
-              const card = kind === 'art' ? await artCard(e) : kind === 'multipart' ? await multipartCard(e, 350, artHeight - 40) : kind === 'lights' ? await lightsCard(e, 340, artHeight - 16) : windCard(e);
+              const card = kind === 'art' ? await artCard(e) : kind === 'tiles' ? await tilesCard(e) : kind === 'multipart' ? await multipartCard(e, 350, artHeight - 40) : kind === 'lights' ? await lightsCard(e, 340, artHeight - 16) : windCard(e);
               return { ...card, title: `${label(e.project)}${card.title}` };
             });
             await drawBoard({ title: `${title}: ${part[0]!.n}${part.length > 1 ? `–${part.at(-1)!.n}` : ''}`, subtitle: `${several ? 'ukiyo' : part[0]!.project.config.project.name} · proof ${id}${pages > 1 ? ` · page ${page + 1} of ${pages}` : ''}`, columns, artHeight, cards }, path.join(dir, file));
@@ -474,7 +514,7 @@ export async function makeProof(projects: ProofProject[], options: ProofOptions 
     for (const { draw } of boards) await draw();
 
     const files = boards.map((b) => b.file);
-    const targets = [...new Map(numbered.filter((e) => e.item.kind === 'art' || e.item.kind === 'multipart').map((e) => [e.target, e])).values()];
+    const targets = [...new Map(numbered.filter((e) => e.item.kind === 'art' || e.item.kind === 'tiles' || e.item.kind === 'multipart').map((e) => [e.target, e])).values()];
     const gifs = await pool(targets, 4, async (e) => {
       const { config, manifest } = e.project;
       const numbers = numbered.filter((x) => x.target === e.target && x.item.kind === e.item.kind).map((x) => x.n);
@@ -591,7 +631,7 @@ export function reviewProof(main: ResolvedConfig, id: string, change: { numbers:
     const present = readMeta(project.config, target).assets;
     const gone = item.assets.filter((asset) => !assetNames(target).includes(asset) || present[asset]?.missing);
     if (gone.length) return [`${name}: the target has no such asset now`];
-    const problem = change.status === 'approved' && item.assets.length && (item.kind === 'art' || item.kind === 'multipart') ? approvalProblem(project.config, target, item.assets) : undefined;
+    const problem = change.status === 'approved' && item.assets.length && (item.kind === 'art' || item.kind === 'tiles' || item.kind === 'multipart') ? approvalProblem(project.config, target, item.assets) : undefined;
     return problem ? [`${name}: ${problem}`] : [];
   });
   if (refused.length) throw new Error(`Nothing was recorded. ${refused.join('\n')}\nRun \`ukiyo proof\` again for art that changed, or leave these numbers out.`);
@@ -613,7 +653,7 @@ export function reviewProof(main: ResolvedConfig, id: string, change: { numbers:
         lines.push(...effects.map((line) => `  ${item.target}: ${line}`));
       }
     }
-    const what = item.kind === 'multipart' ? `${item.target} (${parts.join(', ')})` : `${nameOf(target!, item.assets[0]!)}${item.kind === 'art' ? '' : item.kind === 'lights' ? ' (light points)' : ' (wind and light)'}`;
+    const what = item.kind === 'tiles' ? item.target : item.kind === 'multipart' ? `${item.target} (${parts.join(', ')})` : `${nameOf(target!, item.assets[0]!)}${item.kind === 'art' ? '' : item.kind === 'lights' ? ' (light points)' : ' (wind and light)'}`;
     lines.push(`${change.status.padEnd(8)} ${item.n}. ${what}`);
   }
   return lines;

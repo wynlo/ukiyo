@@ -159,3 +159,49 @@ When a split has no `plate` output (every piece is `cover`), draw the base
 sprite under the pieces. Bake a shadow or a hit box from the base sprite, not
 from the pieces, so they do not move with a piece.
 
+## Textures and tilesets
+
+`ukiyo pack` writes each `texture` and `tileset` to its own files, named after
+the target.
+
+```ts
+this.load.image('grass', '/assets/atlas/grass.png');
+this.load.image('grass-path', '/assets/atlas/grass-path.png');
+this.load.json('grass-path-data', '/assets/atlas/grass-path.json');
+
+// A texture that repeats.
+this.add.tileSprite(0, 0, width, height, 'grass').setOrigin(0).setTileScale(1 / 2); // 1 / atlas scale
+```
+
+A tileset has one tile for each way to set four corners. Keep a grid of cells
+in the game (`1` is the upper material), and draw a second grid that is half a
+tile up and left of it. Each drawn tile covers the corners of four cells.
+
+```ts
+const { tileWidth, tileHeight, margin, spacing } = this.cache.json.get('grass-path-data').meta.tileset;
+const cell = (x: number, y: number) => cells[y]?.[x] ?? 0;
+const data = Array.from({ length: rows + 1 }, (_, y) =>
+  Array.from({ length: columns + 1 }, (_, x) =>
+    cell(x - 1, y - 1) + cell(x, y - 1) * 2 + cell(x - 1, y) * 4 + cell(x, y) * 8));
+
+const map = this.make.tilemap({ data, tileWidth, tileHeight });
+const tiles = map.addTilesetImage('grass-path', 'grass-path', tileWidth, tileHeight, margin, spacing)!;
+// The tile index is the corner mask.
+map.createLayer(0, tiles, -tileWidth / 2, -tileHeight / 2);
+```
+
+When a cell changes, set the four tiles around it again with `putTileAt`.
+
+### Tiled
+
+Open `<target>.tsj` in Tiled and paint with its terrain set. In Tiled, a
+terrain is painted on the corners of the tiles, so the map needs no second
+grid. Phaser does not load external tilesets: turn on "Embed tilesets" in
+Tiled's export options, then pass `margin` and `spacing` as above.
+
+Isometric tiles overlap by 2 px on the map, so a scaled map has no lines
+between them. Do not trim the tiles.
+
+An isometric tileset with a `block` has tiles that are taller than the grid.
+Tiled reads the grid size from the file. Use the diamond's size (`tileWidth`
+and `tileWidth / 2`) as the tile size of the map.

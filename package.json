@@ -39,7 +39,7 @@
     "dev": "tsx src/cli.tsx",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "fixtures": "tsx fixtures/make.ts",
-    "check": "npm run check:refs && npm run check:plan && npm run check:safety && npm run check:prune && npm run check:drawn && npm run check:approved && npm run check:puppet && npm run check:motion && npm run check:proof && npm run check:outputs",
+    "check": "npm run check:refs && npm run check:plan && npm run check:safety && npm run check:prune && npm run check:drawn && npm run check:approved && npm run check:puppet && npm run check:motion && npm run check:proof && npm run check:outputs && npm run check:tiles",
     "check:refs": "tsx fixtures/references.ts",
     "check:plan": "tsx fixtures/plan.ts",
     "check:safety": "tsx fixtures/safety.ts",
@@ -50,6 +50,7 @@
     "check:motion": "tsx fixtures/motion.ts",
     "check:proof": "tsx fixtures/proof.ts",
     "check:outputs": "tsx fixtures/outputs.ts",
+    "check:tiles": "tsx fixtures/tiles.ts",
     "showcase": "tsx scripts/showcase.ts && tsx scripts/multipart.ts",
     "prepare": "npm run build"
   },

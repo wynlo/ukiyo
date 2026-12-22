@@ -7,10 +7,10 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { CONFIG_FILE, defaultConfig, findConfigPath, findNestedConfigs, loadConfig, writeConfig, type ResolvedConfig } from './config.js';
 import { runDoctor } from './doctor.js';
-import { assetNames, exampleManifest, isDerived, loadManifest, splitRef, writeManifest, type Manifest } from './manifest.js';
+import { assetNames, exampleManifest, isDerived, isTileArt, loadManifest, splitRef, writeManifest, type Manifest } from './manifest.js';
 import { createPipeline, type Emit, type Pipeline, type PipelineOptions } from './pipeline.js';
 import { createReferenceResolver, describePlan, type ReferenceRequest } from './references.js';
-import { readMeta, stagePath, type ReviewStatus } from './meta.js';
+import { rawPath, readMeta, stagePath, type ReviewStatus } from './meta.js';
 import { archiveEntries, defaultArchiveDir, findPrunable, formatBytes } from './prune.js';
 import { sizeLine, sizeReport } from './size.js';
 import { staleFrames } from './stale.js';
@@ -200,7 +200,9 @@ withRefFlags(
         ? { file: refFile(target.reference), id: target.reference }
         : isDerived(target)
           ? { file: refFile(target.base), id: target.base }
-          : undefined;
+          : target.compose === 'tileset' && target.edge
+            ? { file: rawPath(config, target.target) }
+            : undefined;
     const plan = resolver.resolve(target, { request: refRequest(opts), input, exclude: input?.id ? [input.id] : undefined });
     const block = resolver.promptBlock(target, plan);
     const text = block ? `${composePrompt(config, target)}\n\n${block}` : composePrompt(config, target);
@@ -211,7 +213,7 @@ withRefFlags(
     }
     console.log(text);
     const lines = describePlan(plan);
-    console.log(`\n---\nIMAGES TO ATTACH, IN THIS ORDER${isDerived(target) ? ' (for image 1, `ukiyo gen` sends the base on the background, in the marker colour for a layer or an add; for a puppet limb, the body in the marker colour and then the character)' : ''}:`);
+    console.log(`\n---\nIMAGES TO ATTACH, IN THIS ORDER${isDerived(target) ? ' (for image 1, `ukiyo gen` sends the base on the background, in the marker colour for a layer or an add; for a puppet limb, the body in the marker colour and then the character)' : isTileArt(target) && target.compose === 'tileset' && target.edge ? ' (image 1 is the map of the tiles, which `ukiyo gen` writes)' : ''}:`);
     console.log(lines.length ? lines.join('\n') : '(none)');
     if (size) console.log(`\nSIZE: ${sizeLine(size)}`);
     if (opts.copy) {
@@ -280,6 +282,7 @@ program
       else
         for (const { target, report } of reports) {
           if (report) console.log(sizeLine(report));
+          else if (target.compose === 'tileset') console.log(`${target.target} (tileset): has the px of its ${target.source ? 'source' : 'textures'}. Run \`ukiyo size ${[target.source, target.upper, target.lower, target.side].flatMap((ref) => (ref ? [ref.split('/')[0]] : [])).join(' ')}\`.`);
           else if (isDerived(target)) console.log(`${target.target} (${target.compose}): takes the scale of its base ${target.base}${target.drawn !== undefined ? `. drawn ${target.drawn} CSS px needs ${Math.ceil(target.drawn * 3)} px on each layer frame: final of the base raises its export for it` : ''}. Run \`ukiyo size ${splitRef(target.base)[0]}\`.`);
         }
       if (reports.some((r) => r.report && !r.report.ok)) process.exitCode = 1;
@@ -292,7 +295,7 @@ program
   .command('import <file>')
   .description('bring in an image generated elsewhere as a target\'s raw.png')
   .requiredOption('-t, --target <name>', 'target name')
-  .option('-a, --asset <name>', 'layer id, for layer targets')
+  .option('-a, --asset <name>', 'layer id, for layer targets; `repair` for the repair edit of a texture')
   .action((file: string, opts: { target: string; asset?: string }) => runInk('import', pipelineTask((p) => p.importFile(opts.target, file, opts.asset))).catch(fail));
 
 withRefFlags(

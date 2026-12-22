@@ -4,7 +4,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { fileSha } from './approved.js';
 import type { ResolvedConfig } from './config.js';
-import { assetNames, isDerived, splitRef, type Manifest, type ReferenceEntry, type Target } from './manifest.js';
+import { assetNames, isDerived, isTileArt, splitRef, type Manifest, type ReferenceEntry, type Target } from './manifest.js';
 import { readMeta, rawPath, refPath, stagePath, type AssetMeta, type Box, type ReferenceRecord, type ReferenceRole, type ReferenceSource, type ReviewStatus } from './meta.js';
 import { declaredAspect } from './ops/aspect.js';
 import { templatesFor } from './prompt/compose.js';
@@ -107,7 +107,7 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
   };
   const unitsOf = (target: Target): number | undefined => {
     const kind = config.kinds[target.kind];
-    return target.compose === 'backdrop' ? (target.width ?? kind?.width) : (target.height ?? kind?.height);
+    return target.compose === 'backdrop' || isTileArt(target) ? (target.width ?? kind?.width) : (target.height ?? kind?.height);
   };
 
   /** The file of an asset reference: its final PNG, else its cut PNG. */
@@ -159,6 +159,8 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
       if (owner.target === current.target) continue;
       // Overlays and split pieces are fragments of another asset, not whole art.
       if (isDerived(owner)) continue;
+      // A tile is a fragment too, and a texture shows only a material: it helps another texture or its tileset, not a character.
+      if (owner.compose === 'tileset' || (owner.compose === 'texture' && !isTileArt(current))) continue;
       const sameKind = owner.kind === current.kind;
       const sameGroup = groupOf(owner) === groupOf(current);
       const sharedTag = (owner.tags ?? []).some((tag) => tags.has(tag));
@@ -214,13 +216,15 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
     const anchor = config.kinds[c.owner.kind]?.anchor;
     if (anchor) parts.push(`anchored ${anchor.replace('-', ' ')}`);
     const units = unitsOf(c.owner);
-    if (units) parts.push(`${unitText(units)} ${c.owner.compose === 'backdrop' ? 'wide' : 'tall'} in the game`);
+    if (units) parts.push(`${unitText(units)} ${c.owner.compose === 'backdrop' || isTileArt(c.owner) ? 'wide' : 'tall'} in the game`);
     return parts.join(', ');
   };
 
   const roleOf = (c: Candidate, current: Target): ReferenceRole => {
     if (c.role) return c.role;
     if (!c.owner || c.source === 'first-target') return 'style';
+    // A surface has no proportions to match.
+    if (isTileArt(c.owner)) return 'style';
     if (c.owner.kind === current.kind) return 'proportions';
     if (groupOf(c.owner) === groupOf(current) || (c.owner.tags ?? []).some((t) => (current.tags ?? []).includes(t))) return 'family';
     return 'style';
@@ -319,7 +323,7 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
     if (!settings.framing) return undefined;
     const aspect = declaredAspect(config, current)?.label;
     const units = unitsOf(current);
-    const parts = [aspect ? `each asset goes in a ${aspect} frame` : '', units ? `${unitText(units)} ${current.compose === 'backdrop' ? 'wide' : 'tall'} in the game` : ''].filter(Boolean);
+    const parts = [aspect ? `each asset goes in a ${aspect} frame` : '', units ? `${unitText(units)} ${current.compose === 'backdrop' || isTileArt(current) ? 'wide' : 'tall'} in the game` : ''].filter(Boolean);
     return parts.length ? parts.join(', ') : undefined;
   };
 

@@ -1,6 +1,6 @@
 ---
 name: ukiyo
-description: "Use when a project needs game sprites, icons, backdrops, or frame animations made or updated with the ukiyo CLI: writing or editing art/manifest.json, generating art (Codex image_gen or pasted ChatGPT images), cutting sheets into sprites, running the review gate, packing atlases, or wiring ukiyo output into Phaser or React. Triggers: sprites, art pack, atlas, manifest, ukiyo, generate art, cut-outs, review sprites, frame strip, backdrop."
+description: "Use when a project needs game sprites, icons, backdrops, textures, tilesets, or frame animations made or updated with the ukiyo CLI: writing or editing art/manifest.json, generating art (Codex image_gen or pasted ChatGPT images), cutting sheets into sprites, running the review gate, packing atlases, or wiring ukiyo output into Phaser or React. Triggers: sprites, art pack, atlas, manifest, ukiyo, generate art, cut-outs, review sprites, frame strip, backdrop."
 version: 0.1.0
 ---
 
@@ -90,7 +90,12 @@ the schema. Rules:
 - `strip`: one character, frames in order, `idle` first. Use 3 or 4 frames.
   Set `character` to the approved character so every frame keeps its body.
 - `single`: one asset wider than 2 units, or anything that must be large.
-- `backdrop`: a background band or seamless ground texture. Set `aspect`.
+- `backdrop`: a background band. Set `aspect`.
+- `texture`: a material that repeats in both directions (grass, sand, a wall).
+  Name only the material. Check the 3x3 repeat in the proof.
+- `tileset`: 16 corner tiles that join two approved textures. Set `view` to
+  `top-down`, `side` or `isometric`, and `edge` for what is drawn on the border.
+  It uses one image, or none without `edge`. Approve the textures first.
 - `layer`: overlays (outfits, hats, faces) for one shared base. One target per
   slot family. The base target comes first and is finalised first. Set `tint`
   when the game colours it at runtime.

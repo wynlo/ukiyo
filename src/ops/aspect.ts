@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import sharp from 'sharp';
 import type { Anchor, ResolvedConfig } from '../config.js';
-import type { Target } from '../manifest.js';
+import { isTileArt, type Target } from '../manifest.js';
 import { anchorFraction } from './crop.js';
 
 /**
@@ -20,8 +20,9 @@ export function parseAspect(value: string): number {
   return w / h;
 }
 
-/** The target's declared aspect ratio, or null when neither the target nor its kind declares one. */
+/** The target's declared aspect ratio, or null when neither the target nor its kind declares one. The view of tile art sets its shape. */
 export function declaredAspect(config: ResolvedConfig, target: Target): { label: string; ratio: number } | null {
+  if (isTileArt(target)) return null;
   const label = target.aspect ?? config.kinds[target.kind]?.aspect;
   return label ? { label, ratio: parseAspect(label) } : null;
 }

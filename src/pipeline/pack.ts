@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
-import { assetNames, drawnFloor, frameName, splitRef, type PuppetTarget, type SplitTarget, type Target } from '../manifest.js';
+import { assetNames, drawnFloor, frameName, isTileArt, splitRef, type PuppetTarget, type SplitTarget, type Target, type TextureTarget, type TilesetTarget } from '../manifest.js';
 import { blockingGate, readMeta, stagePath, targetDir, type AssetMeta } from '../meta.js';
 import { packAtlas, resampleInputs, shippedFrames, shipScaleOf, type PackInput } from '../ops/pack.js';
 import { declaredAspect, matchesAspect, pngSize } from '../ops/aspect.js';
@@ -11,11 +11,16 @@ import { approvedOf, approvedPath, fileSha, protectApproved } from '../approved.
 import { sizeReport } from '../size.js';
 import type { Core } from './core.js';
 import type { LightsSteps } from './lights.js';
+import { readRaster, type Raster } from '../ops/raster.js';
+import { resizeWrapped } from '../ops/texture.js';
+import { BLOCK, shrink, shrinkIso } from '../ops/tileset.js';
+import { averageColor, writeTexture, writeTileset, type SheetResult } from '../ops/tilesheet.js';
+import { filesSha, type TileSteps } from './tiles.js';
 
 export type PackSteps = ReturnType<typeof createPackSteps>;
 
 /** `ukiyo sheet` and `ukiyo pack`. */
-export function createPackSteps(core: Core, lights: LightsSteps) {
+export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileSteps) {
   const { config, emit, manifest, pick, byName, groupOf, settle, anchorFor } = core;
   const { frameLights } = lights;
 
@@ -116,6 +121,101 @@ export function createPackSteps(core: Core, lights: LightsSteps) {
     return 'held' in source ? null : source.file;
   };
 
+  // ---- textures and tilesets ---------------------------------------------------------
+
+  type TileFiles = { from: 'final' | 'approved'; fileOf: (name: string) => string; fields: (name: string) => Omit<AssetMeta, 'name' | 'status'>; scale?: number };
+
+  /**
+   * The files a texture or a tileset ships from: all finals, or all approved
+   * art. Never some of each: tiles of two versions do not fit each other.
+   */
+  const tileFiles = (target: TextureTarget | TilesetTarget, meta: ReturnType<typeof readMeta>, allowPending: boolean): TileFiles | { held: string } => {
+    const names = assetNames(target);
+    const gate = blockingGate(meta);
+    const final = (name: string) => stagePath(config, target.target, 'final', name);
+    const missing = names.some((name) => !fs.existsSync(final(name)));
+    const statuses = names.map((name) => meta.assets[name]!.status);
+    const status = statuses.find((s) => s === 'rejected') ?? statuses.find((s) => s === 'pending') ?? 'approved';
+    if (!missing && !gate && (status === 'approved' || (allowPending && status === 'pending'))) return { from: 'final', fileOf: final, fields: (name) => meta.assets[name]!, scale: meta.finalScale };
+    const records = names.map((name) => approvedOf(config, target.target, meta.assets[name]));
+    // Tiles that were approved together were made from the same sources.
+    if (records.every((record) => record && record.builtOn === records[0]!.builtOn)) return { from: 'approved', fileOf: (name) => approvedPath(config, target.target, 'final', name), fields: (name) => meta.assets[name]!.approved!, scale: records[0]!.scale };
+    return { held: missing ? 'no final' : gate ? `gate ${gate.name} failed` : `${status}, no approved art` };
+  };
+
+  /** Why a tileset must not ship with the textures that ship, or null when it was made from them. */
+  const tilesetMismatch = (target: TilesetTarget, source: TileFiles, allowPending: boolean): string | null => {
+    const held: string[] = [];
+    const files = tiles.sourceFiles(target, (name, asset) => {
+      const owner = byName.get(name) as TextureTarget | TilesetTarget;
+      const from = tileFiles(owner, readMeta(config, owner), allowPending);
+      if (!('held' in from)) return from.fileOf(asset);
+      if (!held.some((line) => line.startsWith(`${name} `))) held.push(`${name} cannot ship (${from.held})`);
+      return '';
+    });
+    if (held.length) return held.join(', ');
+    return source.fields(assetNames(target)[0]!).builtOn === filesSha(files) ? null : 'it was made from other textures than the ones that ship';
+  };
+
+  /** Writes one texture or tileset to its own files. */
+  const packTiles = async (target: TextureTarget | TilesetTarget, allowPending: boolean): Promise<{ result?: SheetResult; held?: string }> => {
+    const name = target.target;
+    protectApproved(config, target);
+    settle(target, 'pack');
+    const meta = readMeta(config, target);
+    const fail = (message: string): { held: string } => {
+      emit({ type: 'error', step: 'pack', target: name, message: `${message} The files were not written.` });
+      return { held: 'failed' };
+    };
+    const source = tileFiles(target, meta, allowPending);
+    if ('held' in source) {
+      const ships = shippedFrames(path.join(config.atlasDir, `${name}.json`)).size > 0;
+      emit({ type: ships ? 'warn' : 'skip', step: 'pack', target: name, message: `${source.held}${ships ? '; the files in the atlas folder stay as they are' : ''}` });
+      return { held: source.held };
+    }
+    const group = groupOf(target);
+    const { groupScale, shipScale } = shipScaleOf(config.atlas, group);
+    if (source.scale !== undefined && Math.abs(source.scale - groupScale) / groupScale > 0.15) return fail(`packs at ${groupScale}x, but it was exported at ${source.scale.toFixed(2)}x. Run \`ukiyo final --force ${name}\` and approve it again.`);
+    const factor = shipScale / groupScale;
+    /** Tile px at the ship scale. A fraction of a px would open a gap between tiles. */
+    const ship = (px: number, what: string): number => {
+      const shipped = Math.round(px * factor * 1000) / 1000;
+      if (!Number.isInteger(shipped)) throw new Error(`the ${what} of ${px} px is ${shipped} px at the ship scale. Choose a size or an "atlas.shipScale" that gives a whole number.`);
+      return shipped;
+    };
+    try {
+      let result: SheetResult;
+      if (target.compose === 'texture') {
+        const image = await readRaster(source.fileOf(name));
+        const fields = source.fields(name);
+        const floor = drawnFloor(target);
+        const have = Math.round(image.width * (fields.detail ?? 1));
+        if (floor !== undefined && have < floor) return fail(`${name} has ${have} px, needs ${floor} px (drawn ${target.drawn} CSS px x 3). Run \`ukiyo size ${name}\`.`);
+        const size = ship(image.width, 'width');
+        result = await writeTexture({ name, group, scale: shipScale, image: await resizeWrapped(image, size), detail: fields.detail }, config.atlasDir);
+      } else {
+        const why = tilesetMismatch(target, source, allowPending);
+        if (why) return fail(`${name} does not match its textures: ${why}. Approve the textures, run \`ukiyo final ${name}\`, then review it.`);
+        const images = await Promise.all(assetNames(target).map(async (asset) => ({ name: asset, image: await readRaster(source.fileOf(asset)) })));
+        const first = images[0]!.image;
+        const width = ship(first.width, 'tile width');
+        const height = ship(first.height, 'tile height');
+        const iso = target.view === 'isometric';
+        const depth = iso ? height - width / 2 : 0;
+        const shipped = (asset: string, image: Raster): Raster => (factor === 1 ? image : iso ? shrinkIso(image, width, depth, asset === BLOCK) : shrink(image, width, height));
+        // An isometric tileset has the materials of the tileset it is made from.
+        const from = (iso ? byName.get(target.source!) : target) as TilesetTarget;
+        const material = (ref: string, mask: number) => ({ name: splitRef(ref)[0], color: averageColor(images[mask]!.image) });
+        result = await writeTileset({ name, group, scale: shipScale, view: target.view, tiles: images.map(({ name: asset, image }) => ({ name: asset, image: shipped(asset, image) })), depth, upper: material(from.upper!, 15), ...(from.lower ? { lower: material(from.lower, 0) } : {}) }, config.atlasDir);
+      }
+      if (source.from === 'approved') emit({ type: 'warn', step: 'pack', target: name, message: 'shipped the last approved art' });
+      emit({ type: 'done', step: 'pack', target: name, message: `${target.compose}, ${result.width}x${result.height}` });
+      return { result };
+    } catch (error) {
+      return fail(`${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
+
   const pack = async (groups?: string[], allowPending = false, allowPendingPlans = false, allowDrop = false) => {
     const grouped = new Map<string, Target[]>();
     for (const target of manifest) {
@@ -124,7 +224,15 @@ export function createPackSteps(core: Core, lights: LightsSteps) {
       grouped.set(group, [...(grouped.get(group) ?? []), target]);
     }
     const results: { group: string; png: string; frames: number; skipped: string[] }[] = [];
-    for (const [group, targets] of grouped) {
+    for (const [group, members] of grouped) {
+      for (const target of members) {
+        if (!isTileArt(target)) continue;
+        emit({ type: 'start', step: 'pack', target: target.target });
+        const { result } = await packTiles(target, allowPending);
+        if (result) results.push({ group: target.target, png: result.png, frames: result.frames.length, skipped: [] });
+      }
+      const targets = members.filter((target) => !isTileArt(target));
+      if (targets.length === 0) continue;
       emit({ type: 'start', step: 'pack', target: group });
       const inputs: PackInput[] = [];
       const skipped: string[] = [];

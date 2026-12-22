@@ -171,6 +171,13 @@ export function settleRejected(config: ResolvedConfig, target: Target): string[]
   const meta = readMeta(config, target);
   const restored = assetNames(target).filter((name) => meta.assets[name]?.status === 'rejected' && restoreApproved(config, target, meta, name));
   if (restored.length === 0) return restored;
+  // Some tiles are the same in every version of a tileset. They are the approved art already, so they were not restored above.
+  if (target.compose === 'tileset') {
+    for (const name of assetNames(target)) {
+      const asset = meta.assets[name]!;
+      if (asset.status === 'rejected' && asset.approved && fileSha(stagePath(config, target.target, 'final', name)) === asset.approved.sha256) meta.assets[name] = { ...asset, status: 'approved', reviewedAt: asset.approved.at };
+    }
+  }
   // The gate judged the candidate. When every asset is back to its approved art, its record no longer applies.
   const back = assetNames(target).every((n) => meta.assets[n]?.missing || (meta.assets[n]?.status === 'approved' && fileSha(stagePath(config, target.target, 'final', n)) === meta.assets[n]?.approved?.sha256));
   if (back) meta.gate = undefined;

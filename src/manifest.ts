@@ -3,6 +3,7 @@ import { headOf, MOTION_PRESETS } from './ops/motion.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { BLOCK, TILE_NAMES } from './ops/tileset.js';
 
 const nameSchema = z
   .string()
@@ -185,6 +186,36 @@ export const targetSchema = z.discriminatedUnion('compose', [
     /** Generation aspect, and the declared aspect of the final PNG. */
     aspect: z.enum(['1:1', '2:1', '3:1', '16:9', '9:16']).default('3:1'),
     seamless: z.boolean().default(true),
+  }),
+  z.object({
+    ...base,
+    compose: z.literal('texture'),
+    /** The material, e.g. "short mossy grass". */
+    subject: z.string().min(1),
+    /** `ground` is seen from above, `wall` from the front. */
+    surface: z.enum(['ground', 'wall']).default('ground'),
+    /** How much of the slow light changes `final` removes, 0 to 1. They repeat with the texture and show as a grid. */
+    flatten: z.number().min(0).max(1).default(0.7),
+    /** One more image: `gen` edits the joins of the texture. For a pattern that the seam cut breaks, such as bricks. */
+    repair: z.boolean().default(false),
+  }),
+  z.object({
+    ...base,
+    compose: z.literal('tileset'),
+    view: z.enum(['top-down', 'side', 'isometric']).default('top-down'),
+    /** The texture on the set corners of a tile (`<target>/<asset>`). On a side view, the solid ground. */
+    upper: assetRef.optional(),
+    /** The texture on the other corners. Not on a side view: they are empty. */
+    lower: assetRef.optional(),
+    /** What the model draws where the two meet. Without it nothing is generated. */
+    edge: z.string().min(1).optional(),
+    shape: z.enum(['round', 'square']).default('round'),
+    /** `isometric`: the top-down tileset to project (its target name). */
+    source: nameSchema.optional(),
+    /** `isometric`: a texture for the sides of one more tile, `block`, raised by `depth`. */
+    side: assetRef.optional(),
+    /** Height of the `block` tile, in board units. */
+    depth: z.number().positive().default(0.5),
   }),
   z.object({
     ...base,
@@ -484,6 +515,8 @@ export type Manifest = Target[];
 export type LayerTarget = Extract<Target, { compose: 'layer' }>;
 export type SplitTarget = Extract<Target, { compose: 'split' }>;
 export type PuppetTarget = Extract<Target, { compose: 'puppet' }>;
+export type TextureTarget = Extract<Target, { compose: 'texture' }>;
+export type TilesetTarget = Extract<Target, { compose: 'tileset' }>;
 /** A target that is made from the art of its `base`. */
 export type DerivedTarget = LayerTarget | SplitTarget | PuppetTarget;
 
@@ -491,14 +524,24 @@ export function isDerived(target: Target): target is DerivedTarget {
   return target.compose === 'layer' || target.compose === 'split' || target.compose === 'puppet';
 }
 
+/** Textures and tilesets. They fill their frame, and `pack` writes each one to its own files. */
+export function isTileArt(target: Target): target is TextureTarget | TilesetTarget {
+  return target.compose === 'texture' || target.compose === 'tileset';
+}
+
+/** The targets a tileset is made from: its textures, or the top-down tileset and the side texture of an isometric one. */
+export function tileSources(target: TilesetTarget): string[] {
+  return [...(target.source ? [target.source] : []), ...[target.upper, target.lower, target.side].flatMap((ref) => (ref ? [splitRef(ref)[0]] : []))];
+}
+
 /** The target and the asset of a `<target>/<asset>` reference. */
 export function splitRef(ref: string): [target: string, asset: string] {
   return ref.split('/') as [string, string];
 }
 
-/** The atlas frame name of an asset. Single and backdrop targets are named by target only. */
+/** The atlas frame name of an asset. Single, backdrop and texture targets are named by target only. */
 export function frameName(target: Target, asset: string): string {
-  return target.compose === 'single' || target.compose === 'backdrop' ? target.target : `${target.target}/${asset}`;
+  return target.compose === 'single' || target.compose === 'backdrop' || target.compose === 'texture' ? target.target : `${target.target}/${asset}`;
 }
 
 export function slugify(value: string): string {
@@ -540,9 +583,54 @@ export function assetNames(target: Target): string[] {
       return splitOutputs(target);
     case 'puppet':
       return ['body', ...target.limbs.map((limb) => limb.id), ...target.faces.map((face) => face.id)];
+    case 'tileset':
+      return [...TILE_NAMES, ...(target.side ? [BLOCK] : [])];
     case 'single':
     case 'backdrop':
+    case 'texture':
       return [target.target];
+  }
+}
+
+/** Refuses a tileset whose sources or fields do not fit its view. */
+function checkTilesets(manifest: Manifest): void {
+  const at = new Map(manifest.map((t, i) => [t.target, i]));
+  for (const target of manifest) {
+    // A character is cut from its background, and a tile has none.
+    const refs = target.compose === 'layer' ? [target.base, ...target.layers.map((l) => l.base)] : target.compose === 'split' || target.compose === 'puppet' ? [target.base] : target.compose === 'strip' ? [target.character] : target.compose === 'parts' ? [target.reference] : [];
+    for (const ref of refs) {
+      const owner = ref ? manifest[at.get(splitRef(ref)[0]) ?? -1] : undefined;
+      if (owner && isTileArt(owner)) throw new Error(`Target "${target.target}": "${ref}" is a ${owner.compose} output. Use a character or a prop.`);
+    }
+    if (target.compose !== 'tileset') continue;
+    const head = `Tileset target "${target.target}"`;
+    const need = (field: 'upper' | 'lower' | 'source') => {
+      if (!target[field]) throw new Error(`${head}: view "${target.view}" needs "${field}"`);
+    };
+    const refuse = (...fields: ('upper' | 'lower' | 'edge' | 'source' | 'side')[]) => {
+      for (const field of fields) if (target[field]) throw new Error(`${head}: view "${target.view}" does not take "${field}"`);
+    };
+    if (target.drawn !== undefined) throw new Error(`${head}: remove "drawn". Set it on the textures.`);
+    if (target.tint) throw new Error(`${head}: remove "tint". A tint colours both materials.`);
+    if (target.view === 'isometric') {
+      need('source');
+      refuse('upper', 'lower', 'edge');
+    } else {
+      need('upper');
+      refuse('source', 'side');
+      if (target.view === 'side') refuse('lower');
+      else need('lower');
+    }
+    for (const field of ['source', 'upper', 'lower', 'side'] as const) {
+      const ref = target[field];
+      if (!ref) continue;
+      const owner = manifest[at.get(ref.split('/')[0]!) ?? -1];
+      if (!owner) throw new Error(`${head}: "${field}" target "${ref}" is not in the manifest`);
+      if (at.get(owner.target)! >= at.get(target.target)!) throw new Error(`${head} must come after "${owner.target}" in the manifest`);
+      if (field === 'source') {
+        if (owner.compose !== 'tileset' || owner.view !== 'top-down') throw new Error(`${head}: "source" must name a top-down tileset`);
+      } else if (owner.compose !== 'texture' || splitRef(ref)[1] !== owner.target) throw new Error(`${head}: "${field}" must be a texture, as "<texture>/<texture>"`);
+    }
   }
 }
 
@@ -556,6 +644,7 @@ export function loadManifest(manifestPath: string): Manifest {
     throw new Error(`Invalid manifest ${manifestPath}:\n${parsed.error.issues.map((i) => `  [${i.path.join('.')}] ${i.message}`).join('\n')}`);
   }
   const seen = new Set<string>();
+  checkTilesets(parsed.data);
   for (const target of parsed.data) {
     if (seen.has(target.target)) {
       throw new Error(`Duplicate target "${target.target}" in manifest`);
