@@ -6404,5 +6404,141 @@
       "source": "hand",
       "locked": true
     }
+  },
+  {
+    "target": "grass",
+    "compose": "texture",
+    "kind": "tile",
+    "game": "shrine-ground",
+    "subject": "short soft grass, with small tufts in two or three close greens"
+  },
+  {
+    "target": "sand-path",
+    "compose": "texture",
+    "kind": "tile",
+    "game": "shrine-ground",
+    "subject": "a packed sandy garden path, with a few small rounded pebbles in close tones"
+  },
+  {
+    "target": "pond-water",
+    "compose": "texture",
+    "kind": "tile",
+    "game": "shrine-ground",
+    "subject": "calm shallow pond water in pale blue-green, with a few soft lighter ripples"
+  },
+  {
+    "target": "grass-path",
+    "compose": "tileset",
+    "kind": "tile",
+    "game": "shrine-ground",
+    "upper": "grass/grass",
+    "lower": "sand-path/sand-path",
+    "edge": "short rounded grass tufts that hang a little over the path, with a soft darker green band under them"
+  },
+  {
+    "target": "grass-pond",
+    "compose": "tileset",
+    "kind": "tile",
+    "game": "shrine-ground",
+    "upper": "grass/grass",
+    "lower": "pond-water/pond-water",
+    "edge": "a low bank: a rim of small rounded stones between the grass and the water, with a soft shadow on the water"
+  },
+  {
+    "target": "grass-path-iso",
+    "compose": "tileset",
+    "kind": "tile",
+    "game": "shrine-ground",
+    "view": "isometric",
+    "source": "grass-path"
+  },
+  {
+    "target": "stone-paving",
+    "compose": "texture",
+    "kind": "tile",
+    "game": "shrine-ground",
+    "subject": "large flat shrine paving stones, rounded and closely fitted, in two or three close pale butter and cream tones, with thin soft apricot joints"
+  },
+  {
+    "target": "ginkgo-grass",
+    "compose": "texture",
+    "kind": "tile",
+    "game": "shrine-ground",
+    "subject": "short soft grass almost covered by small fallen fan-shaped ginkgo leaves, evenly scattered, in close butter yellow tones"
+  },
+  {
+    "target": "soil",
+    "compose": "texture",
+    "kind": "tile",
+    "game": "shrine-ground",
+    "surface": "wall",
+    "subject": "packed warm brown earth, with a few small rounded pebbles and soft darker layers in close tones"
+  },
+  {
+    "target": "wood-floor",
+    "compose": "texture",
+    "kind": "tile",
+    "game": "shrine-ground",
+    "subject": "smooth honey-coloured wooden floor boards that run left to right, with thin soft joints and very little grain"
+  },
+  {
+    "target": "paving-grass",
+    "compose": "tileset",
+    "kind": "tile",
+    "game": "shrine-ground",
+    "shape": "square",
+    "upper": "stone-paving/stone-paving",
+    "lower": "grass/grass",
+    "edge": "a straight kerb of long cut stones in white and cream, with a few short grass tufts against its outer side"
+  },
+  {
+    "target": "ginkgo-drift",
+    "compose": "tileset",
+    "kind": "tile",
+    "game": "shrine-ground",
+    "upper": "ginkgo-grass/ginkgo-grass",
+    "lower": "grass/grass",
+    "edge": "the leaves thin out: loose single yellow ginkgo leaves scattered over the grass, with no hard line"
+  },
+  {
+    "target": "earth-ledge",
+    "compose": "tileset",
+    "kind": "tile",
+    "game": "shrine-ground",
+    "view": "side",
+    "background": "#FF00FF",
+    "upper": "soil/soil",
+    "edge": "a thick rounded cap of bright green grass on the top surfaces only, with short tufts that hang over the earth. Undersides and sides stay plain earth, with a soft darker band"
+  },
+  {
+    "target": "grass-pond-iso",
+    "compose": "tileset",
+    "kind": "tile",
+    "game": "shrine-ground",
+    "view": "isometric",
+    "source": "grass-pond",
+    "side": "soil/soil",
+    "depth": 0.4
+  },
+  {
+    "target": "plaster-wall",
+    "compose": "texture",
+    "kind": "tile",
+    "game": "shrine-ground",
+    "surface": "wall",
+    "flatten": 0,
+    "subject": "a smooth pale butter plaster shrine wall, with one thick upright tomato red wooden post in the middle and nothing else"
+  },
+  {
+    "target": "grass-terrace",
+    "compose": "tileset",
+    "kind": "tile",
+    "game": "shrine-ground",
+    "view": "front",
+    "upper": "grass/grass",
+    "face": "soil/soil",
+    "lower": "sand-path/sand-path",
+    "height": 0.4,
+    "edge": "a thick rounded lip of bright grass with short tufts that hang over the top of the front face, a thin soft grass rim on the sides and the back, and a soft shadow on the ground at the foot of the face"
   }
 ]

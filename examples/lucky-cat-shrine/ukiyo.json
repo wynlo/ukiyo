@@ -107,6 +107,10 @@
       "width": 15,
       "anchor": "top-left",
       "aspect": "2:1"
+    },
+    "tile": {
+      "width": 1,
+      "anchor": "top-left"
     }
   },
   "tints": {

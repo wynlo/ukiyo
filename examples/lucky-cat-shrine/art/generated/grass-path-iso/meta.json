@@ -1,0 +1,426 @@
+{
+  "target": "grass-path-iso",
+  "compose": "tileset",
+  "kind": "tile",
+  "game": "shrine-ground",
+  "warnings": [],
+  "assets": {
+    "10": {
+      "name": "10",
+      "status": "approved",
+      "width": 128,
+      "height": 64,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "85bb0c2268042f42",
+      "reviewedAt": "2026-12-22T05:39:25.414Z",
+      "approved": {
+        "sha256": "ccab314fedd5bc84",
+        "at": "2026-12-22T05:39:25.414Z",
+        "scale": 2,
+        "width": 128,
+        "height": 64,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "85bb0c2268042f42"
+      }
+    },
+    "11": {
+      "name": "11",
+      "status": "approved",
+      "width": 128,
+      "height": 64,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "85bb0c2268042f42",
+      "reviewedAt": "2026-12-22T05:39:25.414Z",
+      "approved": {
+        "sha256": "50e73769d86a6fcd",
+        "at": "2026-12-22T05:39:25.414Z",
+        "scale": 2,
+        "width": 128,
+        "height": 64,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "85bb0c2268042f42"
+      }
+    },
+    "12": {
+      "name": "12",
+      "status": "approved",
+      "width": 128,
+      "height": 64,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "85bb0c2268042f42",
+      "reviewedAt": "2026-12-22T05:39:25.414Z",
+      "approved": {
+        "sha256": "30ded03316e0d955",
+        "at": "2026-12-22T05:39:25.415Z",
+        "scale": 2,
+        "width": 128,
+        "height": 64,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "85bb0c2268042f42"
+      }
+    },
+    "13": {
+      "name": "13",
+      "status": "approved",
+      "width": 128,
+      "height": 64,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "85bb0c2268042f42",
+      "reviewedAt": "2026-12-22T05:39:25.415Z",
+      "approved": {
+        "sha256": "bc099d0496102f98",
+        "at": "2026-12-22T05:39:25.415Z",
+        "scale": 2,
+        "width": 128,
+        "height": 64,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "85bb0c2268042f42"
+      }
+    },
+    "14": {
+      "name": "14",
+      "status": "approved",
+      "width": 128,
+      "height": 64,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "85bb0c2268042f42",
+      "reviewedAt": "2026-12-22T05:39:25.415Z",
+      "approved": {
+        "sha256": "a12e58a6dc588d2e",
+        "at": "2026-12-22T05:39:25.415Z",
+        "scale": 2,
+        "width": 128,
+        "height": 64,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "85bb0c2268042f42"
+      }
+    },
+    "15": {
+      "name": "15",
+      "status": "approved",
+      "width": 128,
+      "height": 64,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "85bb0c2268042f42",
+      "reviewedAt": "2026-12-22T05:39:25.415Z",
+      "approved": {
+        "sha256": "a05be2993d74b8fd",
+        "at": "2026-12-22T05:39:25.416Z",
+        "scale": 2,
+        "width": 128,
+        "height": 64,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "85bb0c2268042f42"
+      }
+    },
+    "00": {
+      "name": "00",
+      "status": "approved",
+      "width": 128,
+      "height": 64,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "85bb0c2268042f42",
+      "reviewedAt": "2026-12-22T05:39:25.407Z",
+      "approved": {
+        "sha256": "30f5cc1f0cc1ee6b",
+        "at": "2026-12-22T05:39:25.409Z",
+        "scale": 2,
+        "width": 128,
+        "height": 64,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "85bb0c2268042f42"
+      }
+    },
+    "01": {
+      "name": "01",
+      "status": "approved",
+      "width": 128,
+      "height": 64,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "85bb0c2268042f42",
+      "reviewedAt": "2026-12-22T05:39:25.409Z",
+      "approved": {
+        "sha256": "44f3b15a45bcd870",
+        "at": "2026-12-22T05:39:25.409Z",
+        "scale": 2,
+        "width": 128,
+        "height": 64,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "85bb0c2268042f42"
+      }
+    },
+    "02": {
+      "name": "02",
+      "status": "approved",
+      "width": 128,
+      "height": 64,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "85bb0c2268042f42",
+      "reviewedAt": "2026-12-22T05:39:25.409Z",
+      "approved": {
+        "sha256": "7793281bb2ce8d7d",
+        "at": "2026-12-22T05:39:25.410Z",
+        "scale": 2,
+        "width": 128,
+        "height": 64,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "85bb0c2268042f42"
+      }
+    },
+    "03": {
+      "name": "03",
+      "status": "approved",
+      "width": 128,
+      "height": 64,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "85bb0c2268042f42",
+      "reviewedAt": "2026-12-22T05:39:25.410Z",
+      "approved": {
+        "sha256": "ff32b2b1d9ffae0c",
+        "at": "2026-12-22T05:39:25.411Z",
+        "scale": 2,
+        "width": 128,
+        "height": 64,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "85bb0c2268042f42"
+      }
+    },
+    "04": {
+      "name": "04",
+      "status": "approved",
+      "width": 128,
+      "height": 64,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "85bb0c2268042f42",
+      "reviewedAt": "2026-12-22T05:39:25.411Z",
+      "approved": {
+        "sha256": "85a3a66f08d315ca",
+        "at": "2026-12-22T05:39:25.411Z",
+        "scale": 2,
+        "width": 128,
+        "height": 64,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "85bb0c2268042f42"
+      }
+    },
+    "05": {
+      "name": "05",
+      "status": "approved",
+      "width": 128,
+      "height": 64,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "85bb0c2268042f42",
+      "reviewedAt": "2026-12-22T05:39:25.411Z",
+      "approved": {
+        "sha256": "3225f698c681bc99",
+        "at": "2026-12-22T05:39:25.412Z",
+        "scale": 2,
+        "width": 128,
+        "height": 64,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "85bb0c2268042f42"
+      }
+    },
+    "06": {
+      "name": "06",
+      "status": "approved",
+      "width": 128,
+      "height": 64,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "85bb0c2268042f42",
+      "reviewedAt": "2026-12-22T05:39:25.412Z",
+      "approved": {
+        "sha256": "0bfde8165ba0fe0a",
+        "at": "2026-12-22T05:39:25.412Z",
+        "scale": 2,
+        "width": 128,
+        "height": 64,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "85bb0c2268042f42"
+      }
+    },
+    "07": {
+      "name": "07",
+      "status": "approved",
+      "width": 128,
+      "height": 64,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "85bb0c2268042f42",
+      "reviewedAt": "2026-12-22T05:39:25.412Z",
+      "approved": {
+        "sha256": "5fbf6dcbdb41f74d",
+        "at": "2026-12-22T05:39:25.413Z",
+        "scale": 2,
+        "width": 128,
+        "height": 64,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "85bb0c2268042f42"
+      }
+    },
+    "08": {
+      "name": "08",
+      "status": "approved",
+      "width": 128,
+      "height": 64,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "85bb0c2268042f42",
+      "reviewedAt": "2026-12-22T05:39:25.413Z",
+      "approved": {
+        "sha256": "40b98c1709626412",
+        "at": "2026-12-22T05:39:25.413Z",
+        "scale": 2,
+        "width": 128,
+        "height": 64,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "85bb0c2268042f42"
+      }
+    },
+    "09": {
+      "name": "09",
+      "status": "approved",
+      "width": 128,
+      "height": 64,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "85bb0c2268042f42",
+      "reviewedAt": "2026-12-22T05:39:25.413Z",
+      "approved": {
+        "sha256": "0746bbf52a807cec",
+        "at": "2026-12-22T05:39:25.414Z",
+        "scale": 2,
+        "width": 128,
+        "height": 64,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "85bb0c2268042f42"
+      }
+    }
+  },
+  "finalScale": 2
+}

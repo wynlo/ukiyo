@@ -1,0 +1,452 @@
+{
+  "target": "grass-pond-iso",
+  "compose": "tileset",
+  "kind": "tile",
+  "game": "shrine-ground",
+  "warnings": [],
+  "assets": {
+    "10": {
+      "name": "10",
+      "status": "approved",
+      "width": 128,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "e48cda9d89f31727",
+      "reviewedAt": "2026-12-22T05:39:24.825Z",
+      "approved": {
+        "sha256": "70b3120fdefd4811",
+        "at": "2026-12-22T05:39:24.825Z",
+        "scale": 2,
+        "width": 128,
+        "height": 115,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "e48cda9d89f31727"
+      }
+    },
+    "11": {
+      "name": "11",
+      "status": "approved",
+      "width": 128,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "e48cda9d89f31727",
+      "reviewedAt": "2026-12-22T05:39:24.825Z",
+      "approved": {
+        "sha256": "8f34e9a04c3dca39",
+        "at": "2026-12-22T05:39:24.825Z",
+        "scale": 2,
+        "width": 128,
+        "height": 115,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "e48cda9d89f31727"
+      }
+    },
+    "12": {
+      "name": "12",
+      "status": "approved",
+      "width": 128,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "e48cda9d89f31727",
+      "reviewedAt": "2026-12-22T05:39:24.825Z",
+      "approved": {
+        "sha256": "652c8b8711db1179",
+        "at": "2026-12-22T05:39:24.826Z",
+        "scale": 2,
+        "width": 128,
+        "height": 115,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "e48cda9d89f31727"
+      }
+    },
+    "13": {
+      "name": "13",
+      "status": "approved",
+      "width": 128,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "e48cda9d89f31727",
+      "reviewedAt": "2026-12-22T05:39:24.826Z",
+      "approved": {
+        "sha256": "356a1c9164150b7e",
+        "at": "2026-12-22T05:39:24.826Z",
+        "scale": 2,
+        "width": 128,
+        "height": 115,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "e48cda9d89f31727"
+      }
+    },
+    "14": {
+      "name": "14",
+      "status": "approved",
+      "width": 128,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "e48cda9d89f31727",
+      "reviewedAt": "2026-12-22T05:39:24.826Z",
+      "approved": {
+        "sha256": "6aff743354992170",
+        "at": "2026-12-22T05:39:24.828Z",
+        "scale": 2,
+        "width": 128,
+        "height": 115,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "e48cda9d89f31727"
+      }
+    },
+    "15": {
+      "name": "15",
+      "status": "approved",
+      "width": 128,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "e48cda9d89f31727",
+      "reviewedAt": "2026-12-22T05:39:24.828Z",
+      "approved": {
+        "sha256": "04bfafc46a0e493c",
+        "at": "2026-12-22T05:39:24.828Z",
+        "scale": 2,
+        "width": 128,
+        "height": 115,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "e48cda9d89f31727"
+      }
+    },
+    "00": {
+      "name": "00",
+      "status": "approved",
+      "width": 128,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "e48cda9d89f31727",
+      "reviewedAt": "2026-12-22T05:39:24.819Z",
+      "approved": {
+        "sha256": "032e86a23d51c4bc",
+        "at": "2026-12-22T05:39:24.820Z",
+        "scale": 2,
+        "width": 128,
+        "height": 115,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "e48cda9d89f31727"
+      }
+    },
+    "01": {
+      "name": "01",
+      "status": "approved",
+      "width": 128,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "e48cda9d89f31727",
+      "reviewedAt": "2026-12-22T05:39:24.820Z",
+      "approved": {
+        "sha256": "451d3276a30a65fc",
+        "at": "2026-12-22T05:39:24.821Z",
+        "scale": 2,
+        "width": 128,
+        "height": 115,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "e48cda9d89f31727"
+      }
+    },
+    "02": {
+      "name": "02",
+      "status": "approved",
+      "width": 128,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "e48cda9d89f31727",
+      "reviewedAt": "2026-12-22T05:39:24.821Z",
+      "approved": {
+        "sha256": "6e8889b9634379d3",
+        "at": "2026-12-22T05:39:24.821Z",
+        "scale": 2,
+        "width": 128,
+        "height": 115,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "e48cda9d89f31727"
+      }
+    },
+    "03": {
+      "name": "03",
+      "status": "approved",
+      "width": 128,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "e48cda9d89f31727",
+      "reviewedAt": "2026-12-22T05:39:24.821Z",
+      "approved": {
+        "sha256": "d75899956d3287c3",
+        "at": "2026-12-22T05:39:24.822Z",
+        "scale": 2,
+        "width": 128,
+        "height": 115,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "e48cda9d89f31727"
+      }
+    },
+    "04": {
+      "name": "04",
+      "status": "approved",
+      "width": 128,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "e48cda9d89f31727",
+      "reviewedAt": "2026-12-22T05:39:24.822Z",
+      "approved": {
+        "sha256": "c27762713e4f9a54",
+        "at": "2026-12-22T05:39:24.823Z",
+        "scale": 2,
+        "width": 128,
+        "height": 115,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "e48cda9d89f31727"
+      }
+    },
+    "05": {
+      "name": "05",
+      "status": "approved",
+      "width": 128,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "e48cda9d89f31727",
+      "reviewedAt": "2026-12-22T05:39:24.823Z",
+      "approved": {
+        "sha256": "e8d45402ccd8cf54",
+        "at": "2026-12-22T05:39:24.823Z",
+        "scale": 2,
+        "width": 128,
+        "height": 115,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "e48cda9d89f31727"
+      }
+    },
+    "06": {
+      "name": "06",
+      "status": "approved",
+      "width": 128,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "e48cda9d89f31727",
+      "reviewedAt": "2026-12-22T05:39:24.823Z",
+      "approved": {
+        "sha256": "864221713cc9677d",
+        "at": "2026-12-22T05:39:24.824Z",
+        "scale": 2,
+        "width": 128,
+        "height": 115,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "e48cda9d89f31727"
+      }
+    },
+    "07": {
+      "name": "07",
+      "status": "approved",
+      "width": 128,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "e48cda9d89f31727",
+      "reviewedAt": "2026-12-22T05:39:24.824Z",
+      "approved": {
+        "sha256": "ad41254b8804a3e4",
+        "at": "2026-12-22T05:39:24.824Z",
+        "scale": 2,
+        "width": 128,
+        "height": 115,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "e48cda9d89f31727"
+      }
+    },
+    "08": {
+      "name": "08",
+      "status": "approved",
+      "width": 128,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "e48cda9d89f31727",
+      "reviewedAt": "2026-12-22T05:39:24.824Z",
+      "approved": {
+        "sha256": "cf18feaf906641dc",
+        "at": "2026-12-22T05:39:24.824Z",
+        "scale": 2,
+        "width": 128,
+        "height": 115,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "e48cda9d89f31727"
+      }
+    },
+    "09": {
+      "name": "09",
+      "status": "approved",
+      "width": 128,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "e48cda9d89f31727",
+      "reviewedAt": "2026-12-22T05:39:24.824Z",
+      "approved": {
+        "sha256": "f22f7cc6276a92d1",
+        "at": "2026-12-22T05:39:24.825Z",
+        "scale": 2,
+        "width": 128,
+        "height": 115,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "e48cda9d89f31727"
+      }
+    },
+    "block": {
+      "name": "block",
+      "status": "approved",
+      "width": 128,
+      "height": 115,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "e48cda9d89f31727",
+      "reviewedAt": "2026-12-22T05:39:24.828Z",
+      "approved": {
+        "sha256": "96cfe1cfa1134161",
+        "at": "2026-12-22T05:39:24.829Z",
+        "scale": 2,
+        "width": 128,
+        "height": 115,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "e48cda9d89f31727"
+      }
+    }
+  },
+  "finalScale": 2
+}

@@ -1,0 +1,486 @@
+{
+  "target": "grass-path",
+  "compose": "tileset",
+  "kind": "tile",
+  "game": "shrine-ground",
+  "warnings": [],
+  "assets": {
+    "10": {
+      "name": "10",
+      "status": "approved",
+      "references": [],
+      "width": 128,
+      "height": 128,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "a2d110536a76d608",
+      "reviewedAt": "2026-12-22T05:39:25.864Z",
+      "approved": {
+        "sha256": "4db78a7b305bac5c",
+        "at": "2026-12-22T05:39:25.873Z",
+        "scale": 2,
+        "width": 128,
+        "height": 128,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "a2d110536a76d608",
+        "drawnFrom": "a2d110536a76d608"
+      }
+    },
+    "11": {
+      "name": "11",
+      "status": "approved",
+      "references": [],
+      "width": 128,
+      "height": 128,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "a2d110536a76d608",
+      "reviewedAt": "2026-12-22T05:39:25.873Z",
+      "approved": {
+        "sha256": "264c3402a4c5e5b9",
+        "at": "2026-12-22T05:39:25.884Z",
+        "scale": 2,
+        "width": 128,
+        "height": 128,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "a2d110536a76d608",
+        "drawnFrom": "a2d110536a76d608"
+      }
+    },
+    "12": {
+      "name": "12",
+      "status": "approved",
+      "references": [],
+      "width": 128,
+      "height": 128,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "a2d110536a76d608",
+      "reviewedAt": "2026-12-22T05:39:25.884Z",
+      "approved": {
+        "sha256": "62f1b00c2c057dd5",
+        "at": "2026-12-22T05:39:25.903Z",
+        "scale": 2,
+        "width": 128,
+        "height": 128,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "a2d110536a76d608",
+        "drawnFrom": "a2d110536a76d608"
+      }
+    },
+    "13": {
+      "name": "13",
+      "status": "approved",
+      "references": [],
+      "width": 128,
+      "height": 128,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "a2d110536a76d608",
+      "reviewedAt": "2026-12-22T05:39:25.903Z",
+      "approved": {
+        "sha256": "49741cab2a0d123a",
+        "at": "2026-12-22T05:39:25.908Z",
+        "scale": 2,
+        "width": 128,
+        "height": 128,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "a2d110536a76d608",
+        "drawnFrom": "a2d110536a76d608"
+      }
+    },
+    "14": {
+      "name": "14",
+      "status": "approved",
+      "references": [],
+      "width": 128,
+      "height": 128,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "a2d110536a76d608",
+      "reviewedAt": "2026-12-22T05:39:25.908Z",
+      "approved": {
+        "sha256": "fc13466a98ae196f",
+        "at": "2026-12-22T05:39:25.920Z",
+        "scale": 2,
+        "width": 128,
+        "height": 128,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "a2d110536a76d608",
+        "drawnFrom": "a2d110536a76d608"
+      }
+    },
+    "15": {
+      "name": "15",
+      "status": "approved",
+      "references": [],
+      "width": 128,
+      "height": 128,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "a2d110536a76d608",
+      "reviewedAt": "2026-12-22T05:39:25.920Z",
+      "approved": {
+        "sha256": "02d1038db0c278f6",
+        "at": "2026-12-22T05:39:25.927Z",
+        "scale": 2,
+        "width": 128,
+        "height": 128,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "a2d110536a76d608",
+        "drawnFrom": "a2d110536a76d608"
+      }
+    },
+    "00": {
+      "name": "00",
+      "status": "approved",
+      "references": [],
+      "width": 128,
+      "height": 128,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "a2d110536a76d608",
+      "reviewedAt": "2026-12-22T05:39:25.680Z",
+      "approved": {
+        "sha256": "f2b765824978e84b",
+        "at": "2026-12-22T05:39:25.705Z",
+        "scale": 2,
+        "width": 128,
+        "height": 128,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "a2d110536a76d608",
+        "drawnFrom": "a2d110536a76d608"
+      }
+    },
+    "01": {
+      "name": "01",
+      "status": "approved",
+      "references": [],
+      "width": 128,
+      "height": 128,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "a2d110536a76d608",
+      "reviewedAt": "2026-12-22T05:39:25.705Z",
+      "approved": {
+        "sha256": "c6d1e13153186a55",
+        "at": "2026-12-22T05:39:25.735Z",
+        "scale": 2,
+        "width": 128,
+        "height": 128,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "a2d110536a76d608",
+        "drawnFrom": "a2d110536a76d608"
+      }
+    },
+    "02": {
+      "name": "02",
+      "status": "approved",
+      "references": [],
+      "width": 128,
+      "height": 128,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "a2d110536a76d608",
+      "reviewedAt": "2026-12-22T05:39:25.735Z",
+      "approved": {
+        "sha256": "02514912356e5fbf",
+        "at": "2026-12-22T05:39:25.750Z",
+        "scale": 2,
+        "width": 128,
+        "height": 128,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "a2d110536a76d608",
+        "drawnFrom": "a2d110536a76d608"
+      }
+    },
+    "03": {
+      "name": "03",
+      "status": "approved",
+      "references": [],
+      "width": 128,
+      "height": 128,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "a2d110536a76d608",
+      "reviewedAt": "2026-12-22T05:39:25.750Z",
+      "approved": {
+        "sha256": "c0325c9c7f0578d8",
+        "at": "2026-12-22T05:39:25.775Z",
+        "scale": 2,
+        "width": 128,
+        "height": 128,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "a2d110536a76d608",
+        "drawnFrom": "a2d110536a76d608"
+      }
+    },
+    "04": {
+      "name": "04",
+      "status": "approved",
+      "references": [],
+      "width": 128,
+      "height": 128,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "a2d110536a76d608",
+      "reviewedAt": "2026-12-22T05:39:25.775Z",
+      "approved": {
+        "sha256": "4eaa9ed42cf3ec58",
+        "at": "2026-12-22T05:39:25.818Z",
+        "scale": 2,
+        "width": 128,
+        "height": 128,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "a2d110536a76d608",
+        "drawnFrom": "a2d110536a76d608"
+      }
+    },
+    "05": {
+      "name": "05",
+      "status": "approved",
+      "references": [],
+      "width": 128,
+      "height": 128,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "a2d110536a76d608",
+      "reviewedAt": "2026-12-22T05:39:25.818Z",
+      "approved": {
+        "sha256": "d3702b6ed25713b1",
+        "at": "2026-12-22T05:39:25.824Z",
+        "scale": 2,
+        "width": 128,
+        "height": 128,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "a2d110536a76d608",
+        "drawnFrom": "a2d110536a76d608"
+      }
+    },
+    "06": {
+      "name": "06",
+      "status": "approved",
+      "references": [],
+      "width": 128,
+      "height": 128,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "a2d110536a76d608",
+      "reviewedAt": "2026-12-22T05:39:25.824Z",
+      "approved": {
+        "sha256": "f666c1a80b5148cb",
+        "at": "2026-12-22T05:39:25.834Z",
+        "scale": 2,
+        "width": 128,
+        "height": 128,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "a2d110536a76d608",
+        "drawnFrom": "a2d110536a76d608"
+      }
+    },
+    "07": {
+      "name": "07",
+      "status": "approved",
+      "references": [],
+      "width": 128,
+      "height": 128,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "a2d110536a76d608",
+      "reviewedAt": "2026-12-22T05:39:25.834Z",
+      "approved": {
+        "sha256": "bf5bbf3371589311",
+        "at": "2026-12-22T05:39:25.844Z",
+        "scale": 2,
+        "width": 128,
+        "height": 128,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "a2d110536a76d608",
+        "drawnFrom": "a2d110536a76d608"
+      }
+    },
+    "08": {
+      "name": "08",
+      "status": "approved",
+      "references": [],
+      "width": 128,
+      "height": 128,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "a2d110536a76d608",
+      "reviewedAt": "2026-12-22T05:39:25.844Z",
+      "approved": {
+        "sha256": "1e4faf2052103ea9",
+        "at": "2026-12-22T05:39:25.853Z",
+        "scale": 2,
+        "width": 128,
+        "height": 128,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "a2d110536a76d608",
+        "drawnFrom": "a2d110536a76d608"
+      }
+    },
+    "09": {
+      "name": "09",
+      "status": "approved",
+      "references": [],
+      "width": 128,
+      "height": 128,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "a2d110536a76d608",
+      "reviewedAt": "2026-12-22T05:39:25.853Z",
+      "approved": {
+        "sha256": "2dba1814c54bb55c",
+        "at": "2026-12-22T05:39:25.864Z",
+        "scale": 2,
+        "width": 128,
+        "height": 128,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "a2d110536a76d608",
+        "drawnFrom": "a2d110536a76d608"
+      }
+    }
+  },
+  "prompt": "TASK:\nEdit the attached game map. Change only the border between the two materials: draw short rounded grass tufts that hang a little over the path, with a soft darker green band under them.\n\nThe image is a map seen straight from above. Two ground materials meet along curved borders.\n\nRULES:\n- Every border stays where it is. Do not move, straighten, smooth or add a border. Each area keeps its shape and its place.\n- Draw the change in a narrow band along each border, with the same width everywhere.\n- Away from the borders, keep the materials exactly the same: position, scale, colours and brightness.\n- Do not move, zoom, rotate or crop the image. No grid lines, no objects, no characters, no text.\n\nSTYLE:\nSTYLE LOCK: Cozy cat mobile game in the style of Meow Tower (Hyperbeard).\n\nPRIMARY GOAL: Warm, cheerful, cute sprites for a phone game with a flat top-down map where every object stands up and faces the camera. Everything must look like one illustrator painted it with flat colour blocks and a soft brush, with no pen lines.\n\nCORE AESTHETIC: Lineless, softly shaded colour blocks. Chunky, pillowy, slightly bulging shapes with big rounded corners, like soft toys or cushions. Warm, sunny, cheerful colour: soft but saturated, never neon, never muted or grey. Cats are white with a few small grey or orange patches, a wide head, small rounded ears set wide, tiny dark dot eyes set wide apart, a tiny mouth, no outline, no tail.\n\nEDGES: NO OUTLINES. No dark contour line around any shape. Shapes are separated by colour alone. Where a shape meets a similar colour, it has a slightly darker band of its own hue along its lower or outer edge (a wall with a darker apricot base band, a roof with a darker red lip, a window with a darker wood frame). Edges are soft and very slightly brushy, not hard vector edges. Inner detail is a darker same-hue shape, never a dark line. The only dark colour is tiny facial features.\n\nCOLOR: Warm cheerful palette measured from Meow Tower. Main fills: apricot (#F7BB5C) with a darker band (#E69B4B) and wood frames (#BF7640), butter yellow (#FFDA50, #FDE284), pale butter (#FFF7AC), tomato red (#DB4032) with a darker band (#BC352D), fresh lawn (#A7B845), leaf green (#729F3E), deep leaf (#388344), white (#FFFFFE). Accents: orange (#FE962B), soft blue (#6F8EC1). Sky only: blue to teal (#0591C2 to #81DFCF). No pink, no magenta, no purple, no grey or muddy colour on large areas, no neon.\n\nSHADING: Soft cel shading, not flat. Every form has a darker same-hue band on its lower or shadow side (a bulging floor slab is lighter at the top and darker at the bottom lip) and a gentle lighter tone along its top edge or rounded top. Soft cast shadows sit under roof overhangs, under window sills and under objects on the ground. Subtle gradients are allowed: a soft falloff inside a shaded band, a gentle top-to-bottom gradient on small rounded props, and a small soft highlight dot on round props. On large surfaces the shading is gentle: the lightness inside one colour stays within about 0.03 to 0.07 (HSL L). Small props shade more strongly, within about 0.15 to 0.25. A faint paper grain may sit over the painted art. Never harsh, glossy, metallic or airbrushed.\n\nVIEW AND PROPORTION: Front-facing oblique, as in a flat top-down game map. The camera looks at the front of every object from slightly above, so each object shows its full front face and a thin sliver of its top surface. The front face is drawn straight on, square to the camera, with horizontal bottom and top edges. Objects stand on their flat bottom edge. No isometric view, no 2:1 diamond, no three-quarter turn, no side faces, no vanishing points.\n\nDETAIL LEVEL: Readable at very small sizes. Rely on the chunky silhouette and two or three flat colours plus one darker band. No tiny patterns, no realistic materials, no text.\n\nCOMPOSITION: One asset category per image. Every asset isolated with generous crop-safe spacing, no scene, no ground, no shadow, no props that were not asked for.\n\nPALETTE:\nPaper White #FFFFFF (background), Apricot #F7BB5C (fill), Apricot Band #E69B4B (shade), Wood Frame #BF7640 (shade), Butter #FFDA50 (fill), Light Butter #FDE284 (fill), Pale Butter #FFF7AC (fill), Tomato #DB4032 (fill), Tomato Band #BC352D (shade), Orange #FE962B (fill), Lawn #A7B845 (fill), Leaf #729F3E (fill), Deep Leaf #388344 (shade), White #FFFFFE (fill), White Edge #E6E1DA (shade), Soft Blue #6F8EC1 (fill), Feature Dark #333333 (shade)\n\nSHAPE LANGUAGE:\nchunky, pillowy, slightly bulging, big rounded corners, arched windows and doors, round bushes made of a few bulges, white cats with small patches and no tail, front-facing with a sliver of top, flat bottom edge\n\nRENDERING RULES:\n- no outlines: flat colour blocks separated by colour alone\n- soft cel shading: a darker same-hue band on the lower or shadow side of every form\n- a gentle lighter tone on top edges and rounded tops\n- soft cast shadows under overhangs, sills and objects\n- subtle gradients allowed inside shaded bands and on small round props\n- soft, very slightly brushy edges\n- warm cheerful palette: apricot, butter, tomato, leaf green, white\n- soft but saturated colour, never neon, never muted\n- dark colour only for tiny eyes and mouths\n- chunky pillowy shapes with big rounded corners\n- front-facing oblique view: front face plus a sliver of the top\n- objects stand on a flat bottom edge\n- only small soft highlights, never glossy specular dots\n- a faint paper grain at most; none on tint-ready white art\n- no text or labels\n- crisp high-resolution raster\n- readable at small mobile sizes\n- isolated presentation with large spacing\n\nRENDERING:\nSoft cel shading: each form has a darker same-hue band on its lower or shadow side, a gentle lighter tone on its top edge, and soft cast shadows under overhangs and under objects. Subtle gradients inside the shaded band and on small round props are fine, with a small soft highlight on round props. Gentle on large surfaces, stronger on small props. Never harsh, glossy or metallic.\n\nFINAL CHECK:\nThe same map with the same areas, with short rounded grass tufts that hang a little over the path, with a soft darker green band under them along every border.",
+  "promptVersion": "v1",
+  "drawnFrom": "a2d110536a76d608",
+  "references": [
+    {
+      "n": 1,
+      "path": "art/generated/grass-path/raw.png",
+      "role": "input",
+      "source": "edit",
+      "sha256": "a3946f67f61661ab"
+    },
+    {
+      "n": 2,
+      "path": "art/references/style-anchor.png",
+      "role": "style",
+      "source": "anchor",
+      "sha256": "78df61fecaa81145"
+    },
+    {
+      "n": 3,
+      "path": "art/generated/shrine-haiden/raw.png",
+      "role": "style",
+      "source": "first-target",
+      "sha256": "110ed5dd44d7a290"
+    }
+  ],
+  "generatedAt": "2026-12-22T02:24:05.316Z",
+  "provider": "codex",
+  "finalScale": 2
+}
