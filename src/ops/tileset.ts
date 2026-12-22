@@ -129,98 +129,89 @@ export function applyEdge(map: Raster, edit: Raster, shape: Shape): { raster: Ra
 
 /** How far into a tile `alignEdges` moves px, in tiles. Under 0.5, so it does not reach the opposite border. */
 const REACH = 0.45;
-
-/** The materials must differ by this many times their own colour variation. Under it, the place of a border cannot be measured. */
-const CONTRAST = 2;
+/** The largest move of `alignEdges`, in tiles. */
+const MOST = 0.15;
+/** A border is moved only when that lowers its difference from the others to this share. */
+const BETTER = 0.7;
 
 /**
- * Compares the two materials of a map, measured in the full and the empty tile.
- * `share`: 0 for a px in the average colour of the lower material, 1 for the
- * upper one. `contrast`: the difference between the two averages, against the
- * variation inside the materials.
+ * How far the border is beside its usual place on each tile edge, in px, or
+ * null for an edge with one material. Index: `[upright ? 0 : 1][line][lane]`,
+ * then the side of the edge: before it, and after it. The place is found by
+ * laying the px along the edges of one kind over each other. `odd`: a tile
+ * whose lower edge is not like the others. The tile below it is used instead.
  */
-export function compareMaterials(image: Raster): { share: (x: number, y: number) => number; contrast: number } {
+export function edgeShifts(image: Raster, odd: (mask: number) => boolean = () => false): ([number, number] | null)[][][] {
   const size = image.width;
   const T = size / 4;
-  const px = (x: number, y: number): number[] => {
-    const i = (((y + size) % size) * size + ((x + size) % size)) * 4;
-    const a = image.data[i + 3]!;
-    return [(image.data[i]! * a) / 255, (image.data[i + 1]! * a) / 255, (image.data[i + 2]! * a) / 255, a];
-  };
-  const [from, to] = [Math.floor(T * 0.25), Math.ceil(T * 0.75)];
-  const count = (to - from) ** 2;
-  /** Runs `visit` on the middle of the tile with this mask. */
-  const middleOf = (mask: number, visit: (x: number, y: number) => void): void => {
-    const place = Array.from({ length: 16 }, (_, i) => i).find((i) => maskAt(i % 4, Math.floor(i / 4)) === mask)!;
-    for (let y = from; y < to; y += 1) for (let x = from; x < to; x += 1) visit((place % 4) * T + x, Math.floor(place / 4) * T + y);
-  };
-  const [lower, upper] = [0, 15].map((mask) => {
-    const sum = [0, 0, 0, 0];
-    middleOf(mask, (x, y) => px(x, y).forEach((v, c) => (sum[c]! += v)));
-    return sum.map((v) => v / count);
-  }) as [number[], number[]];
-  const axis = upper.map((v, c) => v - lower[c]!);
-  const length = Math.max(1, axis.reduce((sum, v) => sum + v * v, 0));
-  const share = (x: number, y: number): number => px(x, y).reduce((sum, v, c) => sum + (v - lower[c]!) * axis[c]!, 0) / length;
-  const spreads = [0, 15].map((mask) => {
-    let sum = 0;
-    middleOf(mask, (x, y) => (sum += (share(x, y) - (mask ? 1 : 0)) ** 2));
-    return Math.sqrt(sum / count);
-  });
-  return { share, contrast: 1 / Math.max(1e-6, ...spreads) };
-}
-
-/**
- * Where the border between the materials crosses each tile edge, in px from
- * the corner, or null for an edge with one material. Index: `[upright ? 0 : 1][line][lane]`,
- * then the side of the edge: before it, and after it. `odd`: a tile whose lower
- * edge is not like the others. The tile below it is measured instead.
- */
-export function crossings(image: Raster, odd: (mask: number) => boolean = () => false): ([number, number] | null)[][][] {
-  const T = image.width / 4;
   const solid = Math.max(1, Math.floor(T / 32));
-  const { share } = compareMaterials(image);
-  return [true, false].map((upright) =>
-    [0, 1, 2, 3].map((line) =>
-      [0, 1, 2, 3].map((lane) => {
-        const [a, b] = upright ? [corner(line, lane), corner(line, lane + 1)] : [corner(lane, line), corner(lane + 1, line)];
-        if (a === b) return null;
-        const side = (from: number): number => {
-          let sum = 0;
-          for (let across = from; across < from + solid; across += 1)
-            for (let along = 0; along < T; along += 1) {
-              const [p, q] = [line * T + across, lane * T + along];
-              const upper = Math.min(1, Math.max(0, upright ? share(p, q) : share(q, p)));
-              sum += a ? upper : 1 - upper;
-            }
-          return sum / solid;
-        };
-        const after = side(0);
-        return [!upright && odd(maskAt(lane, line - 1)) ? after : side(-solid), after];
-      }),
-    ),
-  );
+  const most = Math.round(T * MOST);
+  const [from, to] = [Math.floor(T * 0.25), Math.ceil(T * 0.75)];
+  /** The px along one side of an edge, averaged over `solid` lines. */
+  const stripOf = (upright: boolean, line: number, lane: number, start: number): Float32Array => {
+    const strip = new Float32Array(T * 4);
+    for (let along = 0; along < T; along += 1) {
+      for (let across = start; across < start + solid; across += 1) {
+        const [p, q] = [(line * T + across + size) % size, lane * T + along];
+        const i = (upright ? q * size + p : p * size + q) * 4;
+        const alpha = image.data[i + 3]!;
+        for (let c = 0; c < 3; c += 1) strip[along * 4 + c]! += (image.data[i + c]! * alpha) / 255 / solid;
+        strip[along * 4 + 3]! += alpha / solid;
+      }
+    }
+    return strip;
+  };
+  /** A strip at a place between two px. */
+  const at = (strip: Float32Array, along: number, c: number): number => {
+    const low = Math.floor(along);
+    return strip[low * 4 + c]! * (1 - along + low) + strip[Math.min(T - 1, low + 1) * 4 + c]! * (along - low);
+  };
+  const difference = (strip: Float32Array, shift: number, usual: Float32Array): number => {
+    let sum = 0;
+    for (let along = from; along < to; along += 1) for (let c = 0; c < 4; c += 1) sum += Math.abs(at(strip, along + shift, c) - usual[along * 4 + c]!);
+    return sum;
+  };
+  const shiftOf = (strip: Float32Array, usual: Float32Array): number => {
+    const still = difference(strip, 0, usual);
+    let [best, least] = [0, still * BETTER];
+    for (let shift = -most; shift <= most; shift += 0.5) {
+      const value = difference(strip, shift, usual);
+      if (value < least) [best, least] = [shift, value];
+    }
+    return best;
+  };
+  return [true, false].map((upright) => {
+    const shifts: ([number, number] | null)[][] = [0, 1, 2, 3].map(() => [null, null, null, null]);
+    for (const first of [0, 1]) {
+      const edges: { line: number; lane: number; strips: [Float32Array, Float32Array] }[] = [];
+      for (let line = 0; line < 4; line += 1)
+        for (let lane = 0; lane < 4; lane += 1) {
+          const [a, b] = upright ? [corner(line, lane), corner(line, lane + 1)] : [corner(lane, line), corner(lane + 1, line)];
+          if (a !== first || a === b) continue;
+          const after = stripOf(upright, line, lane, 0);
+          edges.push({ line, lane, strips: [!upright && odd(maskAt(lane, line - 1)) ? after : stripOf(upright, line, lane, -solid), after] });
+        }
+      const strips = edges.flatMap((edge) => edge.strips);
+      // The strip that is most like the others shows the usual place.
+      const totals = strips.map((a) => strips.reduce((sum, b) => sum + difference(b, 0, a), 0));
+      const usual = strips[totals.indexOf(Math.min(...totals))]!;
+      for (const edge of edges) shifts[edge.line]![edge.lane] = [shiftOf(edge.strips[0], usual), shiftOf(edge.strips[1], usual)];
+    }
+    return shifts;
+  });
 }
 
 /**
  * The model draws the border a few px beside its place, and not equally far
  * on every tile edge. A locked edge would then show a step. This moves the px
  * near each edge along it, so the border crosses all edges of one kind at the
- * same point. Materials with little contrast are left as they are.
+ * same point.
  */
 export function alignEdges(edit: Raster, odd?: (mask: number) => boolean): Raster {
-  if (compareMaterials(edit).contrast < CONTRAST) return edit;
+  const moves = edgeShifts(edit, odd);
+  if (moves.flat(2).every((move) => !move || (move[0] === 0 && move[1] === 0))) return edit;
   const size = edit.width;
   const T = size / 4;
-  const limit = T * 0.15;
-  const moves = crossings(edit, odd).map((lines, axis) => {
-    const kind = (line: number, lane: number): number => (axis === 0 ? corner(line, lane) : corner(lane, line));
-    const middle = [0, 1].map((first) => {
-      const all = lines.flatMap((lanes, line) => lanes.flatMap((at, lane) => (at && kind(line, lane) === first ? at : []))).sort((a, b) => a - b);
-      return (all[all.length / 2 - 1]! + all[all.length / 2]!) / 2;
-    });
-    return lines.map((lanes, line) => lanes.map((at, lane) => at && at.map((v) => Math.min(limit, Math.max(-limit, v - middle[kind(line, lane)]!)))));
-  });
   const solid = Math.max(1, Math.floor(T / 32));
   const near = (away: number): number => 1 - smoothstep(solid, T * REACH, away);
   const out = emptyRaster(size, size);

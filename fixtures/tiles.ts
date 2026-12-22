@@ -26,7 +26,7 @@ import { readMeta, stagePath } from '../src/meta.js';
 import { parseHex, readRaster, type Raster } from '../src/ops/raster.js';
 import { edgeStep, emptyRaster, makeSeamless, SEAM_LIMIT } from '../src/ops/texture.js';
 import { faceNames, faceRows, FRONT, frontRegions } from '../src/ops/front.js';
-import { alignEdges, bleedIso, crossings, cutTiles, drawMap, inside, isoRegions, lockEdges, maskAt, TILE_NAMES } from '../src/ops/tileset.js';
+import { alignEdges, bleedIso, cutTiles, drawMap, edgeShifts, inside, isoRegions, lockEdges, maskAt, TILE_NAMES } from '../src/ops/tileset.js';
 import { EXTRUDE } from '../src/ops/tilesheet.js';
 import { createPipeline, type PipelineEvent } from '../src/pipeline.js';
 import type { ImageProvider } from '../src/providers/types.js';
@@ -40,8 +40,11 @@ process.env.UKIYO_CACHE = path.join(root, '.cache');
 /** The same numbers in every run. */
 let seed = 7;
 const random = (): number => {
-  seed = (seed * 1103515245 + 12345) % 2147483648;
-  return seed / 2147483648;
+  // mulberry32. A simpler generator repeats itself a little from row to row, which counts as a pattern.
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
 /** Smooth blobs of one colour, lighter towards one corner: opposite edges do not match. */
@@ -222,13 +225,20 @@ for (let y = 0; y < moved.height; y += 1) {
 /** The largest difference between two crossings of one kind, in px. Lines 1 to 3: both sides of them are inside the picture. */
 const spread = (image: Raster): number =>
   Math.max(...[0, 1].map((first) => {
-    const at = crossings(image)[1]!.flatMap((lanes, y) => lanes.flatMap((sides, x) => (y > 0 && sides && Boolean(maskAt(x, y) & 1) === Boolean(first) ? sides : [])));
+    const at = edgeShifts(image)[1]!.flatMap((lanes, y) => lanes.flatMap((sides, x) => (y > 0 && sides && Boolean(maskAt(x, y) & 1) === Boolean(first) ? sides : [])));
     return Math.max(...at) - Math.min(...at);
   }));
 assert.ok(spread(moved) > 8, `the moved borders do not meet (${spread(moved)})`);
 assert.ok(spread(alignEdges(moved)) < 2, `the borders meet after the alignment (${spread(alignEdges(moved))})`);
+// A line in a third colour on a straight border does not count as a move.
+const kerb = drawMap(flat(95, 158, 74), flat(214, 178, 120), 'square');
+for (let p = 0; p < 512 * 512; p += 1) {
+  const [x, y] = [p % 512, Math.floor(p / 512)];
+  if (Math.abs(inside(maskAt(Math.floor(x / 128), Math.floor(y / 128)), ((x % 128) + 0.5) / 128, ((y % 128) + 0.5) / 128, 'square')) < 0.04) kerb.data.set(x % 40 < 20 ? [230, 60, 40] : [250, 250, 250], p * 4);
+}
+assert.ok(spread(kerb) === 0, `a straight kerb stays straight (${spread(kerb)})`);
 
-// The border between two materials of nearly one colour cannot be measured, so nothing is moved.
+// Between two materials of nearly one colour, noise does not move the border.
 const close = drawMap(flat(95, 158, 74), flat(98, 160, 78), 'round');
 for (let i = 0; i < close.data.length; i += 1) if (i % 4 !== 3) close.data[i] = close.data[i]! + Math.floor(random() * 30);
 assert.ok(alignEdges(close) === close, 'materials with little contrast keep their borders');
