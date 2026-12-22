@@ -110,8 +110,11 @@ export function composePrompt(config: ResolvedConfig, target: Target): string {
     case 'backdrop':
       return templates.render('backdrop', { ...view, aspect: target.aspect, seamless: Boolean(target.seamless) });
 
-    case 'texture':
-      return [templates.render('texture', { ...view, wall: target.surface === 'wall', shown: Math.round((target.width ?? config.kinds[target.kind]?.width ?? 1) * config.atlas.unit), across: Math.round(8 * (target.width ?? config.kinds[target.kind]?.width ?? 1)) }), ...(target.repair ? [`## repair\n${composeRepairPrompt(config, target)}`] : [])].join('\n\n');
+    case 'texture': {
+      const width = target.width ?? config.kinds[target.kind]?.width ?? 1;
+      const material = templates.render('texture', { ...view, wall: target.surface === 'wall', shown: Math.round(width * config.atlas.unit), across: Math.max(1, Math.round(width * 8)) });
+      return target.repair ? `${material}\n\n## repair\n${composeRepairPrompt(config, target)}` : material;
+    }
 
     case 'tileset':
       return target.edge ? composeEdgePrompt(config, target) : '(no generation: the tiles are made from the textures)';

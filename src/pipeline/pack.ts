@@ -158,7 +158,7 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
   };
 
   /** Writes one texture or tileset to its own files. */
-  const packTiles = async (target: TextureTarget | TilesetTarget, allowPending: boolean): Promise<{ result?: SheetResult; held?: string }> => {
+  const packTiles = async (target: TextureTarget | TilesetTarget, allowPending: boolean, allowDrop: boolean): Promise<{ result?: SheetResult; held?: string }> => {
     const name = target.target;
     protectApproved(config, target);
     settle(target, 'pack');
@@ -168,11 +168,15 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
       return { held: 'failed' };
     };
     const source = tileFiles(target, meta, allowPending);
+    const shippedNow = [...shippedFrames(path.join(config.atlasDir, `${name}.json`))];
     if ('held' in source) {
-      const ships = shippedFrames(path.join(config.atlasDir, `${name}.json`)).size > 0;
+      const ships = shippedNow.length > 0;
       emit({ type: ships ? 'warn' : 'skip', step: 'pack', target: name, message: `${source.held}${ships ? '; the files in the atlas folder stay as they are' : ''}` });
       return { held: source.held };
     }
+    const frames = new Set(assetNames(target).map((asset) => frameName(target, asset)));
+    const lost = shippedNow.filter((frame) => !frames.has(frame));
+    if (lost.length > 0 && !allowDrop) return fail(`the current files ship ${lost.length} frame${lost.length === 1 ? '' : 's'} that the target no longer has: ${lost.slice(0, 8).join(', ')}${lost.length > 8 ? ', ...' : ''}. Pass --allow-drop to remove them.`);
     const group = groupOf(target);
     const { groupScale, shipScale } = shipScaleOf(config.atlas, group);
     if (source.scale !== undefined && Math.abs(source.scale - groupScale) / groupScale > 0.15) return fail(`packs at ${groupScale}x, but it was exported at ${source.scale.toFixed(2)}x. Run \`ukiyo final --force ${name}\` and approve it again.`);
@@ -212,7 +216,7 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
       emit({ type: 'done', step: 'pack', target: name, message: `${target.compose}, ${result.width}x${result.height}` });
       return { result };
     } catch (error) {
-      return fail(`${error instanceof Error ? error.message : String(error)}`);
+      return fail(error instanceof Error ? error.message : String(error));
     }
   };
 
@@ -228,7 +232,7 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
       for (const target of members) {
         if (!isTileArt(target)) continue;
         emit({ type: 'start', step: 'pack', target: target.target });
-        const { result } = await packTiles(target, allowPending);
+        const { result } = await packTiles(target, allowPending, allowDrop);
         if (result) results.push({ group: target.target, png: result.png, frames: result.frames.length, skipped: [] });
       }
       const targets = members.filter((target) => !isTileArt(target));

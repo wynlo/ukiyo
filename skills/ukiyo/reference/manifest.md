@@ -234,6 +234,8 @@ so 16 tiles cover every case.
 - The model edits one map that holds all 16 tiles. `final` keeps the edit near
   the borders only, and gives every tile the same px on edges of the same kind.
   Any two tiles whose corners agree therefore fit.
+- The edit has about 300 px for each tile. `final` warns when larger tiles get
+  soft borders.
 - On a `side` view, set `background` to a colour that is in neither the texture
   nor the edge. The edit is cut from it. There are no slope tiles.
 - On a `front` view, the 16 tiles hold the top and the first half tile of the
@@ -260,6 +262,8 @@ into the atlas of their group. A target cannot have the name of an atlas group.
 
 - With `atlas.shipScale`, the shipped tile must be a whole number of px, and an
   isometric one a multiple of 4 px wide. `pack` stops when it is not.
+- `pack` stops when the new files would lose frames that the current ones have,
+  for example after a lower `height`. Pass `--allow-drop` to remove them.
 - `atlas.quantize`, `atlas.pot` and `atlas.format` do not apply to these files.
 
 ### layer

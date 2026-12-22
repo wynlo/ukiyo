@@ -2,8 +2,8 @@ import sharp from 'sharp';
 import { toSharp, type Raster } from './raster.js';
 
 /**
- * Seamless textures. The model draws one material; this file makes its
- * opposite edges match. The result repeats exactly, whatever the model drew.
+ * Seamless textures. The model draws one material, and this file makes its
+ * opposite edges match.
  */
 
 /** The usual share of the generated image that the two edges overlap by. The tile is smaller than the image by this share. */

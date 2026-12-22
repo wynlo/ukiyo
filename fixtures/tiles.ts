@@ -61,6 +61,8 @@ async function material(hex: string, size = 640): Promise<Buffer> {
 
 const COLORS: Record<string, string> = { grass: '#5F9E4A', path: '#D2B48C', soil: '#7A5230' };
 let edits = 0;
+/** Runs once, in the middle of the next edit. */
+let during: (() => void) | undefined;
 /** Draws a material by the name in the prompt. An edit gets noise on every pixel, so nothing in it matches by chance. */
 const provider: ImageProvider = {
   name: 'fake',
@@ -72,6 +74,8 @@ const provider: ImageProvider = {
   },
   async edit(_prompt, image) {
     edits += 1;
+    during?.();
+    during = undefined;
     const raster = await readRaster(image);
     for (let i = 0; i < raster.data.length; i += 4) {
       // The background of the side view stays, as the prompt asks.
@@ -223,6 +227,11 @@ const spread = (image: Raster): number =>
   }));
 assert.ok(spread(moved) > 8, `the moved borders do not meet (${spread(moved)})`);
 assert.ok(spread(alignEdges(moved)) < 2, `the borders meet after the alignment (${spread(alignEdges(moved))})`);
+
+// The border between two materials of nearly one colour cannot be measured, so nothing is moved.
+const close = drawMap(flat(95, 158, 74), flat(98, 160, 78), 'round');
+for (let i = 0; i < close.data.length; i += 1) if (i % 4 !== 3) close.data[i] = close.data[i]! + Math.floor(random() * 30);
+assert.ok(alignEdges(close) === close, 'materials with little contrast keep their borders');
 
 // 4. The side view.
 const cliff = await tilesOf('cliff');
@@ -390,6 +399,84 @@ assert.match(readMeta(config, again).warnings.join(), /textures changed after th
 reviewAssets(config, targets, { target: 'grass-path', assets: [], status: 'rejected' });
 assert.ok(assetNames(again).every((name) => readMeta(config, again).assets[name]!.status === 'approved'), 'every tile is the approved one again');
 assert.deepEqual((await final('grass-path', '03')).data, drawn[3]!.data);
+
+// The approved edge goes back with its tiles, so `final` does not make the rejected ones again.
+await pipeline.finalize(['grass-path']);
+reviewAssets(config, targets, { target: 'grass-path', assets: [], status: 'approved' });
+const edgeFile = path.join(config.outDir, 'grass-path/frames/edge.png');
+const approvedEdge = fs.readFileSync(edgeFile);
+const statuses = (name: string) => {
+  const target = targets.find((t) => t.target === name)!;
+  return [...new Set(assetNames(target).map((asset) => readMeta(config, target).assets[asset]!.status))];
+};
+await pipeline.gen(['grass-path'], true);
+await pipeline.finalize(['grass-path']);
+assert.ok(!fs.readFileSync(edgeFile).equals(approvedEdge));
+assert.deepEqual(statuses('grass-path'), ['pending']);
+reviewAssets(config, targets, { target: 'grass-path', assets: [], status: 'rejected' });
+assert.ok(fs.readFileSync(edgeFile).equals(approvedEdge), 'the approved edge is back');
+await pipeline.finalize(['grass-path']);
+assert.deepEqual(statuses('grass-path'), ['approved'], 'the next final gives the approved tiles');
+
+// A run that stops before the tiles are replaced leaves no approval on them.
+reviewAssets(config, targets, { target: 'plain', assets: [], status: 'approved' });
+await pipeline.gen(['grass'], true);
+await pipeline.cut(['grass']);
+await pipeline.finalize(['grass']);
+const plainFinals = path.dirname(stagePath(config, 'plain', 'final', '00'));
+fs.chmodSync(plainFinals, 0o555);
+events = [];
+await pipeline.finalize(['plain']);
+fs.chmodSync(plainFinals, 0o755);
+assert.equal(messages('error', 'plain').length, 1);
+assert.deepEqual(statuses('plain'), ['pending'], 'a stopped final is not approved');
+
+// A texture that changes during the call is not recorded as the one the edge was drawn on.
+during = () => fs.appendFileSync(stagePath(config, 'grass', 'final', 'grass'), ' ');
+await pipeline.gen(['grass-path'], true);
+events = [];
+await pipeline.finalize(['grass-path']);
+assert.match(messages('warn', 'grass-path').join(), /textures changed after the edge/);
+
+// A repair is used only on the image it was drawn for.
+await pipeline.gen(['path'], true);
+events = [];
+await pipeline.finalize(['path'], true);
+assert.match(messages('warn', 'path').join(), /no repair of its current image/, 'cut/ still holds the old image');
+await pipeline.cut(['path']);
+events = [];
+await pipeline.finalize(['path'], true);
+assert.deepEqual(messages('warn', 'path'), []);
+const changedLight = JSON.parse(JSON.stringify(manifest));
+changedLight[1].flatten = 0;
+fs.writeFileSync(manifestFile, JSON.stringify(changedLight));
+({ config, targets, pipeline } = open());
+events = [];
+await pipeline.finalize(['path'], true);
+assert.match(messages('warn', 'path').join(), /no repair of its current image/, '`flatten` changes the joins');
+
+// Frames that ship are not dropped by accident.
+const lower = JSON.parse(JSON.stringify(manifest));
+lower[8].height = 1.2;
+fs.writeFileSync(manifestFile, JSON.stringify(lower));
+({ config, targets, pipeline } = open());
+await pipeline.finalize();
+for (const target of targets) approve(target.target);
+events = [];
+await pipeline.pack();
+assert.match(messages('error', 'house')[0] ?? '', /face-2-left.*--allow-drop/);
+assert.equal(readJson('house.json').meta.tileset.faces.length, 2, 'the old files stay');
+events = [];
+await pipeline.pack(undefined, false, false, true);
+noErrors('pack with --allow-drop');
+assert.equal(readJson('house.json').meta.tileset.faces.length, 1);
+
+// The edit has 256 px for each tile. Larger tiles have soft borders.
+writeConfig({ scale: 8 });
+({ config, targets, pipeline } = open());
+events = [];
+await pipeline.finalize(['grass', 'path', 'grass-path'], true);
+assert.match(messages('warn', 'grass-path').join(), /borders are soft/);
 
 // 9. Manifest errors.
 const refused = (change: object[], pattern: RegExp) => {

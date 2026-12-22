@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import sharp from 'sharp';
 import { assetNames, drawnFloor, splitRef, tileSources, type TextureTarget, type TilesetTarget } from '../manifest.js';
 import { rawPath, readMeta, stagePath, targetDir, type TargetMeta } from '../meta.js';
 import { readRaster, toSharp, writePng, type Raster } from '../ops/raster.js';
@@ -23,6 +24,8 @@ export function filesSha(files: string[]): string {
   return createHash('sha256').update(files.map((file) => fileSha(file) ?? '-').join('\n')).digest('hex').slice(0, 16);
 }
 
+const rasterSha = (raster: Raster): string => createHash('sha256').update(raster.data).digest('hex').slice(0, 16);
+
 /** `ukiyo final` of textures and tilesets, and the images their edits start from. */
 export function createTileSteps(core: Core, cut: CutSteps) {
   const { config, emit, byName, backgroundFor, scaleFor } = core;
@@ -36,27 +39,31 @@ export function createTileSteps(core: Core, cut: CutSteps) {
     return fs.existsSync(own) ? own : rawPath(config, target.target);
   };
 
-  /** Whether `frames/repair.png` was drawn for the current image of the texture. */
-  const repaired = (target: TextureTarget): boolean => target.repair && fs.existsSync(frameFile(target.target, 'repair')) && readMeta(config, target).repairOf === fileSha(textureSource(target));
+  /** Whether `frames/repair.png` is an edit of this image. */
+  const repairs = (target: TextureTarget, input: Raster): boolean => fs.existsSync(frameFile(target.target, 'repair')) && readMeta(config, target).repairOf === rasterSha(input);
 
-  /** The image that shows the joins of a texture, for the repair edit. */
-  const writeRepairInput = async (target: TextureTarget): Promise<string> => {
+  /**
+   * Writes the image that shows the joins of a texture, for the repair edit.
+   * `sha` identifies the image, and `drawn` is whether its repair exists.
+   */
+  const writeRepairInput = async (target: TextureTarget): Promise<{ file: string; sha: string; drawn: boolean }> => {
     const { raster } = await makeSeamless(await readRaster(textureSource(target)), target.flatten);
+    const input = repairInput(raster);
     const file = path.join(targetDir(config, target.target), 'repair-input.png');
-    await writePng(repairInput(raster), file);
-    return file;
+    await writePng(input, file);
+    return { file, sha: rasterSha(input), drawn: repairs(target, input) };
   };
 
-  /** The repeating texture at the px of its source. `cut/` holds the image `final` works from. */
-  const seamless = async (target: TextureTarget): Promise<{ raster: Raster; seam: number }> => {
-    const made = await makeSeamless(await readRaster(stagePath(config, target.target, 'cut', target.target)), target.flatten);
-    if (!repaired(target)) return made;
-    return { raster: await applyRepair(made.raster, await readRaster(frameFile(target.target, 'repair'))), seam: made.seam };
+  /** The repeating texture at the px of its source, made from `cut/`. `repaired`: its joins come from the repair edit. */
+  const seamless = async (target: TextureTarget): Promise<{ raster: Raster; seam: number; repaired: boolean }> => {
+    const { raster, seam } = await makeSeamless(await readRaster(stagePath(config, target.target, 'cut', target.target)), target.flatten);
+    if (!target.repair || !repairs(target, repairInput(raster))) return { raster, seam, repaired: false };
+    return { raster: await applyRepair(raster, await readRaster(frameFile(target.target, 'repair'))), seam, repaired: true };
   };
 
   const finalizeTexture = async (target: TextureTarget, meta: TargetMeta): Promise<number> => {
     const name = target.target;
-    const { raster, seam } = await seamless(target);
+    const { raster, seam, repaired } = await seamless(target);
     const floor = drawnFloor(target) ?? 0;
     const width = widthOf(target);
     const size = Math.max(width, floor);
@@ -71,7 +78,7 @@ export function createTileSteps(core: Core, cut: CutSteps) {
       meta.warnings.push(`texture ${message}`);
       emit({ type: 'warn', step: 'final', target: name, message });
     };
-    if (target.repair && !repaired(target)) warn(`has no repair of its current image. Run \`ukiyo gen ${name}\`, then \`ukiyo final ${name}\`.`);
+    if (target.repair && !repaired) warn(`has no repair of its current image. Run \`ukiyo gen ${name}\`, \`ukiyo cut ${name}\` and \`ukiyo final ${name}\`.`);
     else if (seam > SEAM_LIMIT && !target.repair) warn(`join may show (score ${seam.toFixed(1)}, limit ${SEAM_LIMIT}). Set "repair": true, or generate it again.`);
     return size;
   };
@@ -120,8 +127,11 @@ export function createTileSteps(core: Core, cut: CutSteps) {
     return readRaster(await toSharp(await readRaster(file)).resize(size, size, { fit: 'fill' }).png().toBuffer());
   };
 
-  /** Writes the tiles of a tileset. They are always made again: from the finals of the textures, and the edit when there is one. */
-  const finalizeTileset = async (target: TilesetTarget, meta: TargetMeta): Promise<string> => {
+  /**
+   * Makes the tiles of a tileset from the finals of the textures, and the edit
+   * when there is one. They are written to `dir`, one PNG for each asset.
+   */
+  const finalizeTileset = async (target: TilesetTarget, meta: TargetMeta, dir: string): Promise<string> => {
     requireSources(target);
     const read = (name: string, asset = name) => readRaster(stagePath(config, name, 'final', asset));
     const warnings: string[] = [];
@@ -135,6 +145,7 @@ export function createTileSteps(core: Core, cut: CutSteps) {
       if (target.side) tiles.push({ name: BLOCK, image: toIso(source[15]!, width, depth, await read(splitRef(target.side)[0])) });
       // A tile edge is width / √2 px long on the screen.
       detail = Math.min(1, source[0]!.width / (width / Math.SQRT2));
+      if (detail < 0.95) warnings.push(`the source tiles fill ${Math.round(detail * 100)}% of the export size, so the tiles are soft.`);
     } else {
       const upper = await read(splitRef(target.upper!)[0]);
       const lower = target.lower ? await read(splitRef(target.lower)[0]) : null;
@@ -142,9 +153,12 @@ export function createTileSteps(core: Core, cut: CutSteps) {
       for (const ref of [target.upper, target.lower, target.face]) {
         if (ref && widthOf(textureOf(ref)) !== widthOf(target)) throw new Error(`${ref} is not one tile wide (${widthOf(textureOf(ref))} px, the tile has ${widthOf(target)} px). Give the texture and the tileset the same "width".`);
       }
-      if (face && face.width !== upper.width) throw new Error(`${target.upper} is ${upper.width} px and ${target.face} is ${face.width} px. Give both the same "width" and "drawn", then run \`ukiyo final --force\` on them.`);
-      if (lower && lower.width !== upper.width) throw new Error(`${target.upper} is ${upper.width} px and ${target.lower} is ${lower.width} px. Give both the same "width" and "drawn", then run \`ukiyo final --force\` on them.`);
+      for (const [ref, other] of [[target.face, face], [target.lower, lower]] as const) {
+        if (other && other.width !== upper.width) throw new Error(`${target.upper} is ${upper.width} px and ${ref} is ${other.width} px. Give both the same "width" and "drawn", then run \`ukiyo final --force\` on them.`);
+      }
       let map = face ? drawFrontMap({ upper, lower: lower!, face }, target.height, target.shape) : drawMap(upper, lower, target.shape);
+      detail = Math.min(1, ...[target.upper, target.lower, target.face].flatMap((ref) => (ref ? [readMeta(config, textureOf(ref)).assets[splitRef(ref)[0]]?.detail ?? 1] : [])));
+      if (detail < 0.95) warnings.push(`the textures fill ${Math.round(detail * 100)}% of the export size, so the tiles are soft.`);
       if (target.edge) {
         // Under an inner corner of a tall face, a tile edge has the face where the others have the ground.
         const odd = face ? (mask: number) => faceAtFoot(mask, target.height) : undefined;
@@ -153,24 +167,25 @@ export function createTileSteps(core: Core, cut: CutSteps) {
         const { raster, drift } = regions ? applyFrontEdge(map, edit, regions, target.height) : applyEdge(map, edit, target.shape);
         map = lockEdges(raster, regions, odd);
         if (drift > DRIFT_LIMIT) warnings.push(`the edit changed the map away from its borders (difference ${Math.round(drift)}, limit ${DRIFT_LIMIT}). Check that the borders did not move.`);
+        const drawn = Math.floor((await sharp(frameFile(target.target, 'edge')).metadata()).width / 4);
+        const sharpness = drawn / upper.width;
+        if (sharpness < 0.95) warnings.push(`the edit has ${drawn} px for each tile of ${upper.width} px, so the borders are soft.`);
+        detail = Math.min(detail, sharpness);
         if (meta.drawnFrom && meta.drawnFrom !== filesSha(sourceFiles(target))) warnings.push(`the textures changed after the edge was drawn. Run \`ukiyo gen --force ${target.target}\` if the edge no longer fits.`);
       }
       tiles = cutTiles(map).map((image, mask) => ({ name: tileName(mask), image }));
       if (face) for (const [i, image] of drawFaceTiles(face, target.height, target.shape).entries()) tiles.push({ name: faceNames(target.height)[i]!, image });
-      detail = Math.min(1, ...[target.upper, target.lower, target.face].flatMap((ref) => (ref ? [readMeta(config, textureOf(ref)).assets[splitRef(ref)[0]]?.detail ?? 1] : [])));
     }
+    fs.mkdirSync(dir, { recursive: true });
     for (const { name, image } of tiles) {
-      const file = stagePath(config, target.target, 'final', name);
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      await writePng(image, file);
+      await writePng(image, path.join(dir, `${name}.png`));
       meta.assets[name] = { ...meta.assets[name]!, width: image.width, height: image.height, anchor: { x: 0, y: 0 }, detail: detail < 0.99 ? Math.round(detail * 1000) / 1000 : 1 };
     }
     meta.warnings = [...meta.warnings.filter((w) => !w.startsWith('tileset ')), ...warnings.map((w) => `tileset ${w}`)];
     for (const message of warnings) emit({ type: 'warn', step: 'final', target: target.target, message });
-    if (detail < 0.95) emit({ type: 'warn', step: 'final', target: target.target, message: `the textures fill ${Math.round(detail * 100)}% of the export size, so the tiles are soft.` });
     const { width, height } = tiles[0]!.image;
     return `${tiles.length} tiles, ${width}x${height} px`;
   };
 
-  return { textureSource, repaired, writeRepairInput, finalizeTexture, sourceFiles, writeEdgeInput, finalizeTileset };
+  return { textureSource, writeRepairInput, finalizeTexture, sourceFiles, writeEdgeInput, finalizeTileset };
 }

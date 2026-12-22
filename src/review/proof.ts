@@ -185,7 +185,7 @@ async function artCard({ n, project: { config }, target, meta, item }: Numbered)
   };
 }
 
-/** A texture on its own and repeated, or a tileset on a sample map and its tiles. The repeats show what one tile hides. */
+/** A texture on its own and repeated, or a tileset on a sample map with its tiles. Joins and repeated details show only when the tile repeats. */
 async function tilesCard({ n, project: { config }, target, meta, item }: Numbered): Promise<Card> {
   const files = (stage: 'final' | 'approved') => item.assets.map((name) => (stage === 'final' ? stagePath(config, target.target, 'final', name) : approvedPath(config, target.target, 'final', name)));
   const png = async (raster: Parameters<typeof toSharp>[0]) => toSharp(raster).png().toBuffer();

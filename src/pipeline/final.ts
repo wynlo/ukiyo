@@ -377,20 +377,28 @@ export function createFinalSteps(core: Core, lights: LightsSteps, split: SplitSt
     protectApproved(config, target);
     const meta = readMeta(config, target);
     const outputs = assetNames(target);
-    const shas = () => filesSha(outputs.map((n) => stagePath(config, target.target, 'final', n)));
-    const before = shas();
+    const finalOf = (name: string) => stagePath(config, target.target, 'final', name);
+    const dir = path.join(targetDir(config, target.target), '.tmp');
+    const madeOf = (name: string) => path.join(dir, `${name}.png`);
     emit({ type: 'start', step: 'final', target: target.target });
     try {
-      const summary = await tiles.finalizeTileset(target, meta);
       const builtOn = filesSha(tiles.sourceFiles(target));
-      const changed = shas() !== before;
+      const summary = await tiles.finalizeTileset(target, meta, dir);
+      const changed = outputs.some((n) => fileSha(madeOf(n)) !== fileSha(finalOf(n)));
       for (const n of outputs) meta.assets[n] = { ...meta.assets[n]!, builtOn, ...(changed ? { status: 'pending' as const, reviewedAt: undefined } : {}) };
       meta.finalScale = scaleFor(target);
+      // The status changes before the files: an interrupted run must not leave new tiles with an old approval.
       writeMeta(config, meta);
+      if (changed) {
+        fs.mkdirSync(path.dirname(finalOf(outputs[0]!)), { recursive: true });
+        for (const n of outputs) fs.renameSync(madeOf(n), finalOf(n));
+      }
       emit({ type: 'done', step: 'final', target: target.target, message: `${summary}${changed ? '' : ', unchanged'}` });
       await gateTarget(target);
     } catch (error) {
       emit({ type: 'error', step: 'final', target: target.target, message: error instanceof Error ? error.message : String(error) });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
     }
   };
 

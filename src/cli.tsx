@@ -7,7 +7,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { CONFIG_FILE, defaultConfig, findConfigPath, findNestedConfigs, loadConfig, writeConfig, type ResolvedConfig } from './config.js';
 import { runDoctor } from './doctor.js';
-import { assetNames, exampleManifest, isDerived, isTileArt, loadManifest, splitRef, writeManifest, type Manifest } from './manifest.js';
+import { assetNames, exampleManifest, isDerived, loadManifest, splitRef, writeManifest, type Manifest } from './manifest.js';
 import { createPipeline, type Emit, type Pipeline, type PipelineOptions } from './pipeline.js';
 import { createReferenceResolver, describePlan, type ReferenceRequest } from './references.js';
 import { rawPath, readMeta, stagePath, type ReviewStatus } from './meta.js';
@@ -213,7 +213,7 @@ withRefFlags(
     }
     console.log(text);
     const lines = describePlan(plan);
-    console.log(`\n---\nIMAGES TO ATTACH, IN THIS ORDER${isDerived(target) ? ' (for image 1, `ukiyo gen` sends the base on the background, in the marker colour for a layer or an add; for a puppet limb, the body in the marker colour and then the character)' : isTileArt(target) && target.compose === 'tileset' && target.edge ? ' (image 1 is the map of the tiles, which `ukiyo gen` writes)' : ''}:`);
+    console.log(`\n---\nIMAGES TO ATTACH, IN THIS ORDER${isDerived(target) ? ' (for image 1, `ukiyo gen` sends the base on the background, in the marker colour for a layer or an add; for a puppet limb, the body in the marker colour and then the character)' : target.compose === 'tileset' && target.edge ? ' (image 1 is the map of the tiles, which `ukiyo gen` writes)' : ''}:`);
     console.log(lines.length ? lines.join('\n') : '(none)');
     if (size) console.log(`\nSIZE: ${sizeLine(size)}`);
     if (opts.copy) {

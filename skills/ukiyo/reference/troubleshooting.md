@@ -131,7 +131,8 @@ Open `registered/joints.png` first.
 Run `ukiyo proof <texture>` and look at the 3x3 repeat.
 
 - A line or a cut shape: set `"repair": true` and run `ukiyo gen <texture>`,
-  then `ukiyo final <texture>`. This uses one image.
+  then `ukiyo final <texture>`. This uses one image. A repair fits one image and
+  one `flatten` value. After a change of either, `final` ignores it and warns.
 - A light or dark spot in every repeat: raise `flatten` towards 1, then run
   `ukiyo final --force <texture>`.
 - One detail that shows in every repeat: generate the texture again, and name

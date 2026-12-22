@@ -130,6 +130,46 @@ export function applyEdge(map: Raster, edit: Raster, shape: Shape): { raster: Ra
 /** How far into a tile `alignEdges` moves px, in tiles. Under 0.5, so it does not reach the opposite border. */
 const REACH = 0.45;
 
+/** The materials must differ by this many times their own colour variation. Under it, the place of a border cannot be measured. */
+const CONTRAST = 2;
+
+/**
+ * Compares the two materials of a map, measured in the full and the empty tile.
+ * `share`: 0 for a px in the average colour of the lower material, 1 for the
+ * upper one. `contrast`: the difference between the two averages, against the
+ * variation inside the materials.
+ */
+export function compareMaterials(image: Raster): { share: (x: number, y: number) => number; contrast: number } {
+  const size = image.width;
+  const T = size / 4;
+  const px = (x: number, y: number): number[] => {
+    const i = (((y + size) % size) * size + ((x + size) % size)) * 4;
+    const a = image.data[i + 3]!;
+    return [(image.data[i]! * a) / 255, (image.data[i + 1]! * a) / 255, (image.data[i + 2]! * a) / 255, a];
+  };
+  const [from, to] = [Math.floor(T * 0.25), Math.ceil(T * 0.75)];
+  const count = (to - from) ** 2;
+  /** Runs `visit` on the middle of the tile with this mask. */
+  const middleOf = (mask: number, visit: (x: number, y: number) => void): void => {
+    const place = Array.from({ length: 16 }, (_, i) => i).find((i) => maskAt(i % 4, Math.floor(i / 4)) === mask)!;
+    for (let y = from; y < to; y += 1) for (let x = from; x < to; x += 1) visit((place % 4) * T + x, Math.floor(place / 4) * T + y);
+  };
+  const [lower, upper] = [0, 15].map((mask) => {
+    const sum = [0, 0, 0, 0];
+    middleOf(mask, (x, y) => px(x, y).forEach((v, c) => (sum[c]! += v)));
+    return sum.map((v) => v / count);
+  }) as [number[], number[]];
+  const axis = upper.map((v, c) => v - lower[c]!);
+  const length = Math.max(1, axis.reduce((sum, v) => sum + v * v, 0));
+  const share = (x: number, y: number): number => px(x, y).reduce((sum, v, c) => sum + (v - lower[c]!) * axis[c]!, 0) / length;
+  const spreads = [0, 15].map((mask) => {
+    let sum = 0;
+    middleOf(mask, (x, y) => (sum += (share(x, y) - (mask ? 1 : 0)) ** 2));
+    return Math.sqrt(sum / count);
+  });
+  return { share, contrast: 1 / Math.max(1e-6, ...spreads) };
+}
+
 /**
  * Where the border between the materials crosses each tile edge, in px from
  * the corner, or null for an edge with one material. Index: `[upright ? 0 : 1][line][lane]`,
@@ -137,29 +177,9 @@ const REACH = 0.45;
  * edge is not like the others. The tile below it is measured instead.
  */
 export function crossings(image: Raster, odd: (mask: number) => boolean = () => false): ([number, number] | null)[][][] {
-  const size = image.width;
-  const T = size / 4;
+  const T = image.width / 4;
   const solid = Math.max(1, Math.floor(T / 32));
-  const px = (x: number, y: number): number[] => {
-    const i = (((y + size) % size) * size + ((x + size) % size)) * 4;
-    const a = image.data[i + 3]!;
-    return [(image.data[i]! * a) / 255, (image.data[i + 1]! * a) / 255, (image.data[i + 2]! * a) / 255, a];
-  };
-  // The average of each material, from the full and the empty tile.
-  const means = [0, 15].map((mask) => {
-    const sum = [0, 0, 0, 0];
-    for (let row = 0; row < 4; row += 1)
-      for (let column = 0; column < 4; column += 1) {
-        if (maskAt(column, row) !== mask) continue;
-        for (let y = Math.floor(T * 0.25); y < T * 0.75; y += 1) for (let x = Math.floor(T * 0.25); x < T * 0.75; x += 1) for (const [c, v] of px(column * T + x, row * T + y).entries()) sum[c]! += v;
-      }
-    const count = (Math.ceil(T * 0.75) - Math.floor(T * 0.25)) ** 2;
-    return sum.map((v) => v / count);
-  });
-  const axis = means[1]!.map((v, c) => v - means[0]![c]!);
-  const length = axis.reduce((sum, v) => sum + v * v, 0);
-  /** 0 is the colour of the lower material, 1 the upper one. */
-  const share = (color: number[]): number => Math.min(1, Math.max(0, color.reduce((sum, v, c) => sum + (v - means[0]![c]!) * axis[c]!, 0) / Math.max(1, length)));
+  const { share } = compareMaterials(image);
   return [true, false].map((upright) =>
     [0, 1, 2, 3].map((line) =>
       [0, 1, 2, 3].map((lane) => {
@@ -170,7 +190,7 @@ export function crossings(image: Raster, odd: (mask: number) => boolean = () => 
           for (let across = from; across < from + solid; across += 1)
             for (let along = 0; along < T; along += 1) {
               const [p, q] = [line * T + across, lane * T + along];
-              const upper = share(upright ? px(p, q) : px(q, p));
+              const upper = Math.min(1, Math.max(0, upright ? share(p, q) : share(q, p)));
               sum += a ? upper : 1 - upper;
             }
           return sum / solid;
@@ -186,9 +206,10 @@ export function crossings(image: Raster, odd: (mask: number) => boolean = () => 
  * The model draws the border a few px beside its place, and not equally far
  * on every tile edge. A locked edge would then show a step. This moves the px
  * near each edge along it, so the border crosses all edges of one kind at the
- * same point.
+ * same point. Materials with little contrast are left as they are.
  */
 export function alignEdges(edit: Raster, odd?: (mask: number) => boolean): Raster {
+  if (compareMaterials(edit).contrast < CONTRAST) return edit;
   const size = edit.width;
   const T = size / 4;
   const limit = T * 0.15;

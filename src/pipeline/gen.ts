@@ -327,22 +327,22 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
   /** The repair edit of a texture: its joins, drawn again. Written to `frames/repair.png`. Returns true when a rate limit stopped it. */
   const genRepair = async (target: TextureTarget, force: boolean): Promise<boolean> => {
     if (!target.repair || !fs.existsSync(tiles.textureSource(target))) return false;
-    if (tiles.repaired(target) && !force) {
+    const input = await tiles.writeRepairInput(target);
+    if (input.drawn && !force) {
       emit({ type: 'skip', step: 'gen', target: target.target, message: 'frames/repair.png exists' });
       return false;
     }
     if (provider.name === 'manual') {
-      const input = await tiles.writeRepairInput(target);
-      emit({ type: 'skip', step: 'gen', target: target.target, message: `manual provider: edit ${path.relative(config.root, input)} with the "repair" prompt, then \`ukiyo import <file> --target ${target.target} --asset repair\`` });
+      emit({ type: 'skip', step: 'gen', target: target.target, message: `manual provider: edit ${path.relative(config.root, input.file)} with the "repair" prompt, then \`ukiyo import <file> --target ${target.target} --asset repair\`` });
       return false;
     }
     const drawn = await drawEdit(target, {
       id: 'repair',
       label: 'repair of the joins',
       prompt: () => composeRepairPrompt(config, target),
-      input: () => tiles.writeRepairInput(target),
+      input: () => input.file,
       record: (m, references) => {
-        m.repairOf = fileSha(tiles.textureSource(target)) ?? undefined;
+        m.repairOf = input.sha;
         m.assets[target.target] = redrawn(m, target.target, references);
         m.gate = undefined;
       },
@@ -360,6 +360,8 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
       emit({ type: 'skip', step: 'gen', target: target.target, message: 'frames/edge.png exists' });
       return false;
     }
+    // Hashed before the call: a texture can change while it runs.
+    const sources = filesSha(tiles.sourceFiles(target));
     try {
       for (const name of tileSources(target)) {
         const status = readMeta(config, byName.get(name)!).assets[name]?.status;
@@ -385,7 +387,7 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
       prompt: () => composeEdgePrompt(config, target),
       input: () => rawPath(config, target.target),
       record: (m, references) => {
-        m.drawnFrom = filesSha(tiles.sourceFiles(target));
+        m.drawnFrom = sources;
         for (const name of assetNames(target)) m.assets[name] = redrawn(m, name, []);
         m.references = references;
         m.gate = undefined;
@@ -524,7 +526,7 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
       const meta = readMeta(config, target);
       meta.prompt ??= composePrompt(config, target);
       if (target.compose === 'tileset') meta.drawnFrom = filesSha(tiles.sourceFiles(target));
-      else if (target.compose === 'texture') meta.repairOf = fileSha(tiles.textureSource(target)) ?? undefined;
+      else if (target.compose === 'texture') meta.repairOf = (await tiles.writeRepairInput(target)).sha;
       resetReview(meta);
       meta.generatedAt = new Date().toISOString();
       meta.provider = 'import';

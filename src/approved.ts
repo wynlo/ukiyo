@@ -50,6 +50,18 @@ function copyAtomic(from: string, to: string): void {
   fs.renameSync(tmp, to);
 }
 
+type SlotPath = typeof approvedPath;
+
+/** Copies the edit of a tileset (`frames/edge.png`, and its cut on a side view) from one slot to another. The tiles are made from it. */
+function copyEdge(config: ResolvedConfig, target: string, from: SlotPath, to: SlotPath): void {
+  // Frame before cut: `cut` treats a frame newer than its cut as new art.
+  for (const stage of ['frames', 'cut'] as const) {
+    const [source, copy] = [from(config, target, stage, 'edge'), to(config, target, stage, 'edge')];
+    if (fs.existsSync(source)) copyAtomic(source, copy);
+    else fs.rmSync(copy, { force: true });
+  }
+}
+
 /** The approved record of an asset, when its slot file is still there. */
 export function approvedOf(config: ResolvedConfig, target: string, asset: AssetMeta | undefined): ApprovedRecord | undefined {
   const record = asset?.approved;
@@ -82,6 +94,7 @@ export function snapshotApproved(config: ResolvedConfig, target: Target, meta: T
     else fs.rmSync(to, { force: true });
   }
   copyAtomic(final, approvedPath(config, target.target, 'final', name));
+  if (target.compose === 'tileset') copyEdge(config, target.target, candidatePath, approvedPath);
   asset.approved = {
     sha256: sha,
     at: new Date().toISOString(),
@@ -97,6 +110,7 @@ export function snapshotApproved(config: ResolvedConfig, target: Target, meta: T
     ...(asset.lights ? { lights: asset.lights } : {}),
     ...(asset.builtOn ? { builtOn: asset.builtOn } : {}),
     ...(asset.builtBody ? { builtBody: asset.builtBody } : {}),
+    ...(target.compose === 'tileset' && meta.drawnFrom ? { drawnFrom: meta.drawnFrom } : {}),
   };
   return true;
 }
@@ -142,7 +156,7 @@ export function restoreApproved(config: ResolvedConfig, target: Target, meta: Ta
     if (fs.existsSync(from)) copyAtomic(from, candidatePath(config, target.target, stage, name));
   }
   const why = asset.note ? `; candidate rejected: ${asset.note}` : '; candidate rejected';
-  const { sha256: _sha, at: _at, scale: _scale, ...fields } = record;
+  const { sha256: _sha, at: _at, scale: _scale, drawnFrom: _drawnFrom, ...fields } = record;
   // The cut is the approved one now. `raw.png` can still hold the rejected art, so `cut` must not take it as new.
   const frame = candidatePath(config, target.target, 'frames', name);
   const cutFrom = fileSha(fs.existsSync(frame) ? frame : rawPath(config, target.target)) ?? undefined;
@@ -171,8 +185,12 @@ export function settleRejected(config: ResolvedConfig, target: Target): string[]
   const meta = readMeta(config, target);
   const restored = assetNames(target).filter((name) => meta.assets[name]?.status === 'rejected' && restoreApproved(config, target, meta, name));
   if (restored.length === 0) return restored;
-  // Some tiles are the same in every version of a tileset. They are the approved art already, so they were not restored above.
   if (target.compose === 'tileset') {
+    // `final` always makes the tiles again, so the edit they are made from goes back too.
+    copyEdge(config, target.target, candidatePath, rejectedPath);
+    copyEdge(config, target.target, approvedPath, candidatePath);
+    meta.drawnFrom = meta.assets[restored[0]!]!.approved!.drawnFrom;
+    // Some tiles are the same in every version. They are the approved art already, so they were not restored above.
     for (const name of assetNames(target)) {
       const asset = meta.assets[name]!;
       if (asset.status === 'rejected' && asset.approved && fileSha(stagePath(config, target.target, 'final', name)) === asset.approved.sha256) meta.assets[name] = { ...asset, status: 'approved', reviewedAt: asset.approved.at };

@@ -120,6 +120,8 @@ export type ApprovedRecord = {
   /** Split targets: the hash of the base final the approved output was cut from. */
   builtOn?: string;
   builtBody?: string;
+  /** Tilesets: `TargetMeta.drawnFrom` of the approved edge. */
+  drawnFrom?: string;
 };
 
 /**
@@ -248,7 +250,7 @@ export type TargetMeta = {
   marker?: string;
   /** Puppet targets: the hash of the base cut the body was drawn from. Tilesets: the hash over the sources of the edited map. */
   drawnFrom?: string;
-  /** Textures: the hash of the image whose joins `frames/repair.png` repairs. */
+  /** Textures: the hash of the px of `repair-input.png`, the image that `frames/repair.png` is an edit of. */
   repairOf?: string;
   /** Split targets: the review of the part plan (pieces, joints, motion). A rejected plan does not pack. */
   plan?: { status: ReviewStatus; note?: string; reviewedAt?: string };
