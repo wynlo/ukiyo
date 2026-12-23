@@ -185,7 +185,7 @@ Run `ukiyo proof <texture>` and look at the 3x3 repeat.
 ## Tileset: the edit moved the borders
 
 `final` warns when the edit changed the map away from its borders. Look at
-`raw.png` (the map that was sent) and `frames/edge.png` (the edit). Run
+`raw.png` (the map that was sent, with a margin of half a tile) and `frames/edge.png` (the edit). Run
 `ukiyo gen --force <tileset>` for a new edit. Describe a narrower change in
 `edge` when it happens again.
 

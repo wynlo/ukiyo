@@ -7,7 +7,7 @@ import { rawPath, readMeta, stagePath, targetDir, type FailedCheck, type TargetM
 import { readRaster, toSharp, writePng, type Raster } from '../ops/raster.js';
 import { applyRepair, makeSeamless, repairInput, resizeWrapped, SEAM_LIMIT, STEP_LIMIT, REPAIR_LIMIT } from '../ops/texture.js';
 import { applyFrontEdge, drawFaceTiles, drawFrontMap, faceAtFoot, faceNames, frontMapRegions } from '../ops/front.js';
-import { alignEdges, applyEdge, BLOCK, cutTiles, drawMap, lockEdges, TILE_NAMES, tileName, toIso } from '../ops/tileset.js';
+import { alignEdges, applyEdge, BLOCK, cutTiles, drawMap, lockEdges, padMap, TILE_NAMES, tileName, toIso } from '../ops/tileset.js';
 import { fileSha } from '../approved.js';
 import type { Core } from './core.js';
 import type { CutSteps } from './cut.js';
@@ -16,6 +16,8 @@ export type TileSteps = ReturnType<typeof createTileSteps>;
 
 /** The px of one tile on the map the model edits. The map is 4 tiles wide. */
 const EDIT_TILE = 256;
+/** The repeat of the map around the picture the model edits, in tiles on each side. It is cropped from the edit. */
+const EDIT_MARGIN = 0.5;
 /** The mean difference of an edit outside the border band, 0 to 255 per channel, over which it is reported. */
 const DRIFT_LIMIT = 30;
 
@@ -109,7 +111,7 @@ export function createTileSteps(core: Core, cut: CutSteps) {
     }
   };
 
-  /** The map of a tileset as the model gets it, with the textures at the px of the edit. Written to `raw.png`. */
+  /** The map of a tileset as the model gets it, with a margin and the textures at the px of the edit. Written to `raw.png`. */
   const writeEdgeInput = async (target: TilesetTarget): Promise<string> => {
     requireSources(target);
     const at = async (ref: string): Promise<Raster> => {
@@ -121,8 +123,25 @@ export function createTileSteps(core: Core, cut: CutSteps) {
     const map = target.view === 'front' ? drawFrontMap({ upper, lower: await at(target.lower!), face: await at(target.face!) }, target.height, target.shape) : drawMap(upper, target.lower ? await at(target.lower) : null, target.shape);
     const file = rawPath(config, target.target);
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    await toSharp(map).flatten({ background: backgroundFor(target) }).png().toFile(file);
+    await toSharp(padMap(map, EDIT_TILE * EDIT_MARGIN)).flatten({ background: backgroundFor(target) }).png().toFile(file);
     return file;
+  };
+
+  /**
+   * Crops the margin from an edit of `raw.png`, so `frames/edge.png` holds the
+   * 4x4 map only. A `raw.png` from an older version has no margin.
+   */
+  const cropEdge = async (target: TilesetTarget, file: string): Promise<Buffer> => {
+    const input = rawPath(config, target.target);
+    const tilesWide = 4 + EDIT_MARGIN * 2;
+    if (!fs.existsSync(input) || (await sharp(input).metadata()).width !== EDIT_TILE * tilesWide) return fs.readFileSync(file);
+    const { width } = await sharp(file).metadata();
+    // Whole px for the margin and for the map.
+    const margin = Math.max(1, Math.floor((width * EDIT_MARGIN) / tilesWide));
+    const map = (margin * 4) / EDIT_MARGIN;
+    const size = map + margin * 2;
+    const whole = await sharp(file).resize(size, size, { fit: 'fill' }).png().toBuffer();
+    return sharp(whole).extract({ left: margin, top: margin, width: map, height: map }).png().toBuffer();
   };
 
   /** The edit of the map at the px of the finals. On a side view its background is removed. */
@@ -197,5 +216,5 @@ export function createTileSteps(core: Core, cut: CutSteps) {
     return `${tiles.length} tiles, ${width}x${height} px`;
   };
 
-  return { textureSource, writeRepairInput, finalizeTexture, sourceFiles, writeEdgeInput, finalizeTileset };
+  return { textureSource, writeRepairInput, finalizeTexture, sourceFiles, writeEdgeInput, cropEdge, finalizeTileset };
 }

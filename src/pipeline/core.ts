@@ -175,7 +175,7 @@ export function createCore(config: ResolvedConfig, manifest: Manifest, emit: Emi
     return error instanceof RateLimitError ? `${message} Stopped this step. Run it again after the reset, or add it to the queue with \`ukiyo queue add\`.` : message;
   };
 
-  const copyIn = async (from: string, to: string) => {
+  const copyIn = async (from: string | Buffer, to: string) => {
     fs.mkdirSync(path.dirname(to), { recursive: true });
     await sharp(from).png().toFile(to);
   };

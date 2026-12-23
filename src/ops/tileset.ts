@@ -83,6 +83,19 @@ export function drawMap(upper: Raster, lower: Raster | null, shape: Shape): Rast
   return out;
 }
 
+/** The map with `margin` px of its own repeat on each side, so the model sees how it continues. */
+export function padMap(map: Raster, margin: number): Raster {
+  const { width, height } = map;
+  const out = emptyRaster(width + margin * 2, height + margin * 2);
+  for (let y = 0; y < out.height; y += 1) {
+    for (let x = 0; x < out.width; x += 1) {
+      const i = (((y - margin + height) % height) * width + ((x - margin + width) % width)) * 4;
+      map.data.copy(out.data, (y * out.width + x) * 4, i, i + 4);
+    }
+  }
+  return out;
+}
+
 /** The edit counts fully up to this distance from the boundary, in tiles, and not at all from `FAR`. */
 const NEAR = 0.2;
 /** Under 0.375, so the corners of a tile are always plain texture (see `LOCK`). */
@@ -127,8 +140,9 @@ export function applyEdge(map: Raster, edit: Raster, shape: Shape): { raster: Ra
   return { raster, drift: drift / Math.max(1, seen[0]! + seen[1]!) };
 }
 
-/** How far into a tile `alignEdges` moves px, in tiles. Under 0.5, so it does not reach the opposite border. */
-const REACH = 0.45;
+/** A border that ends in a tile turns at its middle. Its move holds up to `HOLD`, in tiles, and is gone at `GONE`. */
+const HOLD = 0.62;
+const GONE = 0.95;
 /** The largest move of `alignEdges`, in tiles. */
 const MOST = 0.15;
 /** A border is moved only when that lowers its difference from the others to this share. */
@@ -203,9 +217,9 @@ export function edgeShifts(image: Raster, odd: (mask: number) => boolean = () =>
 
 /**
  * The model draws the border a few px beside its place, and not equally far
- * on every tile edge. A locked edge would then show a step. This moves the px
- * near each edge along it, so the border crosses all edges of one kind at the
- * same point.
+ * on every tile edge. A locked edge would then show a step. This moves each
+ * border along its whole length in a tile, so it crosses all edges of one kind
+ * at the same point and does not bend on the way.
  */
 export function alignEdges(edit: Raster, odd?: (mask: number) => boolean): Raster {
   const moves = edgeShifts(edit, odd);
@@ -213,15 +227,29 @@ export function alignEdges(edit: Raster, odd?: (mask: number) => boolean): Raste
   const size = edit.width;
   const T = size / 4;
   const solid = Math.max(1, Math.floor(T / 32));
-  const near = (away: number): number => 1 - smoothstep(solid, T * REACH, away);
+  /**
+   * The move of a border `along` px into a tile, from its moves at the two
+   * opposite tile edges. A border that crosses both goes from one move to the
+   * other, so equal moves keep it straight.
+   */
+  const moveAt = (start: number | undefined, end: number | undefined, along: number, diagonal: boolean): number => {
+    if (start !== undefined && end !== undefined) {
+      const t = diagonal ? smoothstep(T * (1 - HOLD), T * HOLD, along) : smoothstep(solid, T - solid, along);
+      return start * (1 - t) + end * t;
+    }
+    if (start !== undefined) return start * (1 - smoothstep(T * HOLD, T * GONE, along));
+    if (end !== undefined) return end * (1 - smoothstep(T * HOLD, T * GONE, T - along));
+    return 0;
+  };
   const out = emptyRaster(size, size);
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
       const [column, row] = [Math.floor(x / T), Math.floor(y / T)];
       const [u, v] = [(x % T) + 0.5, (y % T) + 0.5];
       const [upright, level] = moves as [typeof moves[0], typeof moves[0]];
-      const dy = (upright[column]![row]?.[1] ?? 0) * near(u) + (upright[(column + 1) % 4]![row]?.[0] ?? 0) * near(T - u);
-      const dx = (level[row]![column]?.[1] ?? 0) * near(v) + (level[(row + 1) % 4]![column]?.[0] ?? 0) * near(T - v);
+      const diagonal = [6, 9].includes(maskAt(column, row));
+      const dy = moveAt(upright[column]![row]?.[1], upright[(column + 1) % 4]![row]?.[0], u, diagonal);
+      const dx = moveAt(level[row]![column]?.[1], level[(row + 1) % 4]![column]?.[0], v, diagonal);
       const [sx, sy] = [Math.min(size - 1, Math.max(0, x + dx)), Math.min(size - 1, Math.max(0, y + dy))];
       const [x0, y0] = [Math.floor(sx), Math.floor(sy)];
       const [fx, fy] = [sx - x0, sy - y0];

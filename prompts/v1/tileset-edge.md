@@ -8,6 +8,8 @@ A top surface has {{background}} directly above it. An underside has {{backgroun
 {{/if}}
 {{#if front}}
 The image is a game map seen from the front and a little from above. It shows raised areas on lower ground. Each raised area has a flat top. Directly below each lower border of the top is its front face: an upright strip that faces the camera and stands on the ground. The sides and the back of a raised area have no face.
+
+The lower border of a flat top is the line where the top meets its front face. It is a border like the others and gets the same change, on every raised area. The foot and the sides of a face are not borders of the top.
 {{/if}}
 {{#if flat}}
 The image is a map seen straight from above. Two ground materials meet along curved borders.

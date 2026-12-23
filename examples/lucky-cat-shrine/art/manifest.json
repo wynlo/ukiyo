@@ -6559,7 +6559,7 @@
     "face": "plaster-wall/plaster-wall",
     "lower": "stone-paving/stone-paving",
     "height": 1.5,
-    "edge": "a thick rounded tomato red wooden beam that runs along the whole border of the wooden top"
+    "edge": "a thick rounded tomato red wooden beam that runs along the whole border of the wooden top, also along its front between the wood and the plaster wall. The plaster wall has no beam at its foot"
   },
   {
     "target": "lantern-flame",

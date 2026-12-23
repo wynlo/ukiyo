@@ -26,7 +26,7 @@ import { readMeta, stagePath } from '../src/meta.js';
 import { parseHex, readRaster, type Raster } from '../src/ops/raster.js';
 import { edgeStep, emptyRaster, makeSeamless, SEAM_LIMIT } from '../src/ops/texture.js';
 import { faceNames, faceRows, FRONT, frontRegions } from '../src/ops/front.js';
-import { alignEdges, bleedIso, cutTiles, drawMap, edgeShifts, inside, isoRegions, lockEdges, maskAt, TILE_NAMES } from '../src/ops/tileset.js';
+import { alignEdges, bleedIso, crop, cutTiles, drawMap, edgeShifts, inside, isoRegions, lockEdges, maskAt, padMap, TILE_NAMES } from '../src/ops/tileset.js';
 import { EXTRUDE } from '../src/ops/tilesheet.js';
 import { createPipeline, type PipelineEvent } from '../src/pipeline.js';
 import type { ImageProvider } from '../src/providers/types.js';
@@ -230,6 +230,28 @@ const spread = (image: Raster): number =>
   }));
 assert.ok(spread(moved) > 8, `the moved borders do not meet (${spread(moved)})`);
 assert.ok(spread(alignEdges(moved)) < 2, `the borders meet after the alignment (${spread(alignEdges(moved))})`);
+// A straight border that is drawn beside its place moves as a whole: it does not bend inside a tile.
+const beside = drawMap(flat(95, 158, 74), flat(214, 178, 120), 'square');
+const place = [0, 1, 2, 3].flatMap((row) => [0, 1, 2, 3].map((column) => [column, row] as const)).find(([column, row]) => maskAt(column, row) === 5)!;
+const borderAt = (image: Raster, y: number): number => {
+  const row = place[1] * 128 + y;
+  return Array.from({ length: 128 }, (_, x) => x).find((x) => image.data[(row * 512 + place[0] * 128 + x) * 4]! > 150)!;
+};
+for (let y = 0; y < 128; y += 1) for (let x = 64; x < 72; x += 1) beside.data.set([95, 158, 74], ((place[1] * 128 + y) * 512 + place[0] * 128 + x) * 4);
+const aligned = alignEdges(beside);
+const lined = Array.from({ length: 128 }, (_, y) => borderAt(aligned, y));
+assert.ok(borderAt(beside, 64) === 72 && Math.max(...lined) - Math.min(...lined) <= 1 && Math.abs(lined[64]! - 64) <= 1, `a straight border stays straight after the alignment (${Math.min(...lined)} to ${Math.max(...lined)})`);
+
+// The map the model edits has a margin of its own repeat, and `gen` crops it from the edit.
+const plainMap = drawMap(flat(95, 158, 74), flat(214, 178, 120), 'square');
+const padded = padMap(plainMap, 64);
+assert.deepEqual(crop(padded, 64, 64, 512, 512).data, plainMap.data, 'the margin is outside the map');
+assert.deepEqual(crop(padded, 0, 64, 64, 512).data, crop(padded, 512, 64, 64, 512).data, 'the left margin repeats the right side');
+for (const stage of ['raw.png', 'frames/edge.png']) {
+  const { width } = await sharp(path.join(config.outDir, 'grass-path', stage)).metadata();
+  assert.equal(width, stage === 'raw.png' ? 1280 : 1024, `${stage}: the margin is in the input only`);
+}
+
 // A line in a third colour on a straight border does not count as a move.
 const kerb = drawMap(flat(95, 158, 74), flat(214, 178, 120), 'square');
 for (let p = 0; p < 512 * 512; p += 1) {

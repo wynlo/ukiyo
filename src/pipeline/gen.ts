@@ -78,6 +78,8 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
     /** The `<target>/<asset>` the input image was made from. None for an image of the target itself. */
     inputId?: string;
     character?: string;
+    /** Changes the returned image before it is saved. */
+    finish?: (file: string) => Promise<Buffer>;
     /** Changes the meta for the new image, before it is written. */
     record: (meta: TargetMeta, references: ReferenceRecord[]) => void;
   };
@@ -90,6 +92,7 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
       const call = await withReferences(target, job.prompt(), { input: { file: input, id: job.inputId }, exclude: job.inputId ? [job.inputId] : [], character: job.character });
       const result = await withRetry('gen', target.target, () => provider.edit(call.prompt, input, { size: defaultSize(target), refs: call.refs, log: (line) => emit({ type: 'log', message: line }) }));
       if (!result.file) throw new Error('provider returned no file');
+      const image = job.finish ? await job.finish(result.file) : result.file;
       // The meta is written before the image: a run that stops between the two leaves old art that is pending, not new art with an old review.
       const meta = readMeta(config, target);
       job.record(meta, call.records);
@@ -97,7 +100,7 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
       meta.generatedAt = new Date().toISOString();
       meta.provider = provider.name;
       writeMeta(config, meta);
-      await copyIn(result.file, path.join(targetDir(config, target.target), 'frames', `${job.id}.png`));
+      await copyIn(image, path.join(targetDir(config, target.target), 'frames', `${job.id}.png`));
       emit({ type: 'done', step: 'gen', target: target.target, message: `frames/${job.id}.png` });
       return 'done';
     } catch (error) {
@@ -388,6 +391,7 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
       label: 'edge',
       prompt: () => composeEdgePrompt(config, target),
       input: () => rawPath(config, target.target),
+      finish: (file) => tiles.cropEdge(target, file),
       record: (m, references) => {
         m.drawnFrom = sources;
         for (const name of assetNames(target)) m.assets[name] = redrawn(m, name, []);
@@ -575,7 +579,7 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
     if (extra) {
       if (take && !fs.existsSync(rawPath(config, target.target))) throw new Error(`"${name}" has no first image yet; import it with no --asset first`);
       if (target.compose === 'texture' && !fs.existsSync(tiles.textureSource(target))) throw new Error(`"${name}" has no image to repair; import the texture first`);
-      await copyIn(path.resolve(file), path.join(targetDir(config, target.target), 'frames', `${extra}.png`));
+      await copyIn(target.compose === 'tileset' ? await tiles.cropEdge(target, path.resolve(file)) : path.resolve(file), path.join(targetDir(config, target.target), 'frames', `${extra}.png`));
       const meta = readMeta(config, target);
       meta.prompt ??= composePrompt(config, target);
       if (target.compose === 'tileset') meta.drawnFrom = filesSha(tiles.sourceFiles(target));
