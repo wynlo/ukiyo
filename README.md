@@ -26,6 +26,8 @@ It has two parts that use the same project files:
 These are `puppet` targets. ukiyo cut approved art into a body and limbs, set
 the joints and added the clips.
 
+![The Review view of the Ukiyo app, with a multipart shrine and its pieces](docs/app/review.png)
+
 **Contents:** [How it works](#how-it-works) · [Requirements](#requirements) ·
 [Installation](#installation) · [Usage](#usage) · [Desktop app](#desktop-app) ·
 [Review](#review) · [Examples](#examples) · [Animated art](#animated-art) ·
@@ -230,21 +232,61 @@ or [`react.md`](skills/ukiyo/reference/react.md).
 
 The app shows every project in one window. It lists the projects that you add
 in Setup and each project in which a `ukiyo` command ran
-(`~/.ukiyo/projects.json`).
+(`~/.ukiyo/projects.json`). The project menu and the sort menu in the title
+bar apply to all views.
 
-| View | Content |
-|---|---|
-| Queue | The entries and the state of the queue of each project. The title bar shows the reset time when the image limit is reached. Add, remove, retry and reorder entries. A click on a session title opens that Claude session. |
-| Review | The same items as `ukiyo proof`, for all projects. `A` approves, `R` rejects. A reject needs a note. "Copy prompt" gives the rejects of the pass as a prompt for the agent session. |
-| Targets | Every target with its state. The detail has the files, the size report and buttons for `gen`, `cut`, `final`, `pack` and `queue add`. |
-| Stage | One target in a Phaser scene: clips of multipart art, the frames of a strip or an effect, a tileset as a map, a texture as a plane. Space plays or pauses, the arrow keys step, and `+` and `-` zoom. Exports a PNG of the frame or a GIF of the clip. |
-| Jobs | The commands that the app started, with their output. |
+### Queue view
+
+![The Queue view with one queued generation](docs/app/queue.png)
+
+The entries and the state of the queue of each project. The title bar shows
+the reset time when the image limit is reached. You can add, remove, retry and
+reorder entries. A click on a session title opens that Claude session.
+
+### Review view
+
+![The Review view with the pieces of a multipart prop](docs/app/review.png)
+
+The same items as `ukiyo proof`, for all projects: art, tiles, multipart
+plans, lights and wind. Moving art plays, with buttons for the bounds, the
+joints, the pivot and the lights. A tileset shows as a map, and a click on a
+corner changes its material. `A` approves and `R` rejects. A reject needs a
+note. "Copy prompt" gives the rejects of the pass as a prompt for the agent
+session.
+
+### Targets view
+
+![The Targets view with the frames of an effect](docs/app/targets.png)
+
+Every target with its state: to review, to pack or done. The detail has the
+assets with their review status, the generated image, the size report and the
+next action. Its buttons run `gen`, `cut`, `final`, `pack` and `queue add`,
+open the target in the Stage, and restore the files from before the last
+`redo`. `⌘F` searches the targets.
+
+### Stage view
+
+![The Stage view with a flame effect](docs/app/stage.png)
+
+One target in a Phaser scene, at game scale: the clips of multipart art, the
+frames of a strip or an effect, a tileset as a map, a texture as a plane.
+Space plays or pauses, the arrow keys step, and `+` and `-` zoom. The toolbar
+shows the bounds, the pivot and an onion skin, sets the speed and the
+background, and exports a PNG of the frame or a GIF of the clip.
+
+### Jobs view
+
+The commands that the app started, with their output.
+
+### Menu bar item
+
+<img src="docs/app/panel.png" alt="The menu bar panel with the review count and the queue of each project" width="300">
 
 The menu bar item shows the count of items that wait for review, the reset
 time when the image limit is reached, the running entries and the entries that
 need attention. It stays when the window closes.
 
-Limits:
+### Limits
 
 - The app does not start the queue. A session runs `ukiyo queue run`.
 - The app cannot edit the manifest. Edit `art/manifest.json` in the project.
@@ -271,7 +313,7 @@ does not start a server. Each review has a number, and `approve`, `reject` and
 
 ## Examples
 
-Ten projects in [`examples/`](examples). All are lineless.
+Ten projects in [`examples/`](examples). `harbor-market` has outlines, and the others are lineless.
 
 | Example | Style |
 |---|---|
@@ -293,6 +335,8 @@ Ten projects in [`examples/`](examples). All are lineless.
 ![Zen Garden](docs/examples/zen-garden.png)
 
 ![Tea Yard](docs/examples/tea-yard.png)
+
+![Harbor Market](docs/examples/harbor-market.png)
 
 ![Starfall](docs/examples/starfall.png)
 
@@ -345,6 +389,25 @@ weapons together. The GIF shows Runeforge's five heroes and six glowing staffs.
 
 ukiyo draws the art of an effect and writes the other values as data in the
 atlas. A game applies the data at run time.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/examples/effect-flame.gif" alt="A candle flame that loops" height="180"></td>
+    <td align="center"><img src="docs/examples/effect-smoke.gif" alt="Pale incense smoke that loops" height="180"></td>
+    <td align="center"><img src="docs/examples/effect-water.gif" alt="Pond water with ripples on 3 x 3 tiles" height="180"></td>
+    <td align="center"><img src="docs/examples/effect-sea.gif" alt="Sea water with ripples on 3 x 3 tiles" height="180"></td>
+  </tr>
+  <tr>
+    <td align="center"><code>effect</code>, <code>add</code> blend</td>
+    <td align="center"><code>effect</code>, <code>alpha</code> blend</td>
+    <td align="center">Animated <code>texture</code></td>
+    <td align="center">Animated <code>texture</code></td>
+  </tr>
+</table>
+
+These are the GIFs that `ukiyo proof` writes for
+[`lucky-cat-shrine`](examples/lucky-cat-shrine) and
+[`harbor-market`](examples/harbor-market).
 
 | Effect | Set in | Output of `pack` |
 |---|---|---|
@@ -516,6 +579,11 @@ for `nw`. A strip can set one direction for each frame with `facings`:
 A character has no `footprint`. It keeps the anchor of its kind and stands on
 its feet at the bottom centre.
 
+<img src="docs/examples/iso-sailor.gif" alt="A sailor who walks to the south-east and to the north-east" width="120">
+
+The sailor of [`harbor-market`](examples/harbor-market) is one strip with
+`se` and `ne` frames.
+
 ### Rooms, walls and ground
 
 | Art | Target | Image |
@@ -540,78 +608,112 @@ are isometric projects. Every field is in
 
 ## Commands
 
-`-C <path>` before a command sets the `ukiyo.json` to use. `ukiyo <command>
---help` lists every option.
+`ukiyo <command> --help` lists the options of a command. `[targets]` is
+optional: with no target, the command takes every target of the manifest.
+
+Global options go before the command:
+
+| Option | Meaning |
+|---|---|
+| `-C, --config <path>` | The `ukiyo.json` to use. Default: the one in this folder or above it. |
+| `--events` | Write each pipeline event as one JSON line, in place of the progress view. |
+| `-V, --version` | Print the version. |
+
+`prompt`, `plan`, `size`, `proof`, `stale`, `status` and `queue status` take
+`--json` for output that a program reads.
 
 ### Project setup
 
-| Command | Description |
-|---|---|
-| `init` | Write `ukiyo.json`, a starter style file and manifest. `--view isometric` writes them for an isometric game. |
-| `doctor` | Check the setup. |
-| `style` | Validate the style file. |
-| `prompt <target>` | Print the prompt and its reference images. |
-| `prompts [eject]` | List or copy the prompt templates. |
-| `skill install [--project]` | Link the Claude Code skill into `~/.claude/skills`, or into `.claude/skills` with `--project`. |
-| `update [--check] [--no-app] [--force]` | Update an installation from source: pull, build the CLI and, on a Mac, reinstall the app. See [Update](#update). |
-| `app` | Open the installed desktop app (macOS). |
-| `bridge` | For the desktop app: requests as JSON lines on stdin, responses on stdout. |
+| Command | Description | Options |
+|---|---|---|
+| `ukiyo` | Open the dashboard. | |
+| `init` | Write `ukiyo.json`, a starter style file and a manifest. | `-n, --name <name>`. `--view front\|isometric`. `--force` overwrites files. |
+| `doctor` | Check sharp, the configuration, the manifest, the output folder, the queue, the provider and the skill. Exits 1 when a check fails. | |
+| `style` | Validate the style file and print it as JSON. | |
+| `prompt <target>` | Print the prompt and the reference images that a generation sends. | `--copy` copies the prompt. `--json`. The [reference options](#reference-options). |
+| `prompts` | List the versions of the prompt templates. | |
+| `prompts eject [dir]` | Copy the templates into the project, to edit them. | |
+| `skill install` | Link the Claude Code skill into `~/.claude/skills`. | `--project` links it into `.claude/skills` of this project. |
+| `update` | Update an installation from source. See [Update](#update). | `--check`. `--no-app`. `--force`. |
+| `app` | Open the installed desktop app (macOS). | |
+| `bridge` | For the desktop app: requests as JSON lines on stdin, responses and events on stdout. | |
 
 ### Generate
 
-| Command | Description |
-|---|---|
-| `gen [targets]` | Generate raw images. Refuses a target whose frames cannot reach `drawn` x 3 px from one image (`--allow-small` skips this). |
-| `import <file> --target <t>` | Bring in an image made elsewhere. |
-| `animate [targets]` | Redraw strip frames as edits of the first frame. |
-| `edit <target> <asset> "<text>"` | Change one asset. |
-| `plan [targets]` | Score sprites, write part plans for the complex ones, and propose the wind and light reviews. Needs `rig` in `ukiyo.json`. `--score` makes no part plans. `--dry` does not write the manifest. |
-| `size [targets] [--all]` | Estimate the px each frame gets from one image (`provider.limits`) and check it against `drawn` x 3. Exits 1 when a frame is too small. |
+| Command | Description | Options |
+|---|---|---|
+| `gen [targets]` | Generate the raw image of each target that has none. Refuses a target whose frames cannot reach `drawn` x 3 px from one image. | `--force` generates again. `--allow-small` skips the size check. The [reference options](#reference-options). |
+| `import <file>` | Use an image from another tool as the raw image of a target. | `--target <name>` (required). `--asset <name>`: a layer id, `take-2` of an effect, or `repair` for the repair edit of a texture. |
+| `animate [targets]` | Draw the frames of a strip again as edits of the first frame. | `--force` draws frames that exist. The reference options. |
+| `edit <target> <asset> "<text>"` | Change one cut asset with an instruction. | The reference options. |
+| `plan [targets]` | Score sprites, write part plans (`split` targets) for the complex ones, and propose the wind and light reviews. Needs `rig` in `ukiyo.json`. | `--score`: no labels and no plans. `--dry`: do not write the manifest. `--relabel`: ask the model again. `--label-all`: label every sprite. `--ignore-locks`, with `--dry`: plan locked targets too. `--json`. |
+| `size [targets]` | Estimate the px that each frame gets from one image, and compare it with `drawn` x 3. Exits 1 when a frame is too small. | `--all` lists targets with no `drawn` too. `--json`. |
 
-`gen`, `animate`, `edit`, `all`, `prompt` and `queue add` take the reference options: `--ref`
-adds an image, `--refs-only` replaces the list, `--no-refs` sends none,
-`--max-refs` sets the limit, and `--pending-refs` allows art that is not
-approved yet.
+#### Reference options
+
+`gen`, `animate`, `edit`, `all`, `prompt` and `queue add` take these options:
+
+| Option | Meaning |
+|---|---|
+| `--ref <ref>` | Add a reference image: `<target>/<asset>` or a file path. Repeat it, or separate the values with commas. |
+| `--refs-only <ref>` | Send only these reference images. |
+| `--no-refs` | Send no reference image. An edit still sends its input image. |
+| `--max-refs <n>` | The most reference images for each call. |
+| `--pending-refs` | Automatic references can use art that is not approved yet. |
 
 ### Queue commands
 
-| Command | Description |
-|---|---|
-| `queue add gen\|animate\|edit ...` | Add a generation to the queue. See [Queue](#queue). |
-| `queue [status]` | The state of the queue, the quota estimate and every entry. Exits 1 when an entry is failed, refused or stale. |
-| `queue run [--no-wait] [--dry]` | Do the queued entries in sequence. |
-| `queue remove\|retry <id\|target>` | Remove or retry entries. |
+| Command | Description | Options |
+|---|---|---|
+| `queue add gen <targets>` | Add `gen` for each target. See [Queue](#queue). | `--force`. `--priority <n>`: a higher number runs first. `--by <name>`: who adds it (default `UKIYO_BY`, else the OS user). `--session <id>`: the Claude session. The reference options. |
+| `queue add animate <targets>` | Add `animate` for each strip target. | The same options. |
+| `queue add edit <target> <asset> "<text>"` | Add `edit` for one cut asset. | The same options, without `--force`. |
+| `queue [status]` | The state of the queue, the quota estimate and every entry. Exits 1 when an entry is failed, refused or stale. | `--json`. |
+| `queue run` | Do the queued entries in sequence. Sleeps at the quota limit until the reset. | `--no-wait` exits at the limit. `--dry` prints the checks, the prompt and the references, and calls no provider. |
+| `queue remove [entries]` | Remove entries by id or target. | `--done` removes every finished entry. |
+| `queue retry <entries>` | Set failed entries back to queued. | |
 
 ### Process
 
-| Command | Description |
-|---|---|
-| `cut [targets]` | Cut out sprites and remove the background. |
-| `final [targets]` | Trim, align and resize. The longest side is at least `drawn` x 3 px when the target sets `drawn`. Fails a target whose source has too little detail for it. |
-| `motion [targets]` | Render `motion.gif` again: every clip of a puppet, rigged parts or a split, to confirm the motion. `final` writes it too. |
-| `sheet [targets]` | Contact sheet. |
-| `all [targets]` | `gen`, `cut`, `final` and `sheet`. Stops at review, or packs when all assets are approved. |
+| Command | Description | Options |
+|---|---|---|
+| `cut [targets]` | Find the sprites, cut them out and remove the background. | `--force` cuts again. |
+| `final [targets]` | Trim, align and resize. The longest side is at least `drawn` x 3 px when the target sets `drawn`. Fails a target whose source has too little detail. `crop` is an alias. | `--force`. `--no-gates` skips the [gates](#gates). |
+| `motion [targets]` | Render `motion.gif` again: every clip of a puppet, rigged parts or a split. `final` writes it too. | |
+| `sheet [targets]` | Write a contact sheet. | `--open` opens the first sheet. |
+| `all [targets]` | `gen`, `cut`, `final` and `sheet`. Stops at review, or packs when all assets are approved. | `--no-gates`. The reference options. |
 
 ### Review
 
-| Command | Description |
-|---|---|
-| `proof [targets]` | Draw the art that waits for review into numbered PNG boards and GIFs in `art/proofs/<id>/`, for this project and each `ukiyo.json` below it. `--group`, `--status` and `--only art,tiles,multipart,lights,wind` filter. `--limit` sets the most numbers (default 48). `--details` adds the generated image with its cut boxes and the references. `--packed` adds GIFs from the packed atlas. The last 10 proofs are kept. |
-| `approve <target> [assets]` | Approve assets. `--plan`, `--lights` and `--wind` approve the part plan, the light points, or the wind and light review instead. |
-| `approve --proof <id> <numbers>` | Approve numbers of a proof: `3`, `2-5`, `1,4` or `all`, with `--except <numbers>`. Nothing is recorded when one of them changed after the proof. `reject` and `reset` take the same numbers. |
-| `reject <target> [assets] --note <text>` | Reject assets with a note. Takes the same options as `approve`. |
-| `reset <target> [assets]` | Set a review back to pending. Takes the same options as `approve`. |
-| `status` | Status table. Exits 1 while an asset or a part plan is pending or rejected. Open light point and wind reviews, and approved finals that the atlas does not have yet, are listed only. |
+| Command | Description | Options |
+|---|---|---|
+| `proof [targets]` | Draw the art that waits for review into numbered PNG boards and GIFs in `art/proofs/<id>/`, for this project and each `ukiyo.json` below it. The last 10 proofs are kept. | `--group <group>`. `--status pending\|rejected\|approved\|all`. `--only art,tiles,multipart,lights,wind`. `--limit <n>`: the most numbers (default 48, 0 for no limit). `--details` adds the generated image with its cut boxes and the references. `--packed` adds GIFs from the packed atlas. `--no-nested` leaves out the projects below this one. `--json`. |
+| `approve [target] [assets]` | Approve assets of a target, or all of them when none are named. | `--plan`: the part plan of a split. `--lights`: the light points. `--wind [materials]`: the wind and light review; a value sets the wind materials, or `none`. `--light art\|none`: sets the light of that review. `--note <text>`. |
+| `approve --proof <id> <numbers>` | Approve numbers of a proof: `3`, `2-5`, `1,4` or `all`. Nothing is recorded when one of them changed after the proof. | `--except <numbers>`. |
+| `reject [target] [assets]` | Reject assets with a note. | The same options as `approve`. |
+| `reset [target] [assets]` | Set a review back to pending. | The same options as `approve`. |
+| `status` | The status table. Exits 1 while an asset or a part plan is pending or rejected. Open light and wind reviews, and approved finals that the atlas does not have yet, are listed only. | `--json`. |
 
 ### Pack and maintain
 
-| Command | Description |
+| Command | Description | Options |
+|---|---|---|
+| `pack [groups]` | Write the atlases, the texture and tileset files, the maps and `scene.json`. Refuses a frame under `drawn` x 3 px of its target. | `--allow-pending` includes art that is not approved, for a preview. `--allow-pending-plans`, with it: includes part plans that are not approved. `--allow-drop` removes frames that can no longer ship. |
+| `stale` | List shipped atlas frames whose final has another size: `final` ran and `pack` did not. Exits 1 when there is one. | `--newer` also lists frames whose final file is newer than the atlas. `--json`. |
+| `redo <target> [asset]` | Delete outputs so that they generate again. A backup is kept. | |
+| `restore <target>` | Put back the outputs that the last `redo` removed. | |
+| `prune` | List output files that the manifest no longer uses. `raw.png`, `frames/` and `meta.json` of a manifest target are never moved. | `--apply` moves them to `~/.cache/ukiyo/archive/<project>/<time>/` with an `archive.json` list. `--intermediates` also moves `sheet.*`, `plan-grid.png`, `motion.gif` and `registered/`. `--to <dir>` sets the archive folder. |
+
+### Environment variables
+
+| Variable | Purpose |
 |---|---|
-| `pack [groups]` | Write atlases. Refuses a frame under its target's `drawn` x 3 px. `--allow-pending` includes assets that are not approved yet, for a preview. `--allow-drop` removes frames that can no longer ship. |
-| `stale [--newer]` | List shipped atlas frames whose final has another size: `final` ran, `pack` did not. Exits 1 when there is one. |
-| `redo <target> [asset]` | Delete outputs so they regenerate. A backup is kept. |
-| `restore <target>` | Put back the outputs the last `redo` removed. |
-| `prune [--apply] [--intermediates] [--to <dir>]` | List output files the manifest no longer uses: target folders with no manifest entry, and cut, final or registered files that are not outputs. `--apply` moves them to `~/.cache/ukiyo/archive/<project>/<time>/` with an `archive.json` list. `--intermediates` also moves `sheet.*`, `plan-grid.png`, `motion.gif` and `registered/`. `raw.png`, `frames/` and `meta.json` of a manifest target are never moved. |
+| `OPENAI_API_KEY` | The key of the `openai` provider. |
+| `UKIYO_CACHE` | The folder of the rate limit state and the archive. Default `~/.cache/ukiyo`. |
+| `UKIYO_HOME` | The folder of the project list. Default `~/.ukiyo`. |
+| `UKIYO_BY` | The name that `queue add` records. |
+| `UKIYO_NO_REMEMBER` | `1`: a command does not add its project to the project list. |
+| `UKIYO_NO_REINSTALL` | `1` turns off the Stop hook that reinstalls the app in this repository. |
 
 ## Project layout
 
@@ -804,6 +906,12 @@ npm --prefix app run typecheck
 npm --prefix app run reinstall   # builds the app and replaces /Applications/Ukiyo.app
 npm run app:dist                 # app/release/Ukiyo-<version>-arm64.dmg
 ```
+
+`UKIYO_SHOT=<file.png>` starts the app, writes a picture of the window and
+exits. `UKIYO_SHOT_JS` runs a script in the page first, `UKIYO_SHOT_WAIT` sets
+the delay in ms, and `UKIYO_SHOT_PANEL=1` takes the menu bar panel. The
+pictures in `docs/app/` come from it, with `UKIYO_HOME` set to a folder that
+lists the examples only.
 
 The app talks to `ukiyo bridge`: one JSON line for each request on stdin and
 for each response on stdout. The bridge opens no network port.
