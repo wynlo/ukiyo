@@ -3,7 +3,7 @@
     "target": "catkoi-side",
     "kind": "character",
     "compose": "single",
-    "game": "pet",
+    "group": "pet",
     "height": 4,
     "subject": "a cute baby mer-cat pet, half calico cat and half koi fish, swimming to the right, seen exactly from the side. The body is a level, horizontal shape: cat at the right, fish tail at the left. A very large soft round cat head at the right end, turned a little to the viewer so that both small round dark eyes show, with two rounded triangle ears, a tiny coral nose and a happy open smile, no whiskers. A short plump cat chest with two short stubby front legs with round paws that hang down, apart from each other, with a clear background gap between them and below the head. There are no back legs: behind the front legs the cat body tapers smoothly with no line or step into a long, thick, gently curved koi fish tail. The tail ends in one large soft flowing fan fin with two rounded lobes. One small rounded koi fin on the back. Creamy white all over, with a few large soft round orange patches and one plum patch on the head, the back and the tail, like a calico cat and a koi. The fins are pale coral",
     "notes": "This asset is a side view: it replaces the front-facing rule. The body is in profile and faces right. Use the cream, orange, plum and coral palette above, not the lilac of the reference image"
@@ -12,7 +12,7 @@
     "target": "catkoi-side-puppet",
     "kind": "character",
     "compose": "puppet",
-    "game": "pet",
+    "group": "pet",
     "base": "catkoi-side/catkoi-side",
     "height": 4,
     "subject": "a cute calico cat with a koi fish tail, swimming to the right, seen from the side",
@@ -80,7 +80,7 @@
     "target": "catkoi-front",
     "kind": "character",
     "compose": "single",
-    "game": "pet",
+    "group": "pet",
     "height": 5.92,
     "references": [
       "catkoi-side/catkoi-side"
@@ -92,7 +92,7 @@
     "target": "catkoi-front-puppet",
     "kind": "character",
     "compose": "puppet",
-    "game": "pet",
+    "group": "pet",
     "base": "catkoi-front/catkoi-front",
     "height": 5.92,
     "subject": "a cute calico cat with a koi fish tail, seen from the front, floating upright",

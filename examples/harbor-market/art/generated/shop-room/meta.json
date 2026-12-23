@@ -1,0 +1,99 @@
+{
+  "target": "shop-room",
+  "compose": "backdrop",
+  "kind": "room",
+  "group": "shop",
+  "warnings": [],
+  "assets": {
+    "shop-room": {
+      "name": "shop-room",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/shop-room/guide.png",
+          "role": "guide",
+          "source": "guide",
+          "sha256": "334ce8fc3f4ee36b"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/fish-shop/raw.png",
+          "role": "style",
+          "source": "first-target",
+          "sha256": "ee28d8a8f6f83cd8"
+        }
+      ],
+      "cutFrom": "1fa4929e17d3b4f0",
+      "isoKey": "{\"cell\":2,\"footprint\":[3,2]}",
+      "width": 642,
+      "height": 657,
+      "detail": 1,
+      "sourceScale": 1.849,
+      "anchor": {
+        "x": 0.5007788161993769,
+        "y": 0.7553272450532724
+      },
+      "iso": {
+        "footprint": [
+          3,
+          2
+        ]
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 642,
+        "height": 657
+      },
+      "reviewedAt": "2026-12-23T03:42:09.301Z",
+      "approved": {
+        "sha256": "8730d4c010a671f3",
+        "at": "2026-12-23T03:42:09.358Z",
+        "scale": 2,
+        "width": 642,
+        "height": 657,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 642,
+          "height": 657
+        },
+        "anchor": {
+          "x": 0.5007788161993769,
+          "y": 0.7553272450532724
+        },
+        "iso": {
+          "footprint": [
+            3,
+            2
+          ]
+        },
+        "isoKey": "{\"cell\":2,\"footprint\":[3,2]}",
+        "detail": 1,
+        "sourceScale": 1.849
+      }
+    }
+  },
+  "prompt": "TASK:\nCreate one empty isometric game room: an empty fish shop room with a wood plank floor and sand plaster walls with a band of teal boards along the bottom.\n\nPROJECT CONTEXT:\nHarbor Market: Isometric harbour market: shops and a warehouse on a stone quay, boats at the water, a lit street at dusk and a sailor who walks the quay.\n\nSTYLE:\nSTYLE LOCK: A busy little harbour market at dusk, in outlined flat isometric shapes.\n\nPRIMARY GOAL: Sprites for a phone game on an isometric grid. All sprites must look like one illustrator drew them.\n\nCORE AESTHETIC: Thick dark navy outlines round flat colour. Sturdy plank and brick buildings, stone quay pieces, small wooden boats, round sailors with small dark dot eyes.\n\nEDGES: One thick even navy outline (#22304A) round every object. Thinner navy lines separate its parts.\n\nCOLOR: Sand (#E8D3A2), plank (#B9814F) with dark plank (#7A4E33), brick red (#C2543C), teal (#3F8F95) with deep teal (#2A6670), quay stone (#9AA3A8). Lit windows and lamp glass are lamp yellow (#FFD766). Magenta is only the background.\n\nSHADING: Three flat shades for each object: light top, middle left side, dark right side.\n\nVIEW AND PROPORTION: 2:1 isometric with parallel lines and no vanishing point. Characters are two or three heads tall.\n\nDETAIL LEVEL: Readable at very small sizes. No small patterns, no text, no letters on signs.\n\nCOMPOSITION: Every asset is isolated on the plain background, with no ground, no shadow on the ground, no glow round lights and no particles around it.\n\nPALETTE:\nMagenta #FF00FF (background), Navy #22304A (outline), Sand #E8D3A2 (fill), Plank #B9814F (fill), Dark Plank #7A4E33 (shade), Brick #C2543C (fill), Teal #3F8F95 (fill), Deep Teal #2A6670 (shade), Quay Stone #9AA3A8 (fill), Lamp #FFD766 (fill)\n\nSHAPE LANGUAGE:\nblocky, sturdy, slightly rounded corners, clear top, left and right sides\n\nRENDERING RULES:\n- one thick dark navy outline round every object\n- one flat colour for each side of an object\n- lit windows and lamp glass are flat warm lamp yellow\n- crisp edges, high resolution\n- readable at small sizes\n- isolated presentation with large spacing\n\nCANVAS AND LAYOUT:\nOutput size 1024x1024. Solid flat background #FF00FF with no texture, no vignette, no border. Nothing in the picture may use a colour close to the background colour.\nOne room only, centred, filling about 90% of the canvas, fully inside the frame, on the flat background.\nThe room is a floor with two back walls that meet at the back corner. The two front sides are open. No ceiling, no front walls, no outside of the building.\nIsometric view (2:1 dimetric): the camera looks down at 30 degrees from a corner. Parallel edges stay parallel, with no perspective and no vanishing point. Vertical edges stay vertical. Every edge along the floor and along the top of the walls goes up or down exactly 1 px for each 2 px across, about 27 degrees from the horizontal.\nThe floor edge under the right wall is 3 cells long, and the floor edge under the left wall is 2 cells long.\nThe floor is thin and flat. Its lowest corner is the lowest point of the picture. The walls have no thickness that hangs over the floor.\nNo characters, no furniture or props that were not asked for, no labels, no text.\n\nRENDERING:\nUse #22304A outlines, one thick even outline round every object, and thinner lines of the same colour inside it, with rounded caps and joins.\nFlat fills. The top of each object is the lightest, the left side is a middle shade and the right side is the darkest. No gradients.\nThe light comes from the upper left: the right wall is lighter, and the left wall is a little darker.\nKeep detail low and even so sprites placed over it stay readable.\n\nNEGATIVE PROMPT:\ngradients, perspective, vanishing point, cast shadow, ground plane, realism, photo, 3D render, glossy highlights, tiny details, text, letters, labels, watermark, sparkles, particles, glow, halo, pink, purple\n\nFINAL CHECK:\nOne empty room with a floor and two back walls, open at the front, isolated and crop-safe, no text.",
+  "promptVersion": "v1",
+  "references": [
+    {
+      "n": 1,
+      "path": "art/generated/shop-room/guide.png",
+      "role": "guide",
+      "source": "guide",
+      "sha256": "334ce8fc3f4ee36b"
+    },
+    {
+      "n": 2,
+      "path": "art/generated/fish-shop/raw.png",
+      "role": "style",
+      "source": "first-target",
+      "sha256": "ee28d8a8f6f83cd8"
+    }
+  ],
+  "generatedAt": "2026-12-23T02:46:33.102Z",
+  "provider": "codex",
+  "finalScale": 2
+}

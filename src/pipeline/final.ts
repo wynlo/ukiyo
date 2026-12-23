@@ -29,7 +29,7 @@ export type FinalSteps = ReturnType<typeof createFinalSteps>;
 /** `ukiyo final` and `ukiyo motion`. */
 export function createFinalSteps(core: Core, lights: LightsSteps, split: SplitSteps, puppet: PuppetSteps, tiles: TileSteps, walls: WallSteps) {
   const { config, manifest, emit, options, scaleFor, byName, anchorFor, basePivot, baseOf, madeKey, settle, pick } = core;
-  const { ownLights } = lights;
+  const { ownLights, effectLights, ownWater } = lights;
   const { finalizeSplit, assembleRig } = split;
   const { finalizePuppet } = puppet;
 
@@ -327,10 +327,14 @@ export function createFinalSteps(core: Core, lights: LightsSteps, split: SplitSt
   const storeLights = async (target: Target, meta: ReturnType<typeof readMeta>, outputs: string[]): Promise<number> => {
     if (isTileArt(target)) return 0;
     let count = 0;
+    const ofEffect = target.compose === 'effect' ? await effectLights(target, outputs) : undefined;
     for (const name of outputs) {
       const asset = meta.assets[name];
       if (!asset) continue;
-      const found = await ownLights(target, name);
+      const water = await ownWater(target, name);
+      if (water) asset.water = water;
+      else delete asset.water;
+      const found = ofEffect ? ofEffect.get(name) : await ownLights(target, name);
       if (found) {
         const before = JSON.stringify(asset.lights ?? null);
         asset.lights = found;
@@ -549,6 +553,14 @@ export function createFinalSteps(core: Core, lights: LightsSteps, split: SplitSt
             }
           } else if (target.compose === 'texture') {
             px = { width: await tiles.finalizeTexture(target, meta) };
+          } else if (target.compose === 'effect') {
+            // `cut` put every frame on one canvas with the anchor point on its bottom centre, or on its centre.
+            px = await raiseToDrawn(target, px, inputs, floors);
+            const at = target.anchor === 'bottom' ? { x: 0.5, y: 1 } : { x: 0.5, y: 0.5 };
+            for (let i = 0; i < outputs.length; i += 1) {
+              const size = await fitTo(inputs[i]!, finals[i]!, px);
+              meta.assets[outputs[i]!] = { ...meta.assets[outputs[i]!]!, ...size, anchor: at };
+            }
           } else if (target.compose === 'backdrop' && !isRoom(target)) {
             px = await raiseToDrawn(target, px, [inputs[0]!], floors);
             const size = await fitTo(inputs[0]!, finals[0]!, px);

@@ -112,9 +112,9 @@ const provider: ImageProvider = {
 };
 
 const manifest: object[] = [
-  { target: 'hero', kind: 'character', compose: 'single', game: 'g', subject: 'a small hero', background: GREEN },
+  { target: 'hero', kind: 'character', compose: 'single', group: 'g', subject: 'a small hero', background: GREEN },
   {
-    target: 'hero-puppet', kind: 'character', compose: 'puppet', game: 'g', base: 'hero/hero', subject: 'a small hero', background: GREEN,
+    target: 'hero-puppet', kind: 'character', compose: 'puppet', group: 'g', base: 'hero/hero', subject: 'a small hero', background: GREEN,
     limbs: [
       { id: 'arm', label: 'the arm', z: 1, draw: true },
       { id: 'boot', label: 'the boot', z: -1, planted: true, draw: true },
@@ -122,8 +122,8 @@ const manifest: object[] = [
     ],
     animations: { wave: { durationMs: 400, keys: { arm: [{ t: 0 }, { t: 200, a: -30 }, { t: 400 }] } } },
   },
-  { target: 'hero-walk', kind: 'character', compose: 'strip', game: 'g', subject: 'a small hero', background: GREEN, frames: ['idle', 'step'], character: 'hero/hero' },
-  { target: 'other-walk', kind: 'character', compose: 'strip', game: 'g', subject: 'a fox', background: GREEN, frames: ['idle', 'step'] },
+  { target: 'hero-walk', kind: 'character', compose: 'strip', group: 'g', subject: 'a small hero', background: GREEN, frames: ['idle', 'step'], character: 'hero/hero' },
+  { target: 'other-walk', kind: 'character', compose: 'strip', group: 'g', subject: 'a fox', background: GREEN, frames: ['idle', 'step'] },
 ];
 
 const alphaAt = (r: Raster, x: number, y: number) => (Math.round(x) < 0 || Math.round(x) >= r.width ? 0 : (r.data[(Math.round(y) * r.width + Math.round(x)) * 4 + 3] ?? 0));

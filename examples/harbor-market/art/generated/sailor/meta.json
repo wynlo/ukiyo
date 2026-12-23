@@ -1,0 +1,481 @@
+{
+  "target": "sailor",
+  "compose": "strip",
+  "kind": "visitor",
+  "group": "quay",
+  "warnings": [],
+  "assets": {
+    "idle-se": {
+      "name": "idle-se",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/fish-shop/raw.png",
+          "role": "style",
+          "source": "first-target",
+          "sha256": "ee28d8a8f6f83cd8"
+        }
+      ],
+      "sourceBox": {
+        "x": 55,
+        "y": 341,
+        "width": 181,
+        "height": 342,
+        "area": 46280
+      },
+      "cutFrom": "742d8d31040a5676",
+      "isoKey": "{\"cell\":2,\"facings\":[\"se\",\"se\",\"se\",\"ne\",\"ne\",\"ne\"]}",
+      "width": 114,
+      "height": 205,
+      "detail": 1,
+      "sourceScale": 1.684,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "iso": {
+        "facing": "se",
+        "flip": "sw"
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 114,
+        "height": 205
+      },
+      "effects": {
+        "wind": "none",
+        "light": "none",
+        "lights": 0,
+        "lit": 7,
+        "why": "no wind material; 7 regions look lit, not a light source by the rules: check",
+        "hash": "cae91a18ef65",
+        "source": "plan",
+        "status": "approved",
+        "reviewedAt": "2026-12-23T03:42:09.584Z"
+      },
+      "reviewedAt": "2026-12-23T03:42:09.377Z",
+      "approved": {
+        "sha256": "dce4aa8d04a632b4",
+        "at": "2026-12-23T03:42:09.405Z",
+        "scale": 2,
+        "width": 114,
+        "height": 205,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 114,
+          "height": 205
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 1
+        },
+        "iso": {
+          "facing": "se",
+          "flip": "sw"
+        },
+        "isoKey": "{\"cell\":2,\"facings\":[\"se\",\"se\",\"se\",\"ne\",\"ne\",\"ne\"]}",
+        "detail": 1,
+        "sourceScale": 1.684
+      }
+    },
+    "step-a-se": {
+      "name": "step-a-se",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/fish-shop/raw.png",
+          "role": "style",
+          "source": "first-target",
+          "sha256": "ee28d8a8f6f83cd8"
+        }
+      ],
+      "sourceBox": {
+        "x": 302,
+        "y": 341,
+        "width": 188,
+        "height": 328,
+        "area": 46301
+      },
+      "cutFrom": "742d8d31040a5676",
+      "isoKey": "{\"cell\":2,\"facings\":[\"se\",\"se\",\"se\",\"ne\",\"ne\",\"ne\"]}",
+      "width": 114,
+      "height": 205,
+      "detail": 1,
+      "sourceScale": 1.684,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "iso": {
+        "facing": "se",
+        "flip": "sw"
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 114,
+        "height": 205
+      },
+      "effects": {
+        "wind": "none",
+        "light": "none",
+        "lights": 0,
+        "lit": 7,
+        "why": "no wind material; 7 regions look lit, not a light source by the rules: check",
+        "hash": "3a8d39a3d61e",
+        "source": "plan",
+        "status": "approved",
+        "reviewedAt": "2026-12-23T03:42:09.585Z"
+      },
+      "reviewedAt": "2026-12-23T03:42:09.410Z",
+      "approved": {
+        "sha256": "0ed367809b33b3d0",
+        "at": "2026-12-23T03:42:09.416Z",
+        "scale": 2,
+        "width": 114,
+        "height": 205,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 114,
+          "height": 205
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 1
+        },
+        "iso": {
+          "facing": "se",
+          "flip": "sw"
+        },
+        "isoKey": "{\"cell\":2,\"facings\":[\"se\",\"se\",\"se\",\"ne\",\"ne\",\"ne\"]}",
+        "detail": 1,
+        "sourceScale": 1.684
+      }
+    },
+    "step-b-se": {
+      "name": "step-b-se",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/fish-shop/raw.png",
+          "role": "style",
+          "source": "first-target",
+          "sha256": "ee28d8a8f6f83cd8"
+        }
+      ],
+      "sourceBox": {
+        "x": 550,
+        "y": 341,
+        "width": 188,
+        "height": 340,
+        "area": 45317
+      },
+      "cutFrom": "742d8d31040a5676",
+      "isoKey": "{\"cell\":2,\"facings\":[\"se\",\"se\",\"se\",\"ne\",\"ne\",\"ne\"]}",
+      "width": 114,
+      "height": 205,
+      "detail": 1,
+      "sourceScale": 1.684,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "iso": {
+        "facing": "se",
+        "flip": "sw"
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 114,
+        "height": 205
+      },
+      "effects": {
+        "wind": "none",
+        "light": "none",
+        "lights": 0,
+        "lit": 8,
+        "why": "no wind material; 8 regions look lit, not a light source by the rules: check",
+        "hash": "a2743ab9f70b",
+        "source": "plan",
+        "status": "approved",
+        "reviewedAt": "2026-12-23T03:42:09.586Z"
+      },
+      "reviewedAt": "2026-12-23T03:42:09.420Z",
+      "approved": {
+        "sha256": "9c435b5a65d727b4",
+        "at": "2026-12-23T03:42:09.436Z",
+        "scale": 2,
+        "width": 114,
+        "height": 205,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 114,
+          "height": 205
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 1
+        },
+        "iso": {
+          "facing": "se",
+          "flip": "sw"
+        },
+        "isoKey": "{\"cell\":2,\"facings\":[\"se\",\"se\",\"se\",\"ne\",\"ne\",\"ne\"]}",
+        "detail": 1,
+        "sourceScale": 1.684
+      }
+    },
+    "idle-ne": {
+      "name": "idle-ne",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/fish-shop/raw.png",
+          "role": "style",
+          "source": "first-target",
+          "sha256": "ee28d8a8f6f83cd8"
+        }
+      ],
+      "sourceBox": {
+        "x": 799,
+        "y": 341,
+        "width": 179,
+        "height": 341,
+        "area": 45727
+      },
+      "cutFrom": "742d8d31040a5676",
+      "isoKey": "{\"cell\":2,\"facings\":[\"se\",\"se\",\"se\",\"ne\",\"ne\",\"ne\"]}",
+      "width": 114,
+      "height": 205,
+      "detail": 1,
+      "sourceScale": 1.684,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "iso": {
+        "facing": "ne",
+        "flip": "nw"
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 114,
+        "height": 205
+      },
+      "effects": {
+        "wind": "none",
+        "light": "none",
+        "lights": 0,
+        "lit": 6,
+        "why": "no wind material; 6 regions look lit, not a light source by the rules: check",
+        "hash": "154ba9ba7ca2",
+        "source": "plan",
+        "status": "approved",
+        "reviewedAt": "2026-12-23T03:42:09.587Z"
+      },
+      "reviewedAt": "2026-12-23T03:42:09.437Z",
+      "approved": {
+        "sha256": "93c6995d4adb0aae",
+        "at": "2026-12-23T03:42:09.454Z",
+        "scale": 2,
+        "width": 114,
+        "height": 205,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 114,
+          "height": 205
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 1
+        },
+        "iso": {
+          "facing": "ne",
+          "flip": "nw"
+        },
+        "isoKey": "{\"cell\":2,\"facings\":[\"se\",\"se\",\"se\",\"ne\",\"ne\",\"ne\"]}",
+        "detail": 1,
+        "sourceScale": 1.684
+      }
+    },
+    "step-a-ne": {
+      "name": "step-a-ne",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/fish-shop/raw.png",
+          "role": "style",
+          "source": "first-target",
+          "sha256": "ee28d8a8f6f83cd8"
+        }
+      ],
+      "sourceBox": {
+        "x": 1046,
+        "y": 341,
+        "width": 189,
+        "height": 336,
+        "area": 45031
+      },
+      "cutFrom": "742d8d31040a5676",
+      "isoKey": "{\"cell\":2,\"facings\":[\"se\",\"se\",\"se\",\"ne\",\"ne\",\"ne\"]}",
+      "width": 114,
+      "height": 205,
+      "detail": 1,
+      "sourceScale": 1.684,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "iso": {
+        "facing": "ne",
+        "flip": "nw"
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 114,
+        "height": 205
+      },
+      "effects": {
+        "wind": "none",
+        "light": "none",
+        "lights": 0,
+        "lit": 7,
+        "why": "no wind material; 7 regions look lit, not a light source by the rules: check",
+        "hash": "a8b95c0af2cc",
+        "source": "plan",
+        "status": "approved",
+        "reviewedAt": "2026-12-23T03:42:09.587Z"
+      },
+      "reviewedAt": "2026-12-23T03:42:09.462Z",
+      "approved": {
+        "sha256": "a2d5dc2d7e691b09",
+        "at": "2026-12-23T03:42:09.466Z",
+        "scale": 2,
+        "width": 114,
+        "height": 205,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 114,
+          "height": 205
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 1
+        },
+        "iso": {
+          "facing": "ne",
+          "flip": "nw"
+        },
+        "isoKey": "{\"cell\":2,\"facings\":[\"se\",\"se\",\"se\",\"ne\",\"ne\",\"ne\"]}",
+        "detail": 1,
+        "sourceScale": 1.684
+      }
+    },
+    "step-b-ne": {
+      "name": "step-b-ne",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/fish-shop/raw.png",
+          "role": "style",
+          "source": "first-target",
+          "sha256": "ee28d8a8f6f83cd8"
+        }
+      ],
+      "sourceBox": {
+        "x": 1296,
+        "y": 341,
+        "width": 188,
+        "height": 341,
+        "area": 44150
+      },
+      "cutFrom": "742d8d31040a5676",
+      "isoKey": "{\"cell\":2,\"facings\":[\"se\",\"se\",\"se\",\"ne\",\"ne\",\"ne\"]}",
+      "width": 114,
+      "height": 205,
+      "detail": 1,
+      "sourceScale": 1.684,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "iso": {
+        "facing": "ne",
+        "flip": "nw"
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 114,
+        "height": 205
+      },
+      "effects": {
+        "wind": "none",
+        "light": "none",
+        "lights": 0,
+        "lit": 7,
+        "why": "no wind material; 7 regions look lit, not a light source by the rules: check",
+        "hash": "0a20cf4dac3d",
+        "source": "plan",
+        "status": "approved",
+        "reviewedAt": "2026-12-23T03:42:09.588Z"
+      },
+      "reviewedAt": "2026-12-23T03:42:09.467Z",
+      "approved": {
+        "sha256": "b116e79b0e4c571a",
+        "at": "2026-12-23T03:42:09.473Z",
+        "scale": 2,
+        "width": 114,
+        "height": 205,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 114,
+          "height": 205
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 1
+        },
+        "iso": {
+          "facing": "ne",
+          "flip": "nw"
+        },
+        "isoKey": "{\"cell\":2,\"facings\":[\"se\",\"se\",\"se\",\"ne\",\"ne\",\"ne\"]}",
+        "detail": 1,
+        "sourceScale": 1.684
+      }
+    }
+  },
+  "prompt": "TASK:\nCreate one animation frame strip of a single game character: a small round sailor with a teal knitted cap, a sand and navy striped jumper and short boots.\nDraw the SAME character exactly 6 times in one horizontal row, one pose per frame, in this order:\n1. idle-se: standing still in a relaxed rest pose, facing the lower right of the picture, so its front shows on the right side\n2. step-a-se: mid-walk, left foot forward, small bounce, facing the lower right of the picture, so its front shows on the right side\n3. step-b-se: mid-walk, right foot forward, small bounce, facing the lower right of the picture, so its front shows on the right side\n4. idle-ne: standing still in a relaxed rest pose, facing the upper right of the picture, away from the viewer, so its back shows on the left side and its face does not show\n5. step-a-ne: mid-walk, left foot forward, small bounce, facing the upper right of the picture, away from the viewer, so its back shows on the left side and its face does not show\n6. step-b-ne: mid-walk, right foot forward, small bounce, facing the upper right of the picture, away from the viewer, so its back shows on the left side and its face does not show\n\nISOMETRIC VIEW:\nThis is isometric art (2:1 dimetric) for a game on a diamond grid. The camera looks down at 30 degrees from a corner. Parallel edges stay parallel, with no perspective and no vanishing point.\nThe top, the left side and the right side of every solid object show. Vertical edges stay vertical. Every edge along the ground goes up or down exactly 1 px for each 2 px across, about 27 degrees from the horizontal.\nThe light comes from the upper left: every top is the lightest, every left side is darker, and every right side is the darkest. This applies to small parts too.\nNo cast shadow and no ground tile under the art.\n\nPROJECT CONTEXT:\nHarbor Market: Isometric harbour market: shops and a warehouse on a stone quay, boats at the water, a lit street at dusk and a sailor who walks the quay.\n\nSTYLE:\nSTYLE LOCK: A busy little harbour market at dusk, in outlined flat isometric shapes.\n\nPRIMARY GOAL: Sprites for a phone game on an isometric grid. All sprites must look like one illustrator drew them.\n\nCORE AESTHETIC: Thick dark navy outlines round flat colour. Sturdy plank and brick buildings, stone quay pieces, small wooden boats, round sailors with small dark dot eyes.\n\nEDGES: One thick even navy outline (#22304A) round every object. Thinner navy lines separate its parts.\n\nCOLOR: Sand (#E8D3A2), plank (#B9814F) with dark plank (#7A4E33), brick red (#C2543C), teal (#3F8F95) with deep teal (#2A6670), quay stone (#9AA3A8). Lit windows and lamp glass are lamp yellow (#FFD766). Magenta is only the background.\n\nSHADING: Three flat shades for each object: light top, middle left side, dark right side.\n\nVIEW AND PROPORTION: 2:1 isometric with parallel lines and no vanishing point. Characters are two or three heads tall.\n\nDETAIL LEVEL: Readable at very small sizes. No small patterns, no text, no letters on signs.\n\nCOMPOSITION: Every asset is isolated on the plain background, with no ground, no shadow on the ground, no glow round lights and no particles around it.\n\nPALETTE:\nMagenta #FF00FF (background), Navy #22304A (outline), Sand #E8D3A2 (fill), Plank #B9814F (fill), Dark Plank #7A4E33 (shade), Brick #C2543C (fill), Teal #3F8F95 (fill), Deep Teal #2A6670 (shade), Quay Stone #9AA3A8 (fill), Lamp #FFD766 (fill)\n\nSHAPE LANGUAGE:\nblocky, sturdy, slightly rounded corners, clear top, left and right sides\n\nRENDERING RULES:\n- one thick dark navy outline round every object\n- one flat colour for each side of an object\n- lit windows and lamp glass are flat warm lamp yellow\n- crisp edges, high resolution\n- readable at small sizes\n- isolated presentation with large spacing\n\nCANVAS AND LAYOUT:\nOutput size 1536x1024. Solid flat background #FF00FF with no texture, no vignette, no border. Nothing in the picture may use a colour close to the background colour.\n6 frames in a single horizontal row, evenly spaced, same size, same camera, same scale, feet on one shared invisible baseline.\nKeep every frame isolated with wide crop-safe gaps. Frames must not touch.\nNo labels, numbers, text, ground line, scene, or decorative filler.\n\nCHARACTER RULES:\nIdentical design in every frame: same colours, same outline weight, same proportions, same accessories.\nOnly the pose and the direction change. Keep the head size constant.\nUse #22304A outlines, one thick even outline round every object, and thinner lines of the same colour inside it, with rounded caps and joins.\n\nNEGATIVE PROMPT:\ngradients, perspective, vanishing point, cast shadow, ground plane, realism, photo, 3D render, glossy highlights, tiny details, text, letters, labels, watermark, sparkles, particles, glow, halo, pink, purple\n\nFINAL CHECK:\nExactly 6 frames of one identical character, in order, separate and crop-safe.",
+  "promptVersion": "v1",
+  "references": [
+    {
+      "n": 1,
+      "path": "art/generated/fish-shop/raw.png",
+      "role": "style",
+      "source": "first-target",
+      "sha256": "ee28d8a8f6f83cd8"
+    }
+  ],
+  "generatedAt": "2026-12-23T02:33:01.776Z",
+  "provider": "codex",
+  "detected": 6,
+  "expected": 6,
+  "finalScale": 2
+}

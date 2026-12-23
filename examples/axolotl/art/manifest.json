@@ -3,7 +3,7 @@
     "target": "axo",
     "kind": "character",
     "compose": "single",
-    "game": "pet",
+    "group": "pet",
     "subject": "a cute baby axolotl pet floating upright, seen straight from the front, perfectly symmetrical. Very wide soft rounded head, about twice as wide as the body, with a happy open smile and two small round dark eyes set far apart. Three short feathery coral gill stalks on each side of the head. A short narrow soft body with a cream belly. Two short stubby rounded arms, held a little out from the sides of the body and pointing down and outward, with tiny soft fingers. Two short stubby rounded legs at the hips, pointing down and outward. One short tapered tail that hangs straight down between the legs and ends in a soft round fin. Clear background gaps between each arm and the head, between each arm and leg, and between the legs and the tail",
     "height": 4
   },
@@ -11,7 +11,7 @@
     "target": "axo-puppet",
     "kind": "character",
     "compose": "puppet",
-    "game": "pet",
+    "group": "pet",
     "base": "axo/axo",
     "height": 4,
     "subject": "a cute lilac baby axolotl with a wide head, coral gills and a cream belly",

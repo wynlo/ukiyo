@@ -1,0 +1,477 @@
+{
+  "target": "incense-smoke",
+  "compose": "effect",
+  "kind": "fx",
+  "group": "shrine-fx",
+  "warnings": [],
+  "assets": {
+    "f01": {
+      "name": "f01",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/incense-smoke/raw.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "114010e8976dd3ed"
+        },
+        {
+          "n": 2,
+          "path": "art/references/style-anchor.png",
+          "role": "style",
+          "source": "anchor",
+          "sha256": "78df61fecaa81145"
+        }
+      ],
+      "cutFrom": "114010e8976dd3ed+a0e4b6f1241d36eb",
+      "width": 161,
+      "height": 160,
+      "detail": 1,
+      "sourceScale": 1.682,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 27,
+        "y": 0,
+        "width": 107,
+        "height": 160
+      },
+      "reviewedAt": "2026-12-22T16:31:45.036Z",
+      "approved": {
+        "sha256": "f767514c3820bb42",
+        "at": "2026-12-22T16:31:45.041Z",
+        "scale": 2,
+        "width": 161,
+        "height": 160,
+        "content": {
+          "x": 27,
+          "y": 0,
+          "width": 107,
+          "height": 160
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 1
+        },
+        "detail": 1,
+        "sourceScale": 1.682
+      }
+    },
+    "f02": {
+      "name": "f02",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/incense-smoke/raw.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "114010e8976dd3ed"
+        },
+        {
+          "n": 2,
+          "path": "art/references/style-anchor.png",
+          "role": "style",
+          "source": "anchor",
+          "sha256": "78df61fecaa81145"
+        }
+      ],
+      "cutFrom": "114010e8976dd3ed+a0e4b6f1241d36eb",
+      "width": 161,
+      "height": 160,
+      "detail": 1,
+      "sourceScale": 1.682,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 27,
+        "y": 0,
+        "width": 107,
+        "height": 160
+      },
+      "reviewedAt": "2026-12-22T16:31:45.041Z",
+      "approved": {
+        "sha256": "2ff82d607af644d8",
+        "at": "2026-12-22T16:31:45.042Z",
+        "scale": 2,
+        "width": 161,
+        "height": 160,
+        "content": {
+          "x": 27,
+          "y": 0,
+          "width": 107,
+          "height": 160
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 1
+        },
+        "detail": 1,
+        "sourceScale": 1.682
+      }
+    },
+    "f03": {
+      "name": "f03",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/incense-smoke/raw.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "114010e8976dd3ed"
+        },
+        {
+          "n": 2,
+          "path": "art/references/style-anchor.png",
+          "role": "style",
+          "source": "anchor",
+          "sha256": "78df61fecaa81145"
+        }
+      ],
+      "cutFrom": "114010e8976dd3ed+a0e4b6f1241d36eb",
+      "width": 161,
+      "height": 160,
+      "detail": 1,
+      "sourceScale": 1.682,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 27,
+        "y": 0,
+        "width": 107,
+        "height": 160
+      },
+      "reviewedAt": "2026-12-22T16:31:45.042Z",
+      "approved": {
+        "sha256": "a5f69cea99d67ed3",
+        "at": "2026-12-22T16:31:45.043Z",
+        "scale": 2,
+        "width": 161,
+        "height": 160,
+        "content": {
+          "x": 27,
+          "y": 0,
+          "width": 107,
+          "height": 160
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 1
+        },
+        "detail": 1,
+        "sourceScale": 1.682
+      }
+    },
+    "f04": {
+      "name": "f04",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/incense-smoke/raw.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "114010e8976dd3ed"
+        },
+        {
+          "n": 2,
+          "path": "art/references/style-anchor.png",
+          "role": "style",
+          "source": "anchor",
+          "sha256": "78df61fecaa81145"
+        }
+      ],
+      "cutFrom": "114010e8976dd3ed+a0e4b6f1241d36eb",
+      "width": 161,
+      "height": 160,
+      "detail": 1,
+      "sourceScale": 1.682,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 27,
+        "y": 0,
+        "width": 107,
+        "height": 160
+      },
+      "reviewedAt": "2026-12-22T16:31:45.043Z",
+      "approved": {
+        "sha256": "aeb65aac6bdf89bb",
+        "at": "2026-12-22T16:31:45.044Z",
+        "scale": 2,
+        "width": 161,
+        "height": 160,
+        "content": {
+          "x": 27,
+          "y": 0,
+          "width": 107,
+          "height": 160
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 1
+        },
+        "detail": 1,
+        "sourceScale": 1.682
+      }
+    },
+    "f05": {
+      "name": "f05",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/incense-smoke/raw.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "114010e8976dd3ed"
+        },
+        {
+          "n": 2,
+          "path": "art/references/style-anchor.png",
+          "role": "style",
+          "source": "anchor",
+          "sha256": "78df61fecaa81145"
+        }
+      ],
+      "cutFrom": "114010e8976dd3ed+a0e4b6f1241d36eb",
+      "width": 161,
+      "height": 160,
+      "detail": 1,
+      "sourceScale": 1.682,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 27,
+        "y": 0,
+        "width": 107,
+        "height": 160
+      },
+      "reviewedAt": "2026-12-22T16:31:45.044Z",
+      "approved": {
+        "sha256": "0c5a76621c9920d1",
+        "at": "2026-12-22T16:31:45.046Z",
+        "scale": 2,
+        "width": 161,
+        "height": 160,
+        "content": {
+          "x": 27,
+          "y": 0,
+          "width": 107,
+          "height": 160
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 1
+        },
+        "detail": 1,
+        "sourceScale": 1.682
+      }
+    },
+    "f06": {
+      "name": "f06",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/incense-smoke/raw.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "114010e8976dd3ed"
+        },
+        {
+          "n": 2,
+          "path": "art/references/style-anchor.png",
+          "role": "style",
+          "source": "anchor",
+          "sha256": "78df61fecaa81145"
+        }
+      ],
+      "cutFrom": "114010e8976dd3ed+a0e4b6f1241d36eb",
+      "width": 161,
+      "height": 160,
+      "detail": 1,
+      "sourceScale": 1.682,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 27,
+        "y": 0,
+        "width": 107,
+        "height": 160
+      },
+      "reviewedAt": "2026-12-22T16:31:45.046Z",
+      "approved": {
+        "sha256": "84a7ee0220181f4c",
+        "at": "2026-12-22T16:31:45.051Z",
+        "scale": 2,
+        "width": 161,
+        "height": 160,
+        "content": {
+          "x": 27,
+          "y": 0,
+          "width": 107,
+          "height": 160
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 1
+        },
+        "detail": 1,
+        "sourceScale": 1.682
+      }
+    },
+    "f07": {
+      "name": "f07",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/incense-smoke/raw.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "114010e8976dd3ed"
+        },
+        {
+          "n": 2,
+          "path": "art/references/style-anchor.png",
+          "role": "style",
+          "source": "anchor",
+          "sha256": "78df61fecaa81145"
+        }
+      ],
+      "cutFrom": "114010e8976dd3ed+a0e4b6f1241d36eb",
+      "width": 161,
+      "height": 160,
+      "detail": 1,
+      "sourceScale": 1.682,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 27,
+        "y": 0,
+        "width": 107,
+        "height": 160
+      },
+      "reviewedAt": "2026-12-22T16:31:45.051Z",
+      "approved": {
+        "sha256": "c701f6bc5f0c9e2b",
+        "at": "2026-12-22T16:31:45.053Z",
+        "scale": 2,
+        "width": 161,
+        "height": 160,
+        "content": {
+          "x": 27,
+          "y": 0,
+          "width": 107,
+          "height": 160
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 1
+        },
+        "detail": 1,
+        "sourceScale": 1.682
+      }
+    },
+    "f08": {
+      "name": "f08",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/incense-smoke/raw.png",
+          "role": "input",
+          "source": "edit",
+          "sha256": "114010e8976dd3ed"
+        },
+        {
+          "n": 2,
+          "path": "art/references/style-anchor.png",
+          "role": "style",
+          "source": "anchor",
+          "sha256": "78df61fecaa81145"
+        }
+      ],
+      "cutFrom": "114010e8976dd3ed+a0e4b6f1241d36eb",
+      "width": 161,
+      "height": 160,
+      "detail": 1,
+      "sourceScale": 1.682,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 27,
+        "y": 0,
+        "width": 107,
+        "height": 160
+      },
+      "reviewedAt": "2026-12-22T16:31:45.053Z",
+      "approved": {
+        "sha256": "292c3ce072504b94",
+        "at": "2026-12-22T16:31:45.054Z",
+        "scale": 2,
+        "width": 161,
+        "height": 160,
+        "content": {
+          "x": 27,
+          "y": 0,
+          "width": 107,
+          "height": 160
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 1
+        },
+        "detail": 1,
+        "sourceScale": 1.682
+      }
+    }
+  },
+  "prompt": "TASK:\nCreate one animation frame strip of a single visual effect: a thin wisp of incense smoke that rises and curls.\nDraw the SAME effect exactly 8 times in one horizontal row, in time order from left to right.\nThe frames are equal time steps from the middle of one continuous motion that has no start and no end. The effect is already at its full size in frame 1, and it is still at its full size in the last frame. It does not appear, grow, shrink, fade or end. It has the same size and strength in every frame. Only its shape moves.\n\nPROJECT CONTEXT:\nLucky Cat Shrine: Idle game: a small Japanese shrine where round kawaii cats come to pray, ring the bell and nap.\n\nSTYLE:\nSTYLE LOCK: Cozy cat mobile game in the style of Meow Tower (Hyperbeard).\n\nPRIMARY GOAL: Warm, cheerful, cute sprites for a phone game with a flat top-down map where every object stands up and faces the camera. Everything must look like one illustrator painted it with flat colour blocks and a soft brush, with no pen lines.\n\nCORE AESTHETIC: Lineless, softly shaded colour blocks. Chunky, pillowy, slightly bulging shapes with big rounded corners, like soft toys or cushions. Warm, sunny, cheerful colour: soft but saturated, never neon, never muted or grey. Cats are white with a few small grey or orange patches, a wide head, small rounded ears set wide, tiny dark dot eyes set wide apart, a tiny mouth, no outline, no tail.\n\nEDGES: NO OUTLINES. No dark contour line around any shape. Shapes are separated by colour alone. Where a shape meets a similar colour, it has a slightly darker band of its own hue along its lower or outer edge (a wall with a darker apricot base band, a roof with a darker red lip, a window with a darker wood frame). Edges are soft and very slightly brushy, not hard vector edges. Inner detail is a darker same-hue shape, never a dark line. The only dark colour is tiny facial features.\n\nCOLOR: Warm cheerful palette measured from Meow Tower. Main fills: apricot (#F7BB5C) with a darker band (#E69B4B) and wood frames (#BF7640), butter yellow (#FFDA50, #FDE284), pale butter (#FFF7AC), tomato red (#DB4032) with a darker band (#BC352D), fresh lawn (#A7B845), leaf green (#729F3E), deep leaf (#388344), white (#FFFFFE). Accents: orange (#FE962B), soft blue (#6F8EC1). Sky only: blue to teal (#0591C2 to #81DFCF). No pink, no magenta, no purple, no grey or muddy colour on large areas, no neon.\n\nSHADING: Soft cel shading, not flat. Every form has a darker same-hue band on its lower or shadow side (a bulging floor slab is lighter at the top and darker at the bottom lip) and a gentle lighter tone along its top edge or rounded top. Soft cast shadows sit under roof overhangs, under window sills and under objects on the ground. Subtle gradients are allowed: a soft falloff inside a shaded band, a gentle top-to-bottom gradient on small rounded props, and a small soft highlight dot on round props. On large surfaces the shading is gentle: the lightness inside one colour stays within about 0.03 to 0.07 (HSL L). Small props shade more strongly, within about 0.15 to 0.25. A faint paper grain may sit over the painted art. Never harsh, glossy, metallic or airbrushed.\n\nVIEW AND PROPORTION: Front-facing oblique, as in a flat top-down game map. The camera looks at the front of every object from slightly above, so each object shows its full front face and a thin sliver of its top surface. The front face is drawn straight on, square to the camera, with horizontal bottom and top edges. Objects stand on their flat bottom edge. No isometric view, no 2:1 diamond, no three-quarter turn, no side faces, no vanishing points.\n\nDETAIL LEVEL: Readable at very small sizes. Rely on the chunky silhouette and two or three flat colours plus one darker band. No tiny patterns, no realistic materials, no text.\n\nCOMPOSITION: One asset category per image. Every asset isolated with generous crop-safe spacing, no scene, no ground, no shadow, no props that were not asked for.\n\nPALETTE:\nPaper White #FFFFFF (background), Apricot #F7BB5C (fill), Apricot Band #E69B4B (shade), Wood Frame #BF7640 (shade), Butter #FFDA50 (fill), Light Butter #FDE284 (fill), Pale Butter #FFF7AC (fill), Tomato #DB4032 (fill), Tomato Band #BC352D (shade), Orange #FE962B (fill), Lawn #A7B845 (fill), Leaf #729F3E (fill), Deep Leaf #388344 (shade), White #FFFFFE (fill), White Edge #E6E1DA (shade), Soft Blue #6F8EC1 (fill), Feature Dark #333333 (shade)\n\nSHAPE LANGUAGE:\nchunky, pillowy, slightly bulging, big rounded corners, arched windows and doors, round bushes made of a few bulges, white cats with small patches and no tail, front-facing with a sliver of top, flat bottom edge\n\nRENDERING RULES:\n- no outlines: flat colour blocks separated by colour alone\n- soft cel shading: a darker same-hue band on the lower or shadow side of every form\n- a gentle lighter tone on top edges and rounded tops\n- soft cast shadows under overhangs, sills and objects\n- subtle gradients allowed inside shaded bands and on small round props\n- soft, very slightly brushy edges\n- warm cheerful palette: apricot, butter, tomato, leaf green, white\n- soft but saturated colour, never neon, never muted\n- dark colour only for tiny eyes and mouths\n- chunky pillowy shapes with big rounded corners\n- front-facing oblique view: front face plus a sliver of the top\n- objects stand on a flat bottom edge\n- only small soft highlights, never glossy specular dots\n- a faint paper grain at most; none on tint-ready white art\n- no text or labels\n- crisp high-resolution raster\n- readable at small mobile sizes\n- isolated presentation with large spacing\n\nCANVAS AND LAYOUT:\nOutput size 1536x1024. Pure black background #000000, flat, with no texture, no vignette, no border.\n8 frames in a single horizontal row, in 8 equal cells, same camera, same scale.\nThe base of the effect is at the same place in every cell: centred, a little above the bottom edge.\nWide black gaps between frames. No frame touches another frame or the edge of the image.\nNo labels, numbers, text, ground, scene, or decorative filler.\n\nEFFECT RULES:\nDraw only the effect itself. Do not draw the thing it comes from: no candle, torch, wood, pot, hand or character.\nThe effect is pale and soft: light grey to white on black. Dense parts are bright, thin parts are dark. Soft edges that fade to pure black. No outline.\nThe shape changes a little from each frame to the next, as real motion does. No two frames are the same.\nSame colours and same painted style in every frame.\n\nFINAL CHECK:\nExactly 8 frames of one effect in one row, in time order, on pure black, separate and crop-safe.",
+  "promptVersion": "v1",
+  "references": [
+    {
+      "n": 1,
+      "path": "art/generated/incense-smoke/raw.png",
+      "role": "input",
+      "source": "edit",
+      "sha256": "114010e8976dd3ed"
+    },
+    {
+      "n": 2,
+      "path": "art/references/style-anchor.png",
+      "role": "style",
+      "source": "anchor",
+      "sha256": "78df61fecaa81145"
+    }
+  ],
+  "generatedAt": "2026-12-22T16:26:00.247Z",
+  "provider": "codex",
+  "effect": {
+    "cutFrom": "114010e8976dd3ed+a0e4b6f1241d36eb",
+    "sources": 16,
+    "start": 8,
+    "blended": 4,
+    "closure": 0.59
+  },
+  "finalScale": 2
+}

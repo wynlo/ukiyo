@@ -1,0 +1,220 @@
+[
+  {
+    "target": "fish-shop",
+    "kind": "building",
+    "compose": "single",
+    "group": "quay",
+    "subject": "a small two-storey fish shop of sand plaster and wood planks with a brick red tiled hip roof: an open shop front with a counter of fish on ice under a teal striped cloth awning, one lit window upstairs, and a blank wooden sign that hangs from an iron bracket",
+    "footprint": [
+      2,
+      2
+    ],
+    "rise": 4,
+    "facing": "se"
+  },
+  {
+    "target": "fish-shop-back",
+    "kind": "building",
+    "compose": "single",
+    "group": "quay",
+    "subject": "the back of the same small two-storey fish shop of sand plaster and wood planks with a brick red tiled hip roof: two plain back walls, a small back door, one lit window upstairs and a drain pipe. The shop front, the awning and the sign do not show",
+    "footprint": [
+      2,
+      2
+    ],
+    "rise": 4,
+    "facing": "nw",
+    "references": [
+      "fish-shop/fish-shop"
+    ]
+  },
+  {
+    "target": "warehouse",
+    "kind": "building",
+    "compose": "single",
+    "group": "quay",
+    "subject": "a long low harbour warehouse of dark wood planks on a quay stone base, with a teal gabled roof, one large sliding door on the long side and two small lit windows",
+    "footprint": [
+      3,
+      2
+    ],
+    "rise": 3,
+    "height": 3.2,
+    "facing": "sw"
+  },
+  {
+    "target": "props",
+    "kind": "prop",
+    "compose": "sheet",
+    "group": "quay",
+    "category": "Quay props",
+    "assets": [
+      "a wooden barrel with iron hoops",
+      "a square wooden crate full of silver fish on ice",
+      "a short iron mooring bollard with a coil of rope",
+      "a round wicker basket of teal fishing net"
+    ],
+    "names": [
+      "barrel",
+      "fish-crate",
+      "bollard",
+      "net-basket"
+    ],
+    "footprint": [
+      1,
+      1
+    ]
+  },
+  {
+    "target": "fences",
+    "kind": "fence",
+    "compose": "sheet",
+    "group": "quay",
+    "category": "Quay barriers, each one straight segment of the same length",
+    "assets": [
+      "a straight wooden plank fence segment with two posts",
+      "a straight rope barrier: two short iron posts joined by one thick sagging rope",
+      "a straight low quay stone wall segment with a flat cap",
+      "a straight row of three wooden fish drying racks"
+    ],
+    "names": [
+      "plank-fence",
+      "rope-barrier",
+      "stone-wall",
+      "drying-rack"
+    ],
+    "footprint": [
+      2,
+      0.5
+    ]
+  },
+  {
+    "target": "street-lamp",
+    "kind": "prop",
+    "compose": "single",
+    "group": "quay",
+    "subject": "a tall iron harbour street lamp: a thin navy post on a small square stone foot, with one square lamp head of lit yellow glass at the top",
+    "footprint": [
+      0.5,
+      0.5
+    ],
+    "height": 3.5,
+    "rise": 3.5
+  },
+  {
+    "target": "boat",
+    "kind": "vehicle",
+    "compose": "single",
+    "group": "quay",
+    "subject": "a small wooden fishing boat with a teal hull, a plank deck, a short mast with a furled sand cloth sail and a small cabin at the stern, shown whole with its keel, out of the water",
+    "footprint": [
+      1,
+      3
+    ],
+    "rise": 2,
+    "height": 2.6,
+    "facing": "se"
+  },
+  {
+    "target": "sailor",
+    "kind": "visitor",
+    "compose": "strip",
+    "group": "quay",
+    "subject": "a small round sailor with a teal knitted cap, a sand and navy striped jumper and short boots",
+    "frames": [
+      "idle-se",
+      "step-a-se",
+      "step-b-se",
+      "idle-ne",
+      "step-a-ne",
+      "step-b-ne"
+    ],
+    "facings": [
+      "se",
+      "se",
+      "se",
+      "ne",
+      "ne",
+      "ne"
+    ],
+    "fps": 6
+  },
+  {
+    "target": "cobble",
+    "kind": "tile",
+    "compose": "texture",
+    "group": "ground",
+    "subject": "flat rounded quay cobblestones, closely fitted, in two or three close grey tones with thin dark navy joints"
+  },
+  {
+    "target": "sea",
+    "kind": "tile",
+    "compose": "texture",
+    "group": "ground",
+    "subject": "calm harbour water in flat teal, with a few short lighter wave lines",
+    "animate": {
+      "frames": 4,
+      "periodMs": 1600,
+      "ripple": 0.02,
+      "shimmer": 0.1
+    }
+  },
+  {
+    "target": "quay-stone",
+    "kind": "tile",
+    "compose": "texture",
+    "group": "ground",
+    "surface": "wall",
+    "subject": "a quay wall of large cut grey stone blocks in even rows, with thin dark navy joints and a darker band at the bottom"
+  },
+  {
+    "target": "quay-edge",
+    "kind": "tile",
+    "compose": "tileset",
+    "group": "ground",
+    "shape": "square",
+    "upper": "cobble/cobble",
+    "lower": "sea/sea",
+    "edge": "a straight kerb of long cut pale stones with a dark navy outline, and a thin lighter foam line on the water against it"
+  },
+  {
+    "target": "quay-edge-iso",
+    "kind": "tile",
+    "compose": "tileset",
+    "group": "ground",
+    "view": "isometric",
+    "source": "quay-edge",
+    "side": "quay-stone/quay-stone",
+    "depth": 0.5
+  },
+  {
+    "target": "shop-wall",
+    "kind": "wall",
+    "compose": "backdrop",
+    "group": "shop",
+    "subject": "a flat shop wall of sand plaster above a band of upright teal wood boards on its lower third, with a thin dark navy line between them. The plaster and the boards run to both ends of the picture",
+    "aspect": "2:1",
+    "width": 5
+  },
+  {
+    "target": "shop-walls",
+    "kind": "wall",
+    "compose": "iso-wall",
+    "group": "shop",
+    "base": "shop-wall/shop-wall",
+    "length": 4,
+    "height": 2.5
+  },
+  {
+    "target": "shop-room",
+    "kind": "room",
+    "compose": "backdrop",
+    "group": "shop",
+    "subject": "an empty fish shop room with a wood plank floor and sand plaster walls with a band of teal boards along the bottom",
+    "footprint": [
+      3,
+      2
+    ],
+    "rise": 2.5
+  }
+]

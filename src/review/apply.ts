@@ -45,6 +45,8 @@ export function reviewAssets(config: ResolvedConfig, manifest: Manifest, change:
   if (unknown.length) throw new Error(`"${target.target}" has no asset ${unknown.map((name) => `"${name}"`).join(', ')}`);
   // Tiles of two versions do not fit each other.
   if (target.compose === 'tileset' && chosen.length < all.length) throw new Error(`"${target.target}" is a tileset: review all of its tiles together. Leave out the asset names.`);
+  // The frames of an effect are one clip.
+  if (target.compose === 'effect' && chosen.length < all.length) throw new Error(`"${target.target}" is an effect: review all of its frames together. Leave out the asset names.`);
   if (change.status === 'approved') {
     const problem = approvalProblem(config, target, chosen);
     if (problem) throw new Error(problem);

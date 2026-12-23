@@ -6,7 +6,7 @@ Image 1 is the image to edit. {{#if part}}The other attached images are referenc
 {{/if}}
 {{#each refs}}
 {{#if guide}}
-- Image {{n}} is a guide for the view, made of plain grey shapes. Match the direction of its edges and its ratio of width, depth and height. Do not draw its shapes, its lines or its colours.
+- Image {{n}} is a guide for the view, made of plain grey shapes. Match the direction of its edges and its ratio of width, depth and height. Every part of the new art, down to the smallest, has the same three edge directions as the guide. Do not draw its shapes, its lines or its colours.
 {{/if}}
 {{#if character}}
 - Image {{n}} ({{name}}) is the approved character. Draw this exact character: the same head and body shape, the same body width and height, the same proportions between head, body and limbs, the same face, clothes, colours and edge treatment. Do not redesign it.

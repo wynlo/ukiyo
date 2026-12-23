@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
 import { assetNames, drawnFloor, splitRef, tileSources, type TextureTarget, type TilesetTarget } from '../manifest.js';
-import { rawPath, readMeta, stagePath, targetDir, type TargetMeta } from '../meta.js';
+import { rawPath, readMeta, stagePath, targetDir, type FailedCheck, type TargetMeta } from '../meta.js';
 import { readRaster, toSharp, writePng, type Raster } from '../ops/raster.js';
-import { applyRepair, makeSeamless, repairInput, resizeWrapped, SEAM_LIMIT } from '../ops/texture.js';
+import { applyRepair, makeSeamless, repairInput, resizeWrapped, SEAM_LIMIT, STEP_LIMIT, REPAIR_LIMIT } from '../ops/texture.js';
 import { applyFrontEdge, drawFaceTiles, drawFrontMap, faceAtFoot, faceNames, frontMapRegions } from '../ops/front.js';
 import { alignEdges, applyEdge, BLOCK, cutTiles, drawMap, lockEdges, TILE_NAMES, tileName, toIso } from '../ops/tileset.js';
 import { fileSha } from '../approved.js';
@@ -55,15 +55,16 @@ export function createTileSteps(core: Core, cut: CutSteps) {
   };
 
   /** The repeating texture at the px of its source, made from `cut/`. `repaired`: its joins come from the repair edit. */
-  const seamless = async (target: TextureTarget): Promise<{ raster: Raster; seam: number; repaired: boolean }> => {
-    const { raster, seam } = await makeSeamless(await readRaster(stagePath(config, target.target, 'cut', target.target)), target.flatten);
-    if (!target.repair || !repairs(target, repairInput(raster))) return { raster, seam, repaired: false };
-    return { raster: await applyRepair(raster, await readRaster(frameFile(target.target, 'repair'))), seam, repaired: true };
+  const seamless = async (target: TextureTarget): Promise<{ raster: Raster; seam: number; step: number; drift: number; repaired: boolean }> => {
+    const { raster, seam, step } = await makeSeamless(await readRaster(stagePath(config, target.target, 'cut', target.target)), target.flatten);
+    if (!target.repair || !repairs(target, repairInput(raster))) return { raster, seam, step, drift: 0, repaired: false };
+    const repair = await applyRepair(raster, await readRaster(frameFile(target.target, 'repair')));
+    return { raster: repair.raster, seam, step, drift: repair.drift, repaired: true };
   };
 
   const finalizeTexture = async (target: TextureTarget, meta: TargetMeta): Promise<number> => {
     const name = target.target;
-    const { raster, seam, repaired } = await seamless(target);
+    const { raster, seam, step, drift, repaired } = await seamless(target);
     const floor = drawnFloor(target) ?? 0;
     const width = widthOf(target);
     const size = Math.max(width, floor);
@@ -72,14 +73,23 @@ export function createTileSteps(core: Core, cut: CutSteps) {
     fs.mkdirSync(path.dirname(output), { recursive: true });
     await writePng(await resizeWrapped(raster, size), output);
     const ratio = raster.width / size;
-    meta.assets[name] = { ...meta.assets[name]!, width: size, height: size, anchor: { x: 0, y: 0 }, detail: ratio < 0.99 ? Math.round(ratio * 1000) / 1000 : 1, sourceScale: Math.round(ratio * 1000) / 1000, seam: Math.round(seam * 100) / 100 };
+    meta.assets[name] = { ...meta.assets[name]!, width: size, height: size, anchor: { x: 0, y: 0 }, detail: ratio < 0.99 ? Math.round(ratio * 1000) / 1000 : 1, sourceScale: Math.round(ratio * 1000) / 1000, seam: Math.round(seam * 100) / 100, step: Math.round(step * 100) / 100 };
     meta.warnings = meta.warnings.filter((w) => !w.startsWith('texture '));
     const warn = (message: string) => {
       meta.warnings.push(`texture ${message}`);
       emit({ type: 'warn', step: 'final', target: name, message });
     };
     if (target.repair && !repaired) warn(`has no repair of its current image. Run \`ukiyo gen ${name}\`, \`ukiyo cut ${name}\` and \`ukiyo final ${name}\`.`);
-    else if (seam > SEAM_LIMIT && !target.repair) warn(`join may show (score ${seam.toFixed(1)}, limit ${SEAM_LIMIT}). Set "repair": true, or generate it again.`);
+    // Defects that a look at a small proof can miss. They stop approval and `pack`.
+    const failed: FailedCheck[] = [];
+    const fail = (check: string, message: string) => {
+      failed.push({ name: check, output: message });
+      warn(message);
+    };
+    if (!repaired && seam > SEAM_LIMIT) fail('texture-join', `the two ends do not match (join score ${seam.toFixed(1)}, limit ${SEAM_LIMIT}). ${target.repair ? '' : 'Set "repair": true, or generate it again. '}A material with bands or one large part does not repeat: use a backdrop for a wall panel.`);
+    else if (!repaired && step > STEP_LIMIT) fail('texture-join', `the join cuts through shapes (step ${step.toFixed(1)}, limit ${STEP_LIMIT}). Generate it again${target.repair ? '' : ', or set "repair": true'}.`);
+    if (repaired && drift > REPAIR_LIMIT) fail('texture-repair', `the repair moved the pattern, so a faded second copy shows at the joins (drift ${drift.toFixed(2)}, limit ${REPAIR_LIMIT}). Remove "repair" when the join is good without it, or run \`ukiyo gen --force ${name}\`.`);
+    meta.checks = failed.length ? failed : undefined;
     return size;
   };
 

@@ -1,4 +1,4 @@
-import { eachRegion, type Raster } from './raster.js';
+import { eachRegion, hsv, morph, type Raster } from './raster.js';
 
 /*
  * Light emitters: where a picture gives off light at night.
@@ -28,8 +28,8 @@ export type LightRules = {
   lit: {
     /** Lowest HSV value (0-1) of a lit pixel. */
     minValue: number;
-    /** Hue band of a warm lit pixel, degrees. */
-    hue: [number, number];
+    /** Hue bands of a lit pixel that has colour, degrees. A band whose start is over its end goes through 0. */
+    hue: [number, number][];
     /** Lowest saturation of a warm lit pixel. */
     minSat: number;
     /** A pale pixel at least this bright is lit whatever its hue (a flame's core). */
@@ -47,7 +47,7 @@ export type LightRules = {
 };
 
 export const DEFAULT_LIGHT_RULES: LightRules = {
-  lit: { minValue: 0.9, hue: [35, 75], minSat: 0.25, core: { maxSat: 0.35, minValue: 0.95 } },
+  lit: { minValue: 0.9, hue: [[35, 75]], minSat: 0.25, core: { maxSat: 0.35, minValue: 0.95 } },
   body: { minValue: 0.72 },
   open: 1,
   minArea: 8,
@@ -72,47 +72,40 @@ export type LightPoint = LightRegion & {
   piece?: string;
   /** `base` or the id of an `add`: the art the piece was cut from. */
   from?: string;
+  /** How the light changes with time. Set by `pack`, from the material of the piece or from `rig.lights`. */
+  flicker?: { kind: 'steady' | 'flicker' | 'pulse'; amount: number; periodMs: number };
+  /** The `particles` target the light gives off, from its top. Set by `pack`. */
+  emitter?: string;
 };
 
-function hsv(r: number, g: number, b: number): [number, number, number] {
-  const R = r / 255;
-  const G = g / 255;
-  const B = b / 255;
-  const max = Math.max(R, G, B);
-  const d = max - Math.min(R, G, B);
-  let h = 0;
-  if (d > 0) {
-    h = max === R ? ((G - B) / d + 6) % 6 : max === G ? (B - R) / d + 2 : (R - G) / d + 4;
-    h *= 60;
-  }
-  return [h, max > 0 ? d / max : 0, max];
-}
-
-function morph(mask: Uint8Array, width: number, height: number, grow: boolean): Uint8Array {
-  const out = new Uint8Array(mask.length);
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      let v = grow ? 0 : 1;
-      for (let dy = -1; dy <= 1 && v === (grow ? 0 : 1); dy += 1) {
-        for (let dx = -1; dx <= 1; dx += 1) {
-          const X = x + dx;
-          const Y = y + dy;
-          const s = X < 0 || Y < 0 || X >= width || Y >= height ? 0 : mask[Y * width + X]!;
-          if (grow && s) v = 1;
-          if (!grow && !s) v = 0;
-        }
-      }
-      out[y * width + x] = v;
-    }
-  }
-  return out;
-}
-
 /**
- * The lit regions of `raster`, in its px. `within` limits the search to a
- * mask (a piece's pixels); without it every opaque pixel counts.
+ * The light of one frame of an effect that is drawn as light: one point at
+ * the centre of its brightness. `intensity` is the light the frame gives
+ * (alpha times brightness, summed), not yet a share of the brightest frame.
  */
-export function detectLights(raster: Raster, mode: LightMode, rules: LightRules = DEFAULT_LIGHT_RULES, within?: Uint8Array): LightRegion[] {
+export function effectLight(raster: Raster): LightRegion | undefined {
+  const { width, height, data } = raster;
+  let [sx, sy, sum, r, g, b, area] = [0, 0, 0, 0, 0, 0, 0];
+  for (let p = 0; p < width * height; p += 1) {
+    const i = p * 4;
+    const alpha = data[i + 3]! / 255;
+    if (alpha <= 0) continue;
+    const w = (alpha * Math.max(data[i]!, data[i + 1]!, data[i + 2]!)) / 255;
+    sx += ((p % width) + 0.5) * w;
+    sy += (Math.floor(p / width) + 0.5) * w;
+    r += data[i]! * w;
+    g += data[i + 1]! * w;
+    b += data[i + 2]! * w;
+    sum += w;
+    if (alpha >= 0.4) area += 1;
+  }
+  if (sum <= 0 || area === 0) return undefined;
+  const hex = (v: number) => Math.round(v).toString(16).padStart(2, '0');
+  return { x: round(sx / sum), y: round(sy / sum), radius: round(Math.sqrt(area / Math.PI)), color: `#${hex(r / sum)}${hex(g / sum)}${hex(b / sum)}`, intensity: sum };
+}
+
+/** The pixels that are drawn lit, opened so that thin slivers are not in it. 1 where lit. */
+export function litMask(raster: Raster, mode: LightMode, rules: LightRules = DEFAULT_LIGHT_RULES, within?: Uint8Array): Uint8Array {
   const { width, height, data } = raster;
   let mask: Uint8Array = new Uint8Array(width * height);
   for (let p = 0; p < width * height; p += 1) {
@@ -124,12 +117,22 @@ export function detectLights(raster: Raster, mode: LightMode, rules: LightRules 
       continue;
     }
     const { lit } = rules;
-    const warm = v >= lit.minValue && h >= lit.hue[0] && h <= lit.hue[1] && s >= lit.minSat;
+    const warm = v >= lit.minValue && s >= lit.minSat && lit.hue.some(([from, to]) => (from <= to ? h >= from && h <= to : h >= from || h <= to));
     const core = v >= lit.core.minValue && s <= lit.core.maxSat;
     if (warm || core) mask[p] = 1;
   }
   for (let k = 0; k < rules.open; k += 1) mask = morph(mask, width, height, false);
   for (let k = 0; k < rules.open; k += 1) mask = morph(mask, width, height, true);
+  return mask;
+}
+
+/**
+ * The lit regions of `raster`, in its px. `within` limits the search to a
+ * mask (a piece's pixels); without it every opaque pixel counts.
+ */
+export function detectLights(raster: Raster, mode: LightMode, rules: LightRules = DEFAULT_LIGHT_RULES, within?: Uint8Array): LightRegion[] {
+  const { width, height, data } = raster;
+  const mask = litMask(raster, mode, rules, within);
 
   type Comp = { n: number; sx: number; sy: number; r: number; g: number; b: number; v: number; x0: number; y0: number; x1: number; y1: number };
   const comps: Comp[] = [];
@@ -312,7 +315,7 @@ export function findLitCopies(base: Raster, templates: readonly LitTemplate[], e
 export function atlasLights(
   lights: readonly LightPoint[],
   content: { x: number; y: number; width: number; height: number },
-): { x: number; y: number; radius: number; color?: string; intensity?: number; piece?: string }[] {
+): { x: number; y: number; radius: number; color?: string; intensity?: number; piece?: string; flicker?: LightPoint['flicker']; emitter?: string }[] {
   const w = Math.max(1, content.width);
   const h = Math.max(1, content.height);
   return lights.map((l) => ({
@@ -322,5 +325,7 @@ export function atlasLights(
     ...(l.color ? { color: l.color } : {}),
     ...(l.intensity !== undefined ? { intensity: l.intensity } : {}),
     ...(l.piece ? { piece: l.piece } : {}),
+    ...(l.flicker && l.flicker.kind !== 'steady' ? { flicker: l.flicker } : {}),
+    ...(l.emitter ? { emitter: l.emitter } : {}),
   }));
 }

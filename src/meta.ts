@@ -45,6 +45,8 @@ export type AssetMeta = {
   content?: Box;
   /** Pivot as a fraction of the final frame. */
   anchor?: { x: number; y: number };
+  /** Water regions in final px (`rig.water`). `fill` is the share of each box that is water. */
+  water?: { x: number; y: number; width: number; height: number; fill: number }[];
   /** Isometric art: its footprint and direction. Written to the atlas frame. */
   iso?: IsoMeta;
   /** Isometric art: the grid settings that the final was made with (`isoKey` in `view.ts`). */
@@ -66,6 +68,8 @@ export type AssetMeta = {
   sourceScale?: number;
   /** Textures: how much the worst join shows. About 1 is the texture's own variation (`ops/texture.ts`). */
   seam?: number;
+  /** Textures: the change that the join cut adds, against the grain of the image. `final` fails the texture above `STEP_LIMIT`. */
+  step?: number;
   /** Layer targets: how well the edit lined up with its base. */
   registration?: { iou: number; scale: number; coverage: number };
   /** Split targets: where this output sits on its base and how it moves. Written to the atlas frame. */
@@ -238,7 +242,7 @@ export type TargetMeta = {
   target: string;
   compose: Target['compose'];
   kind: string;
-  game?: string;
+  group?: string;
   prompt?: string;
   /** `prompts.version` the prompt was composed with. */
   promptVersion?: string;
@@ -259,6 +263,14 @@ export type TargetMeta = {
   drawnFrom?: string;
   /** Textures: the hash of the px of `repair-input.png`, the image that `frames/repair.png` is an edit of. */
   repairOf?: string;
+  /**
+   * Effect targets: how `cut` made the clip. `cutFrom`: the hash of the images.
+   * `sources`: the frames they hold. For a loop, `start` is the source frame
+   * it starts on, `blended` the last frames that are mixed with the frames
+   * before the start, and `closure` the step from the last frame to the first
+   * over the mean step between frames.
+   */
+  effect?: { cutFrom: string; sources: number; start?: number; blended?: number; closure?: number };
   /** Split targets: the review of the part plan (pieces, joints, motion). A rejected plan does not pack. */
   plan?: { status: ReviewStatus; note?: string; reviewedAt?: string };
   /** Split targets: every light of the prop, in px of the base's final PNG, each with the piece that carries it. */
@@ -267,6 +279,8 @@ export type TargetMeta = {
   references?: ReferenceRecord[];
   /** The last run of the post-final gates. `pack` refuses the target when it failed. */
   gate?: GateRecord;
+  /** The checks of `final` that this art failed. Approval and `pack` refuse the target while there is one. */
+  checks?: FailedCheck[];
   /** Split targets: the hash of the base final the masks, lights and plate were made for. */
   fitsBase?: string;
   /** Split targets: the base final changed since the masks, lights and plate were made. */
@@ -277,9 +291,12 @@ export type TargetMeta = {
 export type GateRecord = { at: string; passed: boolean; results: { name: string; code: number; output: string; blocksPack?: boolean }[] };
 
 /** The failed post-final gate that stops approval and `pack`, if there is one. */
-export function blockingGate(meta: TargetMeta) {
-  return meta.gate?.results.find((r) => r.code !== 0 && r.blocksPack !== false);
+export function blockingGate(meta: TargetMeta): { name: string; output: string } | undefined {
+  return meta.checks?.[0] ?? meta.gate?.results.find((r) => r.code !== 0 && r.blocksPack !== false);
 }
+
+/** A check of `final` that the art failed: a defect that ukiyo measures itself, with no project gate. */
+export type FailedCheck = { name: string; output: string };
 
 /** New art: every asset goes back to the review gate. */
 export function resetReview(meta: TargetMeta, names?: string[]): void {
@@ -320,11 +337,13 @@ export function readMeta(config: ResolvedConfig, target: Target): TargetMeta {
   if (fs.existsSync(file)) {
     meta = JSON.parse(fs.readFileSync(file, 'utf8')) as TargetMeta;
   } else {
-    meta = { target: target.target, compose: target.compose, kind: target.kind, game: target.game, warnings: [], assets: {} };
+    meta = { target: target.target, compose: target.compose, kind: target.kind, group: target.group, warnings: [], assets: {} };
   }
   meta.compose = target.compose;
   meta.kind = target.kind;
-  meta.game = target.game;
+  meta.group = target.group;
+  // `group` had the name `game` in older meta files.
+  delete (meta as { game?: string }).game;
   meta.warnings ??= [];
   meta.assets ??= {};
   for (const name of names) {
@@ -405,7 +424,7 @@ export function targetStatus(config: ResolvedConfig, target: Target, packedNames
     packed: packed === 0 ? 'missing' : packed === names.length ? 'done' : 'partial',
     review: count(present.map((asset) => asset.status)),
     ...(target.compose === 'split' ? { plan: meta.plan?.status ?? 'pending' } : {}),
-    lights: count(target.compose === 'split' ? [] : present.filter((asset) => asset.lights?.length).map((asset) => asset.lightReview?.status)),
+    lights: count(target.compose === 'split' || target.compose === 'effect' ? [] : present.filter((asset) => asset.lights?.length).map((asset) => asset.lightReview?.status)),
     effects: count(present.flatMap((asset) => (asset.effects ? [asset.effects.status] : []))),
     stale: stale.filter((name) => meta.assets[name]?.status === 'approved'),
     warnings: aspect.length ? [...meta.warnings, `aspect: ${aspect.join(', ')}`] : meta.warnings,

@@ -1,5 +1,9 @@
 TASK:
-Create one production-ready sticker sheet containing exactly {{assets.length}} game sprites.
+Create one production-ready sticker sheet containing exactly {{assets.length}} {{#if iso}}isometric {{/if}}game sprites.
+{{#if iso}}
+
+{{> iso}}
+{{/if}}
 
 {{> head}}
 
@@ -17,7 +21,7 @@ Arrange the assets in a neat grid in reading order (left to right, then top to b
 Keep every asset isolated.
 Do not let assets touch or overlap.
 {{#if iso}}
-{{> iso}}
+Every asset has the same isometric view, from the same corner.
 {{else}}
 Use front-facing views only.
 {{/if}}
@@ -50,4 +54,7 @@ FINAL CHECK:
 Exactly {{assets.length}} assets.
 Every requested asset is present once, in the listed order.
 Every asset is separate, readable, and crop-safe.
+{{#if iso.footprint}}
+No part is drawn flat from the front: no window, door, sign, board or awning has a level edge.
+{{/if}}
 {{> additional}}

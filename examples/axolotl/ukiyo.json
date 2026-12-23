@@ -32,7 +32,7 @@
   },
   "atlas": {
     "dir": "atlas",
-    "groupBy": "game",
+    "groupBy": "group",
     "scale": 3,
     "groupScale": {},
     "unit": 64,

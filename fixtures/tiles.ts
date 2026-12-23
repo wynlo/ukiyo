@@ -94,7 +94,7 @@ const provider: ImageProvider = {
   },
 };
 
-const tile = { kind: 'tile', game: 'land' };
+const tile = { kind: 'tile', group: 'land' };
 const manifest: object[] = [
   { ...tile, target: 'grass', compose: 'texture', subject: 'grass' },
   { ...tile, target: 'path', compose: 'texture', subject: 'path', repair: true },
@@ -464,12 +464,19 @@ fs.writeFileSync(manifestFile, JSON.stringify(changedLight));
 events = [];
 await pipeline.finalize(['path'], true);
 assert.match(messages('warn', 'path').join(), /no repair of its current image/, '`flatten` changes the joins');
+// With no `flatten` and no repair, the light corner and the dark corner meet at the join. That is a failed check, not a warning only.
+assert.match(messages('warn', 'path').join(), /the two ends do not match/, 'a join that shows fails the texture');
+assert.equal(readMeta(config, targets[1]!).checks?.[0]?.name, 'texture-join', 'the failed check is recorded');
+assert.throws(() => reviewAssets(config, targets, { target: 'path', assets: [], status: 'approved' }), /failed its gate/, 'a failed check stops approval');
+({ config, targets, pipeline } = open());
 
 // Frames that ship are not dropped by accident.
 const lower = JSON.parse(JSON.stringify(manifest));
 lower[8].height = 1.2;
 fs.writeFileSync(manifestFile, JSON.stringify(lower));
 ({ config, targets, pipeline } = open());
+await pipeline.finalize(['path'], true);
+assert.equal(readMeta(config, targets[1]!).checks, undefined, 'a good final clears the failed check');
 await pipeline.finalize();
 for (const target of targets) approve(target.target);
 events = [];
@@ -502,7 +509,7 @@ refused([grass, { ...tile, target: 'a', compose: 'tileset', upper: 'grass/grass'
 refused([grass, { ...tile, target: 'a', compose: 'tileset', view: 'isometric', source: 'grass' }], /must name a top-down tileset/);
 refused([{ ...tile, target: 'a', compose: 'tileset', view: 'side', upper: 'grass/grass' }, grass], /must come after/);
 refused([grass, { ...tile, target: 'a', compose: 'split', base: 'grass/grass', subject: 'x', pieces: [{ id: 'p', polygon: [[0, 0], [1, 0], [1, 1]], joint: [0, 0] }] }], /is a texture output/);
-fs.writeFileSync(manifestFile, JSON.stringify([grass, { target: 'cup', kind: 'item', compose: 'single', game: 'grass', subject: 'a cup' }]));
+fs.writeFileSync(manifestFile, JSON.stringify([grass, { target: 'cup', kind: 'item', compose: 'single', group: 'grass', subject: 'a cup' }]));
 assert.throws(open, /name of an atlas group/);
 
 fs.rmSync(root, { recursive: true, force: true });

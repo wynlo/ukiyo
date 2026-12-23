@@ -1,0 +1,123 @@
+{
+  "target": "boat",
+  "compose": "single",
+  "kind": "vehicle",
+  "group": "quay",
+  "warnings": [
+    "angle boat: the lower left edge is at 21° and the lower right edge is at 50°, not 27°. It does not line up with the grid."
+  ],
+  "assets": {
+    "boat": {
+      "name": "boat",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/boat/guide.png",
+          "role": "guide",
+          "source": "guide",
+          "sha256": "aac6da9ff3e9d2ac"
+        },
+        {
+          "n": 2,
+          "path": "art/generated/fish-shop/raw.png",
+          "role": "style",
+          "source": "first-target",
+          "sha256": "ee28d8a8f6f83cd8"
+        }
+      ],
+      "cutFrom": "7b6ddc5a2aeba0b5",
+      "isoKey": "{\"cell\":2,\"footprint\":[1,3],\"facing\":\"se\",\"height\":2.6}",
+      "width": 353,
+      "height": 333,
+      "detail": 1,
+      "sourceScale": 3.074,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.7334834834834835
+      },
+      "iso": {
+        "footprint": [
+          1,
+          3
+        ],
+        "facing": "se",
+        "flip": "sw"
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 353,
+        "height": 333
+      },
+      "complexity": {
+        "score": 0.279,
+        "regions": 18,
+        "protrusion": 0.09,
+        "edges": 0.565,
+        "components": 1
+      },
+      "effects": {
+        "wind": "none",
+        "light": "none",
+        "lights": 0,
+        "lit": 4,
+        "why": "no wind material; 4 regions look lit, not a light source by the rules: check",
+        "hash": "79b1a09842c5",
+        "source": "plan",
+        "status": "approved",
+        "reviewedAt": "2026-12-23T03:42:09.588Z"
+      },
+      "reviewedAt": "2026-12-23T03:42:09.474Z",
+      "approved": {
+        "sha256": "04769f60d3396899",
+        "at": "2026-12-23T03:42:09.487Z",
+        "scale": 2,
+        "width": 353,
+        "height": 333,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 353,
+          "height": 333
+        },
+        "anchor": {
+          "x": 0.5,
+          "y": 0.7334834834834835
+        },
+        "iso": {
+          "footprint": [
+            1,
+            3
+          ],
+          "facing": "se",
+          "flip": "sw"
+        },
+        "isoKey": "{\"cell\":2,\"footprint\":[1,3],\"facing\":\"se\",\"height\":2.6}",
+        "detail": 1,
+        "sourceScale": 3.074
+      }
+    }
+  },
+  "prompt": "TASK:\nCreate one production-ready isometric game sprite: a small wooden fishing boat with a teal hull, a plank deck, a short mast with a furled sand cloth sail and a small cabin at the stern, shown whole with its keel, out of the water.\n\nISOMETRIC VIEW:\nThis is isometric art (2:1 dimetric) for a game on a diamond grid. The camera looks down at 30 degrees from a corner. Parallel edges stay parallel, with no perspective and no vanishing point.\nBuild each asset like a small model made of blocks. Three sides of every solid part show: its top, its left side and its right side.\nEvery straight edge has one of three directions. This applies to the main body and to every small part on it:\n- An upright edge is vertical.\n- An edge along a left side goes down to the right: exactly 1 px down for each 2 px across, about 27 degrees from the horizontal.\n- An edge along a right side goes up to the right at the same angle.\nNo straight edge is horizontal. A level edge means that the part is drawn flat, as seen straight from the front. That is wrong in this view.\nOnly a sloped surface, such as a roof or a ramp, has edges in other directions.\nA part that is flat on a wall (a window, a door, a shutter, a board, a plank, a poster) lies in that wall. It is a slanted parallelogram: its upright edges are vertical, and its top and bottom edges are parallel to the top and bottom edges of that wall. It is never a rectangle with level top and bottom edges.\nA part that sticks out from a wall (a bracket, a beam, an awning, a shelf, a step, a hanging sign) leaves the wall in the direction of the other visible side. It is a thin block with a top, a left side and a right side, like every other part.\nA board that hangs from a bracket is a thin slab. Its wide face slants like one of the two visible walls. It does not turn to face the viewer. It hangs in front of its wall and does not reach past the corners of the asset.\nA round part follows the view too. A circle on a wall is a slanted ellipse. A circle on a top is an ellipse that is twice as wide as it is tall.\nOn the ground, the left side of each asset is 1 cell long and its right side is 3 cells long. Its lowest point is the corner between them.\nThe subject is facing the lower right of the picture, so its front shows on the right side.\nThe light comes from the upper left: every top is the lightest, every left side is darker, and every right side is the darkest. This applies to small parts too.\nNo cast shadow and no ground tile under the art.\n\nPROJECT CONTEXT:\nHarbor Market: Isometric harbour market: shops and a warehouse on a stone quay, boats at the water, a lit street at dusk and a sailor who walks the quay.\n\nSTYLE:\nSTYLE LOCK: A busy little harbour market at dusk, in outlined flat isometric shapes.\n\nPRIMARY GOAL: Sprites for a phone game on an isometric grid. All sprites must look like one illustrator drew them.\n\nCORE AESTHETIC: Thick dark navy outlines round flat colour. Sturdy plank and brick buildings, stone quay pieces, small wooden boats, round sailors with small dark dot eyes.\n\nEDGES: One thick even navy outline (#22304A) round every object. Thinner navy lines separate its parts.\n\nCOLOR: Sand (#E8D3A2), plank (#B9814F) with dark plank (#7A4E33), brick red (#C2543C), teal (#3F8F95) with deep teal (#2A6670), quay stone (#9AA3A8). Lit windows and lamp glass are lamp yellow (#FFD766). Magenta is only the background.\n\nSHADING: Three flat shades for each object: light top, middle left side, dark right side.\n\nVIEW AND PROPORTION: 2:1 isometric with parallel lines and no vanishing point. Characters are two or three heads tall.\n\nDETAIL LEVEL: Readable at very small sizes. No small patterns, no text, no letters on signs.\n\nCOMPOSITION: Every asset is isolated on the plain background, with no ground, no shadow on the ground, no glow round lights and no particles around it.\n\nPALETTE:\nMagenta #FF00FF (background), Navy #22304A (outline), Sand #E8D3A2 (fill), Plank #B9814F (fill), Dark Plank #7A4E33 (shade), Brick #C2543C (fill), Teal #3F8F95 (fill), Deep Teal #2A6670 (shade), Quay Stone #9AA3A8 (fill), Lamp #FFD766 (fill)\n\nSHAPE LANGUAGE:\nblocky, sturdy, slightly rounded corners, clear top, left and right sides\n\nRENDERING RULES:\n- one thick dark navy outline round every object\n- one flat colour for each side of an object\n- lit windows and lamp glass are flat warm lamp yellow\n- crisp edges, high resolution\n- readable at small sizes\n- isolated presentation with large spacing\n\nCANVAS AND LAYOUT:\nOutput size 1024x1024. Solid flat background #FF00FF with no texture, no vignette, no border. Nothing in the picture may use a colour close to the background colour.\nOne asset only, centred, filling about 80% of the canvas, fully inside the frame.\nNo ground line, no scene, no labels, no text.\n\nSPRITE RULES:\nStrong rounded silhouette, readable when shrunk.\nUse #22304A outlines, one thick even outline round every object, and thinner lines of the same colour inside it, with rounded caps and joins.\nFlat fills. The top of each object is the lightest, the left side is a middle shade and the right side is the darkest. No gradients.\n\nNEGATIVE PROMPT:\ngradients, perspective, vanishing point, cast shadow, ground plane, realism, photo, 3D render, glossy highlights, tiny details, text, letters, labels, watermark, sparkles, particles, glow, halo, pink, purple\n\nFINAL CHECK:\nExactly one asset, complete, isolated, and crop-safe.\nNo part is drawn flat from the front: no window, door, sign, board or awning has a level edge.",
+  "promptVersion": "v1",
+  "references": [
+    {
+      "n": 1,
+      "path": "art/generated/boat/guide.png",
+      "role": "guide",
+      "source": "guide",
+      "sha256": "aac6da9ff3e9d2ac"
+    },
+    {
+      "n": 2,
+      "path": "art/generated/fish-shop/raw.png",
+      "role": "style",
+      "source": "first-target",
+      "sha256": "ee28d8a8f6f83cd8"
+    }
+  ],
+  "generatedAt": "2026-12-23T02:29:29.663Z",
+  "provider": "codex",
+  "finalScale": 2
+}

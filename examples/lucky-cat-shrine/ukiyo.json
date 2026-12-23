@@ -29,7 +29,7 @@
   },
   "atlas": {
     "dir": "atlas",
-    "groupBy": "game",
+    "groupBy": "group",
     "scale": 2,
     "unit": 64,
     "format": "phaser-hash",

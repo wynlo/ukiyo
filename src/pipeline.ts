@@ -27,7 +27,7 @@ export type Pipeline = ReturnType<typeof createPipeline>;
 /** The steps of the art pipeline. Each file in `pipeline/` holds the steps it is named after. */
 export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit: Emit, providerOverride?: ImageProvider, options: PipelineOptions = {}) {
   const core = createCore(config, manifest, emit, providerOverride, options);
-  const { byName, provider, references, pick } = core;
+  const { byName, provider, references, pick, limitHit, pausedUntil } = core;
   const lightsSteps = createLightsSteps(core);
   const cutSteps = createCutSteps(core);
   const splitSteps = createSplitSteps(core, lightsSteps);
@@ -65,6 +65,7 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     const kept = backup ? `; backup at ${backup} (\`ukiyo restore ${name}\` puts it back)` : '';
     // One image holds every asset of these targets, so a cut of it gives the same art again.
     const shared = asset && (target.compose === 'sheet' || target.compose === 'parts' || (target.compose === 'strip' && asset === target.frames[0]));
+    if (asset && target.compose === 'effect') emit({ type: 'warn', step: 'redo', target: name, message: `${asset} is made from the images of the effect, so \`ukiyo cut\` gives the same frame again. For new art, run \`ukiyo gen --force ${name}\`.` });
     if (shared) emit({ type: 'warn', step: 'redo', target: name, message: `${asset} is part of raw.png, so \`ukiyo cut\` gives the same art again. For new art, run \`ukiyo edit ${name} ${asset} "<change>"\` before the redo, or \`ukiyo gen --force ${name}\`.` });
     emit({ type: 'done', step: 'redo', target: name, message: `${removed.length ? `removed ${removed.length} path${removed.length === 1 ? '' : 's'}` : 'nothing to remove'}${kept}` });
   };
@@ -96,5 +97,5 @@ export function createPipeline(config: ResolvedConfig, manifest: Manifest, emit:
     await pack();
   };
 
-  return { provider, references, plan, gen, importFile, animate, edit, cut, finalize, motion, sheet, pack, status, redo, restore, review, all, pick };
+  return { provider, references, limitHit, pausedUntil, plan, gen, importFile, animate, edit, cut, finalize, motion, sheet, pack, status, redo, restore, review, all, pick };
 }

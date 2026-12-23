@@ -84,6 +84,8 @@ export function defaultSize(target: Target): string {
       return '1024x1024';
     case 'strip':
       return target.frames.length > 3 ? '1536x1024' : '1024x1024';
+    case 'effect':
+      return '1536x1024';
     case 'backdrop':
       // A room is about as tall as it is wide. Its `aspect` has no effect.
       if (isRoom(target)) return '1024x1024';
@@ -143,6 +145,9 @@ export function composePrompt(config: ResolvedConfig, target: Target): string {
       const poses = posesFor(config, templates, target);
       return templates.render('strip', { ...view, character: Boolean(target.character), frames: target.frames.map((name, index) => ({ n: index + 1, name, pose: poses[index], facing: frameFacing(target, index) })) });
     }
+
+    case 'effect':
+      return templates.render('effect', { ...view, count: target.frames, loop: target.loop, add: target.blend === 'add', bottom: target.anchor === 'bottom' });
 
     case 'backdrop':
       if (isRoom(target)) return templates.render('room', view);
@@ -254,6 +259,11 @@ export function composeFacePrompt(config: ResolvedConfig, target: PuppetTarget, 
     background: target.background ?? (config.cutout.mode === 'chroma' ? config.cutout.chroma : config.styleGuide.canvas.backgroundColor),
     label: label.trim(),
   });
+}
+
+/** Prompt for one more image of an effect: the frames that follow the ones in the source image. */
+export function composeTakePrompt(config: ResolvedConfig, target: Extract<Target, { compose: 'effect' }>): string {
+  return templatesFor(config).render('effect-take', { count: target.frames, subject: target.subject.trim() });
 }
 
 /** Prompt for `ukiyo edit`: the original prompt plus one instruction. */

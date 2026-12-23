@@ -81,6 +81,8 @@ function frameCount(target: Target): number {
       return target.assets.length;
     case 'strip':
       return target.frames.length;
+    case 'effect':
+      return target.frames;
     case 'parts':
       return target.parts.length;
     default:
@@ -103,7 +105,7 @@ function estimate(config: ResolvedConfig, target: Target, n: number): { request:
   // The opposite edges of a texture are laid over each other.
   if (target.compose === 'texture') return { request, image, cols: 1, rows: 1, px: Math.floor(Math.min(image.width, image.height) * (1 - OVERLAP)) };
   const aspect = declaredAspect(config, target)?.ratio ?? 1;
-  return { request, image, ...layout(limits, image, n, aspect, target.compose === 'strip') };
+  return { request, image, ...layout(limits, image, n, aspect, target.compose === 'strip' || target.compose === 'effect') };
 }
 
 /**

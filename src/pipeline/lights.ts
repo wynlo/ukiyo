@@ -1,12 +1,16 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import { assetNames, type SplitTarget, type Target } from '../manifest.js';
+import { assetNames, isDerived, type SplitTarget, type Target } from '../manifest.js';
 import { readMeta, stagePath, type AssetMeta, type EffectsReview } from '../meta.js';
 import { readRaster, type Raster } from '../ops/raster.js';
-import { DEFAULT_LIGHT_RULES, detectLights, type LightPoint, type LightRules } from '../ops/lights.js';
+import { DEFAULT_LIGHT_RULES, detectLights, effectLight, type LightPoint, type LightRules } from '../ops/lights.js';
+import { detectWater, type WaterRegion } from '../ops/water.js';
 import type { Core } from './core.js';
 
 export type LightsSteps = ReturnType<typeof createLightsSteps>;
+
+/** One hue band or a list of them, as a list. */
+const bands = (hue: [number, number] | [number, number][] | undefined): [number, number][] | undefined => (hue === undefined ? undefined : typeof hue[0] === 'number' ? [hue as [number, number]] : (hue as [number, number][]));
 
 /** Light points and the wind and light classification. */
 export function createLightsSteps(core: Core) {
@@ -21,7 +25,7 @@ export function createLightsSteps(core: Core) {
     const own = config.rig?.lights;
     const d = DEFAULT_LIGHT_RULES;
     return {
-      lit: { ...d.lit, ...(own?.lit ?? {}), core: own?.lit?.core ?? d.lit.core, hue: own?.lit?.hue ?? d.lit.hue },
+      lit: { ...d.lit, ...(own?.lit ?? {}), core: own?.lit?.core ?? d.lit.core, hue: bands(own?.lit?.hue) ?? d.lit.hue },
       body: own?.body ?? d.body,
       open: own?.open ?? d.open,
       minArea: own?.minArea ?? d.minArea,
@@ -105,5 +109,56 @@ export function createLightsSteps(core: Core) {
     return own?.lights;
   };
 
-  return { lightRules, emitsOf, isLightSource, proposeEffects, ownLights, frameLights };
+  /**
+   * The light of each frame of an effect that is drawn as light, in px of its
+   * final PNG. `intensity` is a share of the brightest frame, so the frames
+   * in order are how the light changes with time.
+   */
+  const effectLights = async (target: Target, outputs: string[]): Promise<Map<string, LightPoint[]>> => {
+    const found = new Map<string, LightPoint[]>();
+    if (target.compose !== 'effect' || target.blend !== 'add') return found;
+    for (const name of outputs) {
+      const file = stagePath(config, target.target, 'final', name);
+      const light = fs.existsSync(file) ? effectLight(await readRaster(file)) : undefined;
+      if (light) found.set(name, [light]);
+    }
+    const peak = Math.max(0, ...[...found.values()].map(([light]) => light!.intensity));
+    for (const [light] of found.values()) light!.intensity = peak > 0 ? Math.round((light!.intensity / peak) * 100) / 100 : 0;
+    return found;
+  };
+
+  /**
+   * The lights of a frame with what `pack` adds: how each changes with time
+   * (`flicker`) and the particles it gives off (`emitter`). A light on a
+   * split piece takes them from the material of the piece. Any other light
+   * takes them from `rig.lights`.
+   */
+  const dressLights = (target: Target, asset: string, points: LightPoint[] | undefined): LightPoint[] | undefined => {
+    if (!points?.length || target.compose === 'effect') return points;
+    const splits = target.compose === 'split' ? [target] : manifest.filter((t): t is SplitTarget => t.compose === 'split' && t.base === `${target.target}/${asset}`);
+    const materialOf = new Map(splits.flatMap((split) => split.pieces.map((piece) => [piece.id, piece.material ? config.rig?.materials[piece.material] : undefined] as const)));
+    return points.map((point) => {
+      const from = point.piece ? materialOf.get(point.piece) : config.rig?.lights;
+      return { ...point, ...(from?.flicker ? { flicker: from.flicker } : {}), ...(from?.emitter ? { emitter: from.emitter } : {}) };
+    });
+  };
+
+  /** Whether an asset is searched for water (`rig.water.match`). */
+  const hasWater = (target: Target, asset: string): boolean => {
+    const match = config.rig?.water?.match;
+    if (!match || isDerived(target) || target.compose === 'effect' || target.compose === 'texture' || target.compose === 'tileset' || target.compose === 'iso-wall') return false;
+    const subject = target.compose === 'sheet' ? (target.assets[assetNames(target).indexOf(asset)] ?? '') : 'subject' in target ? String(target.subject ?? '') : '';
+    return new RegExp(match, 'i').test(`${target.target}/${asset} ${subject}`);
+  };
+
+  /** The water regions of an asset, in px of its final PNG. `undefined` when it is not searched or has none. */
+  const ownWater = async (target: Target, asset: string): Promise<WaterRegion[] | undefined> => {
+    const rules = config.rig?.water;
+    const file = stagePath(config, target.target, 'final', asset);
+    if (!rules || !hasWater(target, asset) || !fs.existsSync(file)) return undefined;
+    const found = detectWater(await readRaster(file), rules);
+    return found.length ? found : undefined;
+  };
+
+  return { lightRules, emitsOf, isLightSource, proposeEffects, ownLights, frameLights, effectLights, dressLights, ownWater };
 }

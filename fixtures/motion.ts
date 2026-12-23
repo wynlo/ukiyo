@@ -60,7 +60,7 @@ function rests(): void {
 async function gifs(): Promise<void> {
   fs.mkdirSync(path.join(root, 'art'), { recursive: true });
   fs.writeFileSync(path.join(root, 'art/style.md'), renderStyle(starterStyle));
-  const item = { kind: 'item', game: 'g', subject: 'a thing' };
+  const item = { kind: 'item', group: 'g', subject: 'a thing' };
   const puppet = (target: string) => ({ ...item, target, compose: 'puppet', base: 'lamp/lamp', limbs: ['arm'] });
   const list = [
     { ...item, target: 'lamp', compose: 'single' },

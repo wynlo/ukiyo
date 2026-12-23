@@ -1,0 +1,73 @@
+{
+  "target": "sea",
+  "compose": "texture",
+  "kind": "tile",
+  "group": "ground",
+  "warnings": [],
+  "assets": {
+    "sea": {
+      "name": "sea",
+      "status": "approved",
+      "references": [
+        {
+          "n": 1,
+          "path": "art/generated/fish-shop/raw.png",
+          "role": "style",
+          "source": "first-target",
+          "sha256": "ee28d8a8f6f83cd8"
+        }
+      ],
+      "cutFrom": "e8ef2efe824514e8",
+      "width": 256,
+      "height": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "sourceScale": 4.285,
+      "seam": 0.13,
+      "step": 0.13,
+      "content": {
+        "x": 0,
+        "y": 0,
+        "width": 256,
+        "height": 256
+      },
+      "reviewedAt": "2026-12-23T03:32:19.849Z",
+      "approved": {
+        "sha256": "84a86ebd06c30a12",
+        "at": "2026-12-23T03:32:19.852Z",
+        "scale": 2,
+        "width": 256,
+        "height": 256,
+        "content": {
+          "x": 0,
+          "y": 0,
+          "width": 256,
+          "height": 256
+        },
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "sourceScale": 4.285
+      }
+    }
+  },
+  "prompt": "TASK:\nCreate one flat, repeating game texture: calm harbour water in flat teal, with a few short lighter wave lines.\n\nThis is a surface, not an object. It fills the whole canvas. Rules below about isolated assets, silhouettes, spacing and a solid background do not apply to it.\n\nPROJECT CONTEXT:\nHarbor Market: Isometric harbour market: shops and a warehouse on a stone quay, boats at the water, a lit street at dusk and a sailor who walks the quay.\n\nSTYLE:\nSTYLE LOCK: A busy little harbour market at dusk, in outlined flat isometric shapes.\n\nPRIMARY GOAL: Sprites for a phone game on an isometric grid. All sprites must look like one illustrator drew them.\n\nCORE AESTHETIC: Thick dark navy outlines round flat colour. Sturdy plank and brick buildings, stone quay pieces, small wooden boats, round sailors with small dark dot eyes.\n\nEDGES: One thick even navy outline (#22304A) round every object. Thinner navy lines separate its parts.\n\nCOLOR: Sand (#E8D3A2), plank (#B9814F) with dark plank (#7A4E33), brick red (#C2543C), teal (#3F8F95) with deep teal (#2A6670), quay stone (#9AA3A8). Lit windows and lamp glass are lamp yellow (#FFD766). Magenta is only the background.\n\nSHADING: Three flat shades for each object: light top, middle left side, dark right side.\n\nVIEW AND PROPORTION: 2:1 isometric with parallel lines and no vanishing point. Characters are two or three heads tall.\n\nDETAIL LEVEL: Readable at very small sizes. No small patterns, no text, no letters on signs.\n\nCOMPOSITION: Every asset is isolated on the plain background, with no ground, no shadow on the ground, no glow round lights and no particles around it.\n\nPALETTE:\nMagenta #FF00FF (background), Navy #22304A (outline), Sand #E8D3A2 (fill), Plank #B9814F (fill), Dark Plank #7A4E33 (shade), Brick #C2543C (fill), Teal #3F8F95 (fill), Deep Teal #2A6670 (shade), Quay Stone #9AA3A8 (fill), Lamp #FFD766 (fill)\n\nSHAPE LANGUAGE:\nblocky, sturdy, slightly rounded corners, clear top, left and right sides\n\nRENDERING RULES:\n- one thick dark navy outline round every object\n- one flat colour for each side of an object\n- lit windows and lamp glass are flat warm lamp yellow\n- crisp edges, high resolution\n- readable at small sizes\n- isolated presentation with large spacing\n\nCANVAS AND LAYOUT:\nOutput size 1024x1024, square. The material covers the whole canvas and continues past all four edges. No border, no margin, no background, no vignette.\nSeen straight from above, with no perspective and no horizon.\nThe pattern repeats: the left edge continues at the right edge, and the top edge continues at the bottom edge.\n\nTEXTURE RULES:\nThe game shows the whole canvas only about 128 px wide. Draw large, simple shapes: about 16 of them across the canvas. Fine detail would turn into noise.\nEven everywhere. The same scale, density and brightness in every part of the canvas.\nEven light. No light from one side, no bright centre, no dark corners, no large shadows.\nNo single detail that stands out. A large stone, a flower or a crack would show again in every repeat.\nLow contrast and calm, so characters and props placed on it stay readable.\n\nRENDERING:\nFlat fills. The top of each object is the lightest, the left side is a middle shade and the right side is the darkest. No gradients.\n\nNEGATIVE PROMPT:\ngradients, perspective, vanishing point, cast shadow, ground plane, realism, photo, 3D render, glossy highlights, tiny details, text, letters, labels, watermark, sparkles, particles, glow, halo, pink, purple\n\nFINAL CHECK:\nOnly calm harbour water in flat teal, with a few short lighter wave lines, edge to edge, even in light and density. No objects, no characters, no text.",
+  "promptVersion": "v1",
+  "references": [
+    {
+      "n": 1,
+      "path": "art/generated/fish-shop/raw.png",
+      "role": "style",
+      "source": "first-target",
+      "sha256": "ee28d8a8f6f83cd8"
+    }
+  ],
+  "generatedAt": "2026-12-23T02:37:44.874Z",
+  "provider": "codex",
+  "finalScale": 2
+}

@@ -292,3 +292,175 @@ between them. Do not trim the tiles.
 An isometric tileset with a `block` has tiles that are taller than the grid.
 Tiled reads the grid size from the file. Use the diamond's size (`tileWidth`
 and `tileWidth / 2`) as the tile size of the map.
+
+## Effects
+
+The data is described in [manifest.md](manifest.md#effects). Load the atlas
+JSON a second time as JSON to read its `meta`:
+
+```ts
+this.load.atlas('shrine', '/assets/atlas/shrine.png', '/assets/atlas/shrine.json');
+this.load.json('shrine-data', '/assets/atlas/shrine.json');
+```
+
+### Clips
+
+`meta.animations` has a clip for each `strip` and `effect`.
+
+```ts
+const { animations } = this.cache.json.get('shrine-data').meta;
+for (const [key, clip] of Object.entries(animations ?? {})) {
+  this.anims.create({ key, frames: clip.frames.map((frame) => ({ key: 'shrine', frame })), frameRate: clip.fps, repeat: clip.loop ? -1 : 0 });
+}
+const flame = this.add.sprite(x, y, 'shrine', 'lantern-flame/f01').play('lantern-flame');
+if (animations['lantern-flame'].blend === 'add') flame.setBlendMode(Phaser.BlendModes.ADD);
+```
+
+A clip with `loop: false` ends on a faint frame. Destroy the sprite on
+`animationcomplete`.
+
+### Light points
+
+Each frame can have `lights`. Draw one glow for each point. `flicker` changes
+its strength with time. The light of an `effect` frame has an `intensity` for
+that frame, so read the lights of the current frame.
+
+```ts
+const glowOf = (sprite: Phaser.GameObjects.Sprite, light, content) => {
+  const x = sprite.x + (content.x + light.x * content.w - sprite.frame.width * sprite.originX) * sprite.scaleX;
+  const y = sprite.y + (content.y + light.y * content.h - sprite.frame.height * sprite.originY) * sprite.scaleY;
+  return this.add.pointlight(x, y, Phaser.Display.Color.HexStringToColor(light.color).color, light.radius * content.w * sprite.scaleX * 6, light.intensity);
+};
+
+// In update(): `flicker` and `pulse`.
+const change = (flicker, ms: number, seed: number) => {
+  if (!flicker) return 1;
+  const t = ((ms + seed * 137) % flicker.periodMs) / flicker.periodMs;
+  const wave = flicker.kind === 'pulse' ? Math.sin(t * Math.PI * 2) : Math.sin(t * Math.PI * 2) * 0.6 + Math.sin(t * Math.PI * 6 + seed) * 0.4;
+  return 1 + wave * flicker.amount;
+};
+glow.intensity = light.intensity * change(light.flicker, time, index) * phase.lights;
+```
+
+A light with `emitter` gives off particles from its top: start the emitter of
+that name at `(x, y - radius)`.
+
+### Animated textures
+
+```ts
+this.load.json('pond-data', '/assets/atlas/pond.json');
+// After the JSON is loaded:
+const { animation } = this.cache.json.get('pond-data').meta.texture;
+this.load.spritesheet('pond-anim', `/assets/atlas/${animation.image}`, { frameWidth: animation.frameWidth, frameHeight: animation.frameHeight });
+
+const water = this.add.tileSprite(0, 0, width, height, 'pond-anim', 0).setOrigin(0).setTileScale(1 / 2);
+this.time.addEvent({ delay: animation.durationMs, loop: true, callback: () => water.setFrame((Number(water.frame.name) + 1) % animation.frames) });
+```
+
+Draw an `overlay` tileset on a layer above the water. Its empty corners show
+the water.
+
+With `caustics`, draw `<target>-caustics.png` two times over the water as
+`tileSprite` with `ADD` blend and alpha 0.25. Move the two `tilePosition`
+values at different speeds and directions.
+
+For a smooth surface with no frames, use `<target>-noise.png` with a
+displacement effect on the still texture, and scroll the noise.
+
+### Maps
+
+`meta.maps.normal` is a sheet with the frames of the atlas. Load it as the
+normal map of the atlas texture:
+
+```ts
+this.load.atlas('shrine', ['/assets/atlas/shrine.png', '/assets/atlas/shrine_n.png'], '/assets/atlas/shrine.json');
+
+this.lights.enable().setAmbientColor(0x5a6aa8);
+sprite.setPipeline('Light2D');            // Phaser 3
+// sprite.setLighting(true);              // Phaser 4
+this.lights.addLight(x, y, 280, 0xffcc88, 1.4);
+```
+
+Phaser 3 has 10 lights by default (`maxLights` in the game config).
+
+`meta.maps.emissive` has the lit pixels only. Load it as a second atlas with
+the same JSON, and draw its frame over the sprite at night with no tint:
+
+```ts
+this.load.atlas('shrine-glow', '/assets/atlas/shrine_e.png', '/assets/atlas/shrine.json');
+const glow = this.add.image(sprite.x, sprite.y, 'shrine-glow', sprite.frame.name).setOrigin(sprite.originX, sprite.originY).setBlendMode(Phaser.BlendModes.ADD).setAlpha(phase.lights);
+```
+
+`shadow` on a frame is an ellipse under the art:
+
+```ts
+const { shadow, content } = data.frames['stone-lantern'];
+const at = (share: number, from: number, size: number, origin: number, full: number) => (from + share * size - full * origin);
+this.add.ellipse(
+  sprite.x + at(shadow.x, content.x, content.w, sprite.originX, sprite.frame.width) * sprite.scaleX,
+  sprite.y + at(shadow.y, content.y, content.h, sprite.originY, sprite.frame.height) * sprite.scaleY,
+  shadow.rx * content.w * 2 * sprite.scaleX, shadow.ry * content.h * 2 * sprite.scaleY, 0x000000, 0.3,
+).setDepth(sprite.depth - 1);
+```
+
+### Particles
+
+Map an emitter of `meta.emitters` to a Phaser emitter. Angles and speeds have
+the same meaning in both.
+
+```ts
+const toPhaser = (e, view: Phaser.Geom.Rectangle, scale: number) => ({
+  ...(e.clip ? { anim: e.clip } : { frame: e.frames }),
+  lifespan: { min: e.lifespanMs[0], max: e.lifespanMs[1] },
+  speed: { min: e.speed[0], max: e.speed[1] },
+  angle: { min: e.angle - e.spread, max: e.angle + e.spread },
+  gravityX: e.gravity[0],
+  gravityY: e.gravity[1],
+  scale: { start: e.scale[0] * scale, end: e.scale[1] * scale },
+  alpha: { values: e.alpha },
+  rotate: { onEmit: () => Phaser.Math.Between(0, 360) },
+  blendMode: e.blend === 'add' ? 'ADD' : 'NORMAL',
+  ...(e.burst || !e.rate ? { emitting: false } : { frequency: 1000 / (e.zone === 'point' ? e.rate : (e.rate * view.width) / 400) }),
+  ...(e.zone === 'top' ? { emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(view.x - view.width * 0.2, view.y - 20, view.width * 1.4, 1) } } : {}),
+  ...(e.zone === 'area' ? { emitZone: { type: 'random', source: view } } : {}),
+});
+
+const e = data.meta.emitters.petals;
+const frame = this.textures.getFrame('shrine', e.frames?.[0] ?? animations[e.clip].frames[0]);
+const petals = this.add.particles(0, 0, 'shrine', toPhaser(e, this.cameras.main.worldView, e.size / Math.max(frame.width, frame.height)));
+// A burst: petals.explode(e.burst, x, y);
+```
+
+`sway` and the turn rate `rotate` have no direct field. Add them in an
+`onUpdate` callback of `x` and `rotate` if the look needs them.
+
+### Scene
+
+`scene.json` in the atlas folder has the times of day and the weather.
+
+```ts
+this.load.json('scene', '/assets/atlas/scene.json');
+
+const phase = scene.phases.night;
+const weather = scene.weather.rain;
+const tint = Phaser.Display.Color.HexStringToColor(phase.tint).color;
+for (const sprite of world) sprite.setTint(tint);            // or one ColorMatrix on the camera
+for (const name of weather?.emitters ?? []) start(name);     // see "Particles"
+// Lightning:
+this.time.addEvent({ delay: weather.flash.everyMs, loop: true, callback: () => this.cameras.main.flash(120, 255, 255, 255) });
+```
+
+Multiply the strength of each light point by `phase.lights`, and the wind of
+multipart props by `weather.wind`.
+
+### Runtime-only effects
+
+These effects need no asset from ukiyo. Phaser has them built in.
+
+| Effect | Phaser 3.60 or later | Phaser 4 |
+|---|---|---|
+| Hit flash | `sprite.setTintFill(0xffffff)` for 80 ms | `setTintMode(Phaser.TintModes.FILL)` |
+| Glow | `sprite.preFX.addGlow(color, 4)` | `Glow` filter |
+| Shine | `sprite.preFX.addShine()` | `Actions.AddEffectShine` |
+| Heat haze | `postFX.addDisplacement('<target>-noise')` | `Displacement` filter |
+| Reflection | Draw the sprite again with `setFlipY(true)` inside a `water` box, with alpha 0.35 and a displacement effect. |

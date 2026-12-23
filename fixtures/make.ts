@@ -54,16 +54,16 @@ const apron = `<path d="M-95 -170 L95 -170 L120 -20 Q0 20 -120 -20 Z" fill="#FFF
 const face = `<circle cx="-45" cy="-190" r="12" fill="${ink}"/><circle cx="45" cy="-190" r="12" fill="${ink}"/><path d="M-18 -160 Q0 -145 18 -160" fill="none" stroke="${ink}" stroke-width="7" stroke-linecap="round"/>`;
 
 const manifest = [
-  { target: 'items-1', compose: 'sheet', kind: 'item', game: 'demo', category: 'Test items', assets: ['red ball', 'green mug', 'yellow ball'], names: ['red-ball', 'green-mug', 'yellow-ball'] },
-  { target: 'pink-guest', compose: 'strip', kind: 'visitor', game: 'demo', subject: 'a pink round guest', frames: ['idle', 'step-a', 'step-b'] },
-  { target: 'counter', compose: 'single', kind: 'furniture', game: 'demo', subject: 'a wooden counter', height: 2.5 },
-  { target: 'crt-body', compose: 'single', kind: 'visitor', game: 'demo', subject: 'a round blob critter body', tint: 'fur', height: 0.9 },
+  { target: 'items-1', compose: 'sheet', kind: 'item', group: 'demo', category: 'Test items', assets: ['red ball', 'green mug', 'yellow ball'], names: ['red-ball', 'green-mug', 'yellow-ball'] },
+  { target: 'pink-guest', compose: 'strip', kind: 'visitor', group: 'demo', subject: 'a pink round guest', frames: ['idle', 'step-a', 'step-b'] },
+  { target: 'counter', compose: 'single', kind: 'furniture', group: 'demo', subject: 'a wooden counter', height: 2.5 },
+  { target: 'crt-body', compose: 'single', kind: 'visitor', group: 'demo', subject: 'a round blob critter body', tint: 'fur', height: 0.9 },
   {
-    target: 'crt-wear', compose: 'layer', kind: 'visitor', game: 'demo', base: 'crt-body/crt-body', subject: 'a round blob critter body', tint: 'fabric', order: 2,
+    target: 'crt-wear', compose: 'layer', kind: 'visitor', group: 'demo', base: 'crt-body/crt-body', subject: 'a round blob critter body', tint: 'fabric', order: 2,
     layers: [ { id: 'chef-hat', label: 'a white chef hat' }, { id: 'apron', label: 'a white apron' } ],
   },
   {
-    target: 'crt-faces', compose: 'layer', kind: 'visitor', game: 'demo', base: 'crt-body/crt-body', subject: 'a round blob critter body', order: 1,
+    target: 'crt-faces', compose: 'layer', kind: 'visitor', group: 'demo', base: 'crt-body/crt-body', subject: 'a round blob critter body', order: 1,
     layers: [ { id: 'happy', label: 'a happy face' } ],
   },
 ];

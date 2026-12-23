@@ -17,10 +17,14 @@ import { colorDistance, type Raster, type Rgb } from './raster.js';
  * the model paints that paper a hazy off-white. Darkness becomes alpha: anything within
  * `INK_PAPER_MARGIN` of the background's luminance is fully transparent, the ink colour fully
  * opaque, and every pixel takes the ink colour, so antialiasing stays smooth on any surface.
+ *
+ * `black` is for effects that give off light (flame, sparks, glow, steam), drawn on pure black.
+ * A pixel is its own colour over black, so alpha is its brightest channel and the colour is the
+ * pixel divided by that alpha. Soft edges and glow keep their true alpha.
  */
 
 export type CutoutOptions = {
-  mode: 'flood' | 'chroma' | 'ink';
+  mode: 'flood' | 'chroma' | 'ink' | 'black';
   background: Rgb;
   /** Line colour for `ink` mode. */
   ink?: Rgb;
@@ -316,7 +320,29 @@ function inkOnly(raster: Raster, background: Rgb, ink: Rgb): { raster: Raster; r
   return { raster, removedPixels };
 }
 
+/** Alpha below this is noise of the black background. */
+const BLACK_FLOOR = 10;
+
+function fromBlack(raster: Raster): { raster: Raster; removedPixels: number } {
+  let removedPixels = 0;
+  for (let i = 0; i < raster.width * raster.height; i += 1) {
+    const o = i * 4;
+    const peak = Math.max(raster.data[o]!, raster.data[o + 1]!, raster.data[o + 2]!);
+    // The floor is taken off and the rest is stretched, so the faintest glow starts at 0.
+    const alpha = peak <= BLACK_FLOOR ? 0 : Math.round(((peak - BLACK_FLOOR) / (255 - BLACK_FLOOR)) * 255);
+    if (alpha === 0) {
+      removedPixels += 1;
+      raster.data.fill(0, o, o + 4);
+      continue;
+    }
+    for (let c = 0; c < 3; c += 1) raster.data[o + c] = Math.min(255, Math.round((raster.data[o + c]! * 255) / peak));
+    raster.data[o + 3] = Math.round(((raster.data[o + 3] ?? 255) * alpha) / 255);
+  }
+  return { raster, removedPixels };
+}
+
 export function cutout(raster: Raster, options: CutoutOptions): { raster: Raster; removedPixels: number } {
+  if (options.mode === 'black') return fromBlack(raster);
   if (options.mode === 'ink') return inkOnly(raster, options.background, options.ink ?? { r: 0x33, g: 0x33, b: 0x33 });
   const removed = options.mode === 'chroma' ? chromaMask(raster, options.background, options.threshold) : floodFromEdges(raster, options.background, options.threshold);
   const alpha = featherAlpha(removed, raster.width, raster.height, options.feather);

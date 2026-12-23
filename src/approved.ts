@@ -112,6 +112,7 @@ export function snapshotApproved(config: ResolvedConfig, target: Target, meta: T
     ...(asset.sourceScale !== undefined ? { sourceScale: asset.sourceScale } : {}),
     ...(asset.part ? { part: asset.part } : {}),
     ...(asset.lights ? { lights: asset.lights } : {}),
+    ...(asset.water ? { water: asset.water } : {}),
     ...(asset.builtOn ? { builtOn: asset.builtOn } : {}),
     ...(asset.builtBody ? { builtBody: asset.builtBody } : {}),
     ...(target.compose === 'tileset' && meta.drawnFrom ? { drawnFrom: meta.drawnFrom } : {}),
@@ -201,6 +202,16 @@ export function settleRejected(config: ResolvedConfig, target: Target): string[]
       const asset = meta.assets[name]!;
       if (asset.status === 'rejected' && asset.approved && fileSha(stagePath(config, target.target, 'final', name)) === asset.approved.sha256) meta.assets[name] = { ...asset, status: 'approved', reviewedAt: asset.approved.at };
     }
+  }
+  if (target.compose === 'effect') {
+    // A frame that is the same in both clips was not restored above.
+    for (const name of assetNames(target)) {
+      const asset = meta.assets[name]!;
+      if (asset.status === 'rejected' && asset.approved && fileSha(stagePath(config, target.target, 'final', name)) === asset.approved.sha256) meta.assets[name] = { ...asset, status: 'approved', reviewedAt: asset.approved.at };
+    }
+    // The loop values and warnings are those of the rejected clip.
+    if (meta.effect) meta.effect = { cutFrom: meta.effect.cutFrom, sources: meta.effect.sources };
+    meta.warnings = [];
   }
   // The gate judged the candidate. When every asset is back to its approved art, its record no longer applies.
   const back = assetNames(target).every((n) => meta.assets[n]?.missing || (meta.assets[n]?.status === 'approved' && fileSha(stagePath(config, target.target, 'final', n)) === meta.assets[n]?.approved?.sha256));

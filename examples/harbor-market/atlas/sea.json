@@ -1,0 +1,64 @@
+{
+  "frames": {
+    "sea": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      },
+      "sourceSize": {
+        "w": 256,
+        "h": 256
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 256,
+        "h": 256
+      }
+    }
+  },
+  "meta": {
+    "app": "ukiyo",
+    "version": "1",
+    "image": "sea.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 256,
+      "h": 256
+    },
+    "scale": "2",
+    "group": "ground",
+    "texture": {
+      "repeat": true,
+      "animation": {
+        "image": "sea-anim.png",
+        "frames": 4,
+        "frameWidth": 256,
+        "frameHeight": 256,
+        "durationMs": 400
+      },
+      "noise": {
+        "image": "sea-noise.png",
+        "size": 128
+      }
+    }
+  }
+}

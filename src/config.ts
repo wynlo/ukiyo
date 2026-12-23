@@ -45,6 +45,19 @@ const rigMotionSchema = z.object({
 });
 
 /** How one material of a prop moves, and where it turns. */
+/**
+ * How a light changes with time. `steady`: it does not. `flicker`: its
+ * strength and radius change at random, as a flame does. `pulse`: they rise
+ * and fall evenly. `amount` is the largest change as a share of the strength,
+ * and `periodMs` the time after which the change repeats.
+ */
+const flickerSchema = z.object({
+  kind: z.enum(['steady', 'flicker', 'pulse']).default('flicker'),
+  amount: z.number().min(0).max(1).default(0.15),
+  periodMs: z.number().positive().default(900),
+});
+export type Flicker = z.infer<typeof flickerSchema>;
+
 const rigMaterialSchema = z.object({
   /** What the model looks for, e.g. "things that hang from a hook or a cord: lanterns, bells, buckets". */
   describe: z.string().min(1),
@@ -73,6 +86,10 @@ const rigMaterialSchema = z.object({
    * at the bright body of the piece (a paper lantern drawn unlit by day).
    */
   emits: z.enum(['lit', 'body']).optional(),
+  /** How the light of the piece changes with time. Written to each of its light points in the atlas. */
+  flicker: flickerSchema.optional(),
+  /** A `particles` target that the piece gives off (embers of a flame, steam of a spout). Written to each of its light points. */
+  emitter: z.string().min(1).optional(),
 });
 
 /** How `ukiyo final` finds lit regions. Every value has a default (`DEFAULT_LIGHT_RULES`). */
@@ -86,7 +103,8 @@ const lightRulesSchema = z.object({
   lit: z
     .object({
       minValue: z.number().min(0).max(1).optional(),
-      hue: z.tuple([z.number(), z.number()]).optional(),
+      /** One hue band in degrees, or a list of them. A band whose start is over its end goes through 0 (`[330, 20]`: reds). */
+      hue: z.union([z.tuple([z.number(), z.number()]), z.array(z.tuple([z.number(), z.number()])).min(1)]).optional(),
       minSat: z.number().min(0).max(1).optional(),
       core: z.object({ maxSat: z.number().min(0).max(1), minValue: z.number().min(0).max(1) }).optional(),
     })
@@ -96,7 +114,24 @@ const lightRulesSchema = z.object({
   minArea: z.number().int().min(1).optional(),
   minThick: z.number().int().min(1).optional(),
   minShare: z.number().min(0).max(1).optional(),
+  /** `flicker` of the lights that no split piece carries. */
+  flicker: flickerSchema.optional(),
+  /** `emitter` of the lights that no split piece carries. */
+  emitter: z.string().min(1).optional(),
 });
+
+/** How `ukiyo final` finds water on a picture (`ops/water.ts`). */
+const waterRulesSchema = z.object({
+  /** Assets whose `<target>/<asset>` or subject matches this (case-insensitive regular expression) are searched for water. */
+  match: z.string().min(1),
+  /** Hue band of water, degrees. */
+  hue: z.tuple([z.number(), z.number()]).default([165, 250]),
+  minSat: z.number().min(0).max(1).default(0.18),
+  minValue: z.number().min(0).max(1).default(0.25),
+  /** Smallest region, as a share of the picture. */
+  minShare: z.number().min(0).max(1).default(0.01),
+});
+export type WaterRules = z.infer<typeof waterRulesSchema>;
 
 /** One input of the complexity score: `[low, high, weight]`. Below `low` scores 0, above `high` scores 1. */
 const scoreTermSchema = z.tuple([z.number(), z.number(), z.number().min(0)]);
@@ -150,6 +185,8 @@ const rigSchema = z.object({
    * trigger of one of them, is proposed as moving in the wind.
    */
   wind: z.object({ materials: z.array(z.string()).default([]) }).optional(),
+  /** Water on backdrops and sprites: `final` finds its regions and `pack` writes them to the frame, for shimmer and reflection. */
+  water: waterRulesSchema.optional(),
 });
 
 export type RigConfig = z.infer<typeof rigSchema>;
@@ -157,10 +194,40 @@ export type RigMaterial = z.infer<typeof rigMaterialSchema>;
 export type RigMotion = z.infer<typeof rigMotionSchema>;
 export type RigLightRules = z.infer<typeof lightRulesSchema>;
 
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'expected a colour such as "#5a6aa8"');
+
+/**
+ * Light and weather of the whole game. `pack` writes it to `scene.json` in
+ * the atlas folder. A game applies it at run time: ukiyo bakes none of it
+ * into the art.
+ */
+const sceneSchema = z.object({
+  /**
+   * Times of day, by name. `tint` multiplies the colours of the scene.
+   * `ambient` is the light that reaches everything, 0 to 1. `lights` is how
+   * strong the light points of the art are, 0 to 1: 0 by day, 1 at night.
+   */
+  phases: z.record(z.string(), z.object({ tint: hexColor.default('#ffffff'), ambient: z.number().min(0).max(1).default(1), lights: z.number().min(0).max(1).default(0) })).default({}),
+  /**
+   * Weather, by name. `emitters`: targets whose art is particles
+   * (`particles`). `tint` and `ambient` multiply those of the time of day.
+   * `wind`: how strong the wind on the multipart props is, 1 is the usual.
+   * `flash`: lightning, as the mean time between two flashes.
+   */
+  weather: z.record(z.string(), z.object({ emitters: z.array(z.string().min(1)).default([]), tint: hexColor.optional(), ambient: z.number().min(0).max(1).optional(), wind: z.number().min(0).optional(), flash: z.object({ everyMs: z.number().positive(), color: hexColor.default('#ffffff') }).optional() })).default({}),
+});
+export type SceneConfig = z.infer<typeof sceneSchema>;
+
 export const configSchema = z.object({
   project: z.object({
     name: z.string().min(1),
     description: z.string().default(''),
+    /**
+     * For an app that shares a manifest with other apps: more first words of
+     * atlas groups that belong to this app. The desktop app puts their targets
+     * in the section of this app. The folder name of the app needs no entry.
+     */
+    groups: z.array(z.string()).default([]),
   }),
   style: z
     .object({
@@ -243,7 +310,11 @@ export const configSchema = z.object({
   atlas: z
     .object({
       dir: z.string().default('public/assets/atlas'),
-      groupBy: z.string().default('game'),
+      /** The target field with the atlas group. `game` is the old name of `group`. */
+      groupBy: z
+        .string()
+        .default('group')
+        .transform((field) => (field === 'game' ? 'group' : field)),
       /** Device pixel ratio the atlas is authored at. */
       scale: z.number().positive().default(2),
       /**
@@ -283,6 +354,7 @@ export const configSchema = z.object({
   tints: z.record(z.string(), z.array(z.string().regex(/^#[0-9a-fA-F]{6}$/)).min(1)).default({}),
   /** Multipart prop rules for `ukiyo plan`. Optional: without it `plan` does nothing. */
   rig: rigSchema.optional(),
+  scene: sceneSchema.optional(),
   /**
    * Reference images sent with every generation call (see `src/references.ts`).
    * Optional. Without it, the first target's raw.png is the only reference.

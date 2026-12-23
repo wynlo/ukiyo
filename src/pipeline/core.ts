@@ -21,7 +21,7 @@ export function createCore(config: ResolvedConfig, manifest: Manifest, emit: Emi
   const provider = providerOverride ?? createProvider(config);
   const references = createReferenceResolver(config, manifest);
   // One rate limit across every ukiyo process on the machine (see src/limiter.ts).
-  const limiter = createLimiter({ concurrency: config.provider.concurrency, gapMs: config.provider.gapMs });
+  const limiter = createLimiter({ concurrency: options.concurrency ?? config.provider.concurrency, gapMs: config.provider.gapMs });
   const byName = new Map(manifest.map((t) => [t.target, t]));
 
   const pick = (names: string[] | undefined): Target[] => {
@@ -118,6 +118,20 @@ export function createCore(config: ResolvedConfig, manifest: Manifest, emit: Emi
     });
   };
 
+  /** The rate limit that stopped the last provider call of this pipeline. The queue reads it: the steps catch the error and only emit an event. */
+  let lastLimit: RateLimitError | undefined;
+  const limitHit = (): RateLimitError | undefined => lastLimit;
+
+  /** The time before which no image call starts in any ukiyo process (a quota limit with a reset time). 0 when there is none. */
+  const pausedUntil = (): number => limiter.pausedUntil((['account', 'image'] as const).map(pauseName));
+
+  /** With `force`, a file from this run of a queue entry is kept (`forceSince`). Without `force`, a file that exists is kept. */
+  const kept = (file: string, force: boolean): boolean => {
+    if (!fs.existsSync(file)) return false;
+    if (!force) return true;
+    return options.forceSince !== undefined && fs.statSync(file).mtimeMs >= options.forceSince;
+  };
+
   const pauseName = (scope: LimitScope) => `${provider.name}-${scope}`;
 
   const withRetry = async <T>(step: StepName, target: string, fn: () => Promise<T>, uses: 'image' | 'text' = 'image'): Promise<T> => {
@@ -126,7 +140,10 @@ export function createCore(config: ResolvedConfig, manifest: Manifest, emit: Emi
     for (;;) {
       for (const scope of scopes) {
         const limit = limits.get(scope);
-        if (limit && (limit.resetsAt ?? 0) > Date.now()) throw limit;
+        if (limit && (limit.resetsAt ?? 0) > Date.now()) {
+          lastLimit = limit;
+          throw limit;
+        }
         limits.delete(scope);
       }
       try {
@@ -146,6 +163,7 @@ export function createCore(config: ResolvedConfig, manifest: Manifest, emit: Emi
           continue;
         }
         if (error.resetsAt !== undefined) limits.set(error.scope, error);
+        lastLimit = error;
         throw error;
       }
     }
@@ -154,7 +172,7 @@ export function createCore(config: ResolvedConfig, manifest: Manifest, emit: Emi
   /** The error text for a failed provider call. A rate limit also stops the rest of the step. */
   const failure = (error: unknown): string => {
     const message = error instanceof Error ? error.message : String(error);
-    return error instanceof RateLimitError ? `${message} Stopped this step; run it again after the reset.` : message;
+    return error instanceof RateLimitError ? `${message} Stopped this step. Run it again after the reset, or add it to the queue with \`ukiyo queue add\`.` : message;
   };
 
   const copyIn = async (from: string, to: string) => {
@@ -192,5 +210,5 @@ export function createCore(config: ResolvedConfig, manifest: Manifest, emit: Emi
     return restored;
   };
 
-  return { config, manifest, emit, options, groupOf, scaleFor, pick, frameNameOf, byName, backgroundFor, withReferences, withRetry, provider, copyIn, failure, pause, anchorFor, basePivot, baseOf, gridKey, madeKey, settle, references };
+  return { config, manifest, emit, options, groupOf, scaleFor, pick, frameNameOf, byName, backgroundFor, withReferences, withRetry, limitHit, pausedUntil, kept, provider, copyIn, failure, pause, anchorFor, basePivot, baseOf, gridKey, madeKey, settle, references };
 }

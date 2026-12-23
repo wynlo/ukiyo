@@ -28,8 +28,9 @@ const touch = (rel: string, body = 'x') => {
 };
 
 const manifest = [
+  // `game` is the old name of `group`. A manifest with it must load.
   { target: 'lamp', kind: 'item', compose: 'single', game: 'g', subject: 'a lamp' },
-  { target: 'fruit', kind: 'item', compose: 'sheet', game: 'g', subject: 'fruit', assets: ['apple', 'pear'] },
+  { target: 'fruit', kind: 'item', compose: 'sheet', group: 'g', subject: 'fruit', assets: ['apple', 'pear'] },
 ];
 
 fs.mkdirSync(path.join(root, 'art'), { recursive: true });

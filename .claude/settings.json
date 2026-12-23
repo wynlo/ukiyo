@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/app/scripts/reinstall-if-changed.mjs\"",
+            "asyncRewake": true,
+            "timeout": 900,
+            "statusMessage": "Reinstalling the Ukiyo app"
+          }
+        ]
+      }
+    ]
+  }
+}

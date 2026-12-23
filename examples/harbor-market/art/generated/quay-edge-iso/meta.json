@@ -1,0 +1,452 @@
+{
+  "target": "quay-edge-iso",
+  "compose": "tileset",
+  "kind": "tile",
+  "group": "ground",
+  "warnings": [],
+  "assets": {
+    "10": {
+      "name": "10",
+      "status": "approved",
+      "width": 256,
+      "height": 192,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "c84255017d03f42e",
+      "reviewedAt": "2026-12-23T03:40:42.578Z",
+      "approved": {
+        "sha256": "eb0077468ad3fe21",
+        "at": "2026-12-23T03:40:42.579Z",
+        "scale": 2,
+        "width": 256,
+        "height": 192,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "c84255017d03f42e"
+      }
+    },
+    "11": {
+      "name": "11",
+      "status": "approved",
+      "width": 256,
+      "height": 192,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "c84255017d03f42e",
+      "reviewedAt": "2026-12-23T03:40:42.579Z",
+      "approved": {
+        "sha256": "46f9355d2b70523b",
+        "at": "2026-12-23T03:40:42.579Z",
+        "scale": 2,
+        "width": 256,
+        "height": 192,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "c84255017d03f42e"
+      }
+    },
+    "12": {
+      "name": "12",
+      "status": "approved",
+      "width": 256,
+      "height": 192,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "c84255017d03f42e",
+      "reviewedAt": "2026-12-23T03:40:42.579Z",
+      "approved": {
+        "sha256": "1612f8d47ca1d9e4",
+        "at": "2026-12-23T03:40:42.580Z",
+        "scale": 2,
+        "width": 256,
+        "height": 192,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "c84255017d03f42e"
+      }
+    },
+    "13": {
+      "name": "13",
+      "status": "approved",
+      "width": 256,
+      "height": 192,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "c84255017d03f42e",
+      "reviewedAt": "2026-12-23T03:40:42.580Z",
+      "approved": {
+        "sha256": "7ccbe3bdad7ee3e8",
+        "at": "2026-12-23T03:40:42.580Z",
+        "scale": 2,
+        "width": 256,
+        "height": 192,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "c84255017d03f42e"
+      }
+    },
+    "14": {
+      "name": "14",
+      "status": "approved",
+      "width": 256,
+      "height": 192,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "c84255017d03f42e",
+      "reviewedAt": "2026-12-23T03:40:42.580Z",
+      "approved": {
+        "sha256": "d10ca9879de7b433",
+        "at": "2026-12-23T03:40:42.581Z",
+        "scale": 2,
+        "width": 256,
+        "height": 192,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "c84255017d03f42e"
+      }
+    },
+    "15": {
+      "name": "15",
+      "status": "approved",
+      "width": 256,
+      "height": 192,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "c84255017d03f42e",
+      "reviewedAt": "2026-12-23T03:40:42.581Z",
+      "approved": {
+        "sha256": "0597f8450f008db9",
+        "at": "2026-12-23T03:40:42.582Z",
+        "scale": 2,
+        "width": 256,
+        "height": 192,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "c84255017d03f42e"
+      }
+    },
+    "00": {
+      "name": "00",
+      "status": "approved",
+      "width": 256,
+      "height": 192,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "c84255017d03f42e",
+      "reviewedAt": "2026-12-23T03:40:42.572Z",
+      "approved": {
+        "sha256": "6bdf7f5d394ab4e2",
+        "at": "2026-12-23T03:40:42.574Z",
+        "scale": 2,
+        "width": 256,
+        "height": 192,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "c84255017d03f42e"
+      }
+    },
+    "01": {
+      "name": "01",
+      "status": "approved",
+      "width": 256,
+      "height": 192,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "c84255017d03f42e",
+      "reviewedAt": "2026-12-23T03:40:42.574Z",
+      "approved": {
+        "sha256": "e57e9cb9e830d15f",
+        "at": "2026-12-23T03:40:42.574Z",
+        "scale": 2,
+        "width": 256,
+        "height": 192,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "c84255017d03f42e"
+      }
+    },
+    "02": {
+      "name": "02",
+      "status": "approved",
+      "width": 256,
+      "height": 192,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "c84255017d03f42e",
+      "reviewedAt": "2026-12-23T03:40:42.574Z",
+      "approved": {
+        "sha256": "74e972b400a474af",
+        "at": "2026-12-23T03:40:42.575Z",
+        "scale": 2,
+        "width": 256,
+        "height": 192,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "c84255017d03f42e"
+      }
+    },
+    "03": {
+      "name": "03",
+      "status": "approved",
+      "width": 256,
+      "height": 192,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "c84255017d03f42e",
+      "reviewedAt": "2026-12-23T03:40:42.575Z",
+      "approved": {
+        "sha256": "17aeccd55a50d342",
+        "at": "2026-12-23T03:40:42.575Z",
+        "scale": 2,
+        "width": 256,
+        "height": 192,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "c84255017d03f42e"
+      }
+    },
+    "04": {
+      "name": "04",
+      "status": "approved",
+      "width": 256,
+      "height": 192,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "c84255017d03f42e",
+      "reviewedAt": "2026-12-23T03:40:42.575Z",
+      "approved": {
+        "sha256": "a196099b46d4d040",
+        "at": "2026-12-23T03:40:42.576Z",
+        "scale": 2,
+        "width": 256,
+        "height": 192,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "c84255017d03f42e"
+      }
+    },
+    "05": {
+      "name": "05",
+      "status": "approved",
+      "width": 256,
+      "height": 192,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "c84255017d03f42e",
+      "reviewedAt": "2026-12-23T03:40:42.576Z",
+      "approved": {
+        "sha256": "79d7e45f5dba2de3",
+        "at": "2026-12-23T03:40:42.576Z",
+        "scale": 2,
+        "width": 256,
+        "height": 192,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "c84255017d03f42e"
+      }
+    },
+    "06": {
+      "name": "06",
+      "status": "approved",
+      "width": 256,
+      "height": 192,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "c84255017d03f42e",
+      "reviewedAt": "2026-12-23T03:40:42.576Z",
+      "approved": {
+        "sha256": "8085e533661e7e0a",
+        "at": "2026-12-23T03:40:42.577Z",
+        "scale": 2,
+        "width": 256,
+        "height": 192,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "c84255017d03f42e"
+      }
+    },
+    "07": {
+      "name": "07",
+      "status": "approved",
+      "width": 256,
+      "height": 192,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "c84255017d03f42e",
+      "reviewedAt": "2026-12-23T03:40:42.577Z",
+      "approved": {
+        "sha256": "59241173b31d07f0",
+        "at": "2026-12-23T03:40:42.577Z",
+        "scale": 2,
+        "width": 256,
+        "height": 192,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "c84255017d03f42e"
+      }
+    },
+    "08": {
+      "name": "08",
+      "status": "approved",
+      "width": 256,
+      "height": 192,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "c84255017d03f42e",
+      "reviewedAt": "2026-12-23T03:40:42.577Z",
+      "approved": {
+        "sha256": "703f5d99a4fe9495",
+        "at": "2026-12-23T03:40:42.578Z",
+        "scale": 2,
+        "width": 256,
+        "height": 192,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "c84255017d03f42e"
+      }
+    },
+    "09": {
+      "name": "09",
+      "status": "approved",
+      "width": 256,
+      "height": 192,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "c84255017d03f42e",
+      "reviewedAt": "2026-12-23T03:40:42.578Z",
+      "approved": {
+        "sha256": "1a7b4a7df44167e9",
+        "at": "2026-12-23T03:40:42.578Z",
+        "scale": 2,
+        "width": 256,
+        "height": 192,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "c84255017d03f42e"
+      }
+    },
+    "block": {
+      "name": "block",
+      "status": "approved",
+      "width": 256,
+      "height": 192,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "c84255017d03f42e",
+      "reviewedAt": "2026-12-23T03:40:42.582Z",
+      "approved": {
+        "sha256": "b49ef6f021fe8048",
+        "at": "2026-12-23T03:40:42.582Z",
+        "scale": 2,
+        "width": 256,
+        "height": 192,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "c84255017d03f42e"
+      }
+    }
+  },
+  "finalScale": 2
+}

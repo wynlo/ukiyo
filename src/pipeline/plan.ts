@@ -113,6 +113,30 @@ export function createPlanSteps(core: Core, lights: LightsSteps) {
       }
       writeMeta(config, meta);
     }
+    // Backdrops and strips are never split, but the wind moves them and they give light: they get the same pass.
+    // One with nothing to report gets no review.
+    for (const target of pick(names).filter((t) => (t.compose === 'backdrop' || t.compose === 'strip') && (!rig.groups || rig.groups.includes(groupOf(t))))) {
+      const meta = readMeta(config, target);
+      let changed = false;
+      for (const asset of assetNames(target)) {
+        const file = stagePath(config, target.target, 'final', asset);
+        if (!fs.existsSync(file) || rig.exclude.some((e) => new RegExp(e, 'i').test(`${target.target}/${asset}`))) continue;
+        const effects = proposeEffects(target, asset, file, await readRaster(file), meta.assets[asset], [target.target, asset, 'subject' in target ? target.subject : undefined].join(' '), opts.relabel);
+        if (effects.wind === 'none' && effects.light === 'none' && effects.lit === 0) {
+          // The art changed and has no wind or light now: the review of the old art goes.
+          if (!opts.dry && meta.assets[asset]?.effects) {
+            delete meta.assets[asset]!.effects;
+            changed = true;
+          }
+          continue;
+        }
+        rows.push({ target: target.target, asset, score: 0, threshold: 0, action: 'wind and light only', effects: `wind ${effects.wind === 'none' ? 'none' : effects.wind.join('+')}, light ${effects.light} [${effects.status}]` });
+        if (opts.dry || !meta.assets[asset]) continue;
+        meta.assets[asset] = { ...meta.assets[asset]!, effects };
+        changed = true;
+      }
+      if (changed) writeMeta(config, meta);
+    }
     const due = (q: (typeof queue)[number]) => Boolean(q.trigger) || q.complexity.score >= rig.kinds[q.target.kind]!.threshold || Boolean(opts.labelAll);
     queue.sort((a, b) => Number(due(b)) - Number(due(a)) || b.complexity.score - a.complexity.score);
     for (const { target, asset, file, base, complexity, trigger, effects } of queue) {
@@ -196,7 +220,7 @@ export function createPlanSteps(core: Core, lights: LightsSteps) {
           compose: 'split',
           kind: target.kind,
           // A split shares its base's pixels and scale: `rig.group` only when it packs at the base's scale.
-          game: existing?.game ?? (rig.group && (config.atlas.groupScale[rig.group] ?? config.atlas.scale) === scaleFor(target) ? rig.group : baseTarget?.game),
+          group: existing?.group ?? (rig.group && (config.atlas.groupScale[rig.group] ?? config.atlas.scale) === scaleFor(target) ? rig.group : baseTarget?.group),
           ...((existing?.aspect ?? rig.aspect) ? { aspect: existing?.aspect ?? rig.aspect } : {}),
           base: ref,
           subject: existing?.subject ?? (target.compose === 'sheet' ? asset.replace(/-/g, ' ') : target.compose === 'tileset' || target.compose === 'iso-wall' ? '' : target.subject),

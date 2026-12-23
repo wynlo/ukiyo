@@ -65,7 +65,7 @@ const fake: ImageProvider = {
 
 const manifestPath = path.join(root, 'art/manifest.json');
 const writeManifest = (entries: object[]) => fs.writeFileSync(manifestPath, JSON.stringify(entries, null, 2));
-const single = (target: string) => ({ target, kind: 'item', compose: 'single', game: 'g', subject: `${target} art`, background: '#00FF00' });
+const single = (target: string) => ({ target, kind: 'item', compose: 'single', group: 'g', subject: `${target} art`, background: '#00FF00' });
 
 function writeConfig(extra: object = {}) {
   const config = {
@@ -211,7 +211,7 @@ process.exit(1);
 }
 
 async function checkStale() {
-  const base = { target: 'hall', kind: 'item', compose: 'single', game: 'g', subject: 'a hall', background: '#00FF00' };
+  const base = { target: 'hall', kind: 'item', compose: 'single', group: 'g', subject: 'a hall', background: '#00FF00' };
   writeManifest([base]);
   const config = writeConfig();
   color = RED;
@@ -224,7 +224,7 @@ async function checkStale() {
     target: 'prop-hall',
     compose: 'split',
     kind: 'item',
-    game: 'g',
+    group: 'g',
     base: 'hall/hall',
     subject: 'a hall',
     pieceScale: config.atlas.scale,
@@ -279,7 +279,7 @@ async function checkStale() {
 }
 
 async function checkPlan() {
-  const sheet = (target: string) => ({ target, kind: 'stall', compose: 'sheet', game: 'g', assets: ['a lamp post'], names: ['lamp'], background: '#00FF00' });
+  const sheet = (target: string) => ({ target, kind: 'stall', compose: 'sheet', group: 'g', assets: ['a lamp post'], names: ['lamp'], background: '#00FF00' });
   const east = sheet('east');
   const west = sheet('west');
   const config = writeConfig({
@@ -294,7 +294,7 @@ async function checkPlan() {
       triggers: [{ match: 'lamp' }],
     },
   });
-  const other = { target: 'prop-lamp', compose: 'split', kind: 'stall', game: 'g', base: 'east/lamp', subject: 'east lamp', pieces: [{ id: 'top', box: [0, 0, 10, 10], joint: [5, 0] }] };
+  const other = { target: 'prop-lamp', compose: 'split', kind: 'stall', group: 'g', base: 'east/lamp', subject: 'east lamp', pieces: [{ id: 'top', box: [0, 0, 10, 10], joint: [5, 0] }] };
   writeManifest([east, other, west]);
   // A post with a red lantern hanging on its right.
   for (const name of ['east', 'west']) {
@@ -314,8 +314,8 @@ async function checkPlan() {
   const rows = await pipe.plan(['west']);
   const row = rows.find((r) => r.target === 'west');
   assert.ok(row && /planned prop-west-lamp/.test(row.action), `plan names the new split prop-west-lamp (${row?.action}; ${errors().join(' | ')})`);
-  const written = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as { target: string; base?: string; game?: string }[];
-  assert.equal(written.find((t) => t.target === 'prop-west-lamp')!.game, 'g', "a split packs with its base when the rig group's scale differs");
+  const written = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as { target: string; base?: string; group?: string }[];
+  assert.equal(written.find((t) => t.target === 'prop-west-lamp')!.group, 'g', "a split packs with its base when the rig group's scale differs");
   assert.deepEqual(written.map((t) => t.target), ['east', 'prop-lamp', 'west', 'prop-west-lamp'], 'the new split comes right after its base');
   assert.equal(written.find((t) => t.target === 'prop-lamp')!.base, 'east/lamp', "another base's split is not overwritten");
   loadManifest(manifestPath);

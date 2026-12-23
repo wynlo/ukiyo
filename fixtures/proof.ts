@@ -34,7 +34,7 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukiyo-proof-check-'));
 process.env.UKIYO_CACHE = path.join(root, '.cache');
 
 const kinds = { item: { height: 1, anchor: 'bottom-center' } };
-const base = { kind: 'item', game: 'g' };
+const base = { kind: 'item', group: 'g' };
 
 function project(dir: string, name: string, manifest: object[]): ProofProject {
   fs.mkdirSync(path.join(dir, 'art'), { recursive: true });
@@ -51,7 +51,7 @@ const main = project(root, 'Proof <check> & co', [
   { ...base, target: 'walk', compose: 'strip', subject: 'a blob', frames: ['rest', 'step'] },
   { ...base, target: 'hat', compose: 'layer', base: 'cup/cup', subject: 'a cup', layers: [{ id: 'cap', label: 'a cap' }] },
   { ...base, target: 'cup-split', compose: 'split', base: 'cup/cup', subject: 'a cup', pieces: [{ id: 'tag', mode: 'detach', box: [0.5, 0, 1, 0.5], joint: [0.5, 0] }] },
-  { ...base, target: 'late', game: 'other', compose: 'single', subject: 'not made yet' },
+  { ...base, target: 'late', group: 'other', compose: 'single', subject: 'not made yet' },
 ]);
 const nested = project(path.join(root, 'apps/second'), 'Second', [{ ...base, target: 'cup', compose: 'single', subject: 'another cup' }]);
 const { config, manifest } = main;

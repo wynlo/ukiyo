@@ -37,13 +37,13 @@ const png = async (file: string, width: number, height: number) => {
 };
 
 const manifest: object[] = [
-  { target: 'big', kind: 'item', compose: 'single', game: 'g', subject: 'a box', drawn: 100 },
-  { target: 'small', kind: 'item', compose: 'single', game: 'g', subject: 'a box', drawn: 40 },
-  { target: 'wide', kind: 'item', compose: 'single', game: 'g', subject: 'a long box', drawn: 300 },
-  { target: 'walk', kind: 'item', compose: 'strip', game: 'g', subject: 'a box', frames: ['a', 'b'], drawn: 100 },
-  { target: 'cat', kind: 'item', compose: 'parts', game: 'g', subject: 'a cat', parts: [{ label: 'body' }, { label: 'head' }], uniformFrom: 'body', proportions: { body: 0.5 }, drawn: 49 },
-  { target: 'dog', kind: 'item', compose: 'parts', game: 'g', subject: 'a dog', parts: [{ label: 'body' }, { label: 'head' }], drawn: 100 },
-  { target: 'tiny', kind: 'item', compose: 'single', game: 'h', subject: 'a box', drawn: 100 },
+  { target: 'big', kind: 'item', compose: 'single', group: 'g', subject: 'a box', drawn: 100 },
+  { target: 'small', kind: 'item', compose: 'single', group: 'g', subject: 'a box', drawn: 40 },
+  { target: 'wide', kind: 'item', compose: 'single', group: 'g', subject: 'a long box', drawn: 300 },
+  { target: 'walk', kind: 'item', compose: 'strip', group: 'g', subject: 'a box', frames: ['a', 'b'], drawn: 100 },
+  { target: 'cat', kind: 'item', compose: 'parts', group: 'g', subject: 'a cat', parts: [{ label: 'body' }, { label: 'head' }], uniformFrom: 'body', proportions: { body: 0.5 }, drawn: 49 },
+  { target: 'dog', kind: 'item', compose: 'parts', group: 'g', subject: 'a dog', parts: [{ label: 'body' }, { label: 'head' }], drawn: 100 },
+  { target: 'tiny', kind: 'item', compose: 'single', group: 'h', subject: 'a box', drawn: 100 },
 ];
 
 const cuts: [string, string, number, number][] = [
@@ -128,7 +128,7 @@ async function main() {
   assert.equal(shipped.frames.big!.source, 404, `atlas frame records source: the 404 px aligned source (${shipped.frames.big!.source})`);
 
   // ---- 4. layer and split
-  fs.writeFileSync(manifestPath, JSON.stringify([...manifest, { target: 'cut-up', kind: 'item', compose: 'split', game: 'g', base: 'big/big', subject: 'a box', pieces: [{ id: 'lid', box: [0, 0, 10, 10], joint: [5, 0] }], drawn: 10 }], null, 2));
+  fs.writeFileSync(manifestPath, JSON.stringify([...manifest, { target: 'cut-up', kind: 'item', compose: 'split', group: 'g', base: 'big/big', subject: 'a box', pieces: [{ id: 'lid', box: [0, 0, 10, 10], joint: [5, 0] }], drawn: 10 }], null, 2));
   assert.throws(() => loadManifest(manifestPath), /remove "drawn"/, 'drawn on a split target is refused');
   await layerChecks();
 
@@ -141,10 +141,10 @@ async function main() {
   assert.ok(Math.abs(cellPx(limits, 1672 / 4, 941) - 383) <= 2, `4 frames in 1672x941: about 383 px (${cellPx(limits, 1672 / 4, 941)})`);
   const sizeManifest = [
     ...manifest,
-    { target: 'run4', kind: 'item', compose: 'strip', game: 's', subject: 'a box', frames: ['a', 'b', 'c', 'd'], drawn: 200 },
-    { target: 'run2', kind: 'item', compose: 'strip', game: 's', subject: 'a box', frames: ['a', 'b'], drawn: 100 },
-    { target: 'sky', kind: 'item', compose: 'backdrop', game: 's', subject: 'a sky', aspect: '16:9', drawn: 1000 },
-    { target: 'icons', kind: 'item', compose: 'sheet', game: 's', subject: 'icons', assets: ['a', 'b', 'c', 'd', 'e', 'f'], names: ['a', 'b', 'c', 'd', 'e', 'f'], drawn: 150 },
+    { target: 'run4', kind: 'item', compose: 'strip', group: 's', subject: 'a box', frames: ['a', 'b', 'c', 'd'], drawn: 200 },
+    { target: 'run2', kind: 'item', compose: 'strip', group: 's', subject: 'a box', frames: ['a', 'b'], drawn: 100 },
+    { target: 'sky', kind: 'item', compose: 'backdrop', group: 's', subject: 'a sky', aspect: '16:9', drawn: 1000 },
+    { target: 'icons', kind: 'item', compose: 'sheet', group: 's', subject: 'icons', assets: ['a', 'b', 'c', 'd', 'e', 'f'], names: ['a', 'b', 'c', 'd', 'e', 'f'], drawn: 150 },
   ];
   fs.writeFileSync(manifestPath, JSON.stringify(sizeManifest, null, 2));
   const sized = loadManifest(manifestPath);
@@ -191,8 +191,8 @@ async function layerChecks() {
   fs.writeFileSync(path.join(dir, 'art/style.md'), renderStyle(starterStyle));
   const manifestPath = path.join(dir, 'art/manifest.json');
   const targets = [
-    { target: 'base', kind: 'item', compose: 'single', game: 'g', subject: 'a box', drawn: 100 },
-    { target: 'coat', kind: 'item', compose: 'layer', game: 'g', base: 'base/base', subject: 'a box', layers: [{ id: 'hat', label: 'a hat' }], drawn: 40 },
+    { target: 'base', kind: 'item', compose: 'single', group: 'g', subject: 'a box', drawn: 100 },
+    { target: 'coat', kind: 'item', compose: 'layer', group: 'g', base: 'base/base', subject: 'a box', layers: [{ id: 'hat', label: 'a hat' }], drawn: 40 },
   ];
   fs.writeFileSync(manifestPath, JSON.stringify(targets, null, 2));
   fs.writeFileSync(path.join(dir, 'ukiyo.json'), JSON.stringify({ project: { name: 'layer check' }, provider: { name: 'manual' }, kinds: { item: { height: 1, anchor: 'bottom-center' } }, atlas: { scale: 3, unit: 64 } }, null, 2));

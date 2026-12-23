@@ -21,16 +21,16 @@ const png = async (file: string, color: string, width = 64, height = 64) => {
 type Asset = { name: string; status: 'approved' | 'pending' | 'rejected'; reviewedAt?: string };
 
 const manifest = [
-  { target: 'style-sheet', kind: 'item', compose: 'sheet', game: 'style', assets: ['one'] },
-  { target: 'a', kind: 'item', compose: 'sheet', game: 'g1', assets: ['a1', 'a2'] },
-  { target: 'b', kind: 'item', compose: 'single', game: 'g1', subject: 'b' },
-  { target: 'c', kind: 'icon', compose: 'single', game: 'g1', subject: 'c' },
-  { target: 'd', kind: 'item', compose: 'single', game: 'g2', subject: 'd' },
-  { target: 'new', kind: 'item', compose: 'single', game: 'g1', subject: 'new' },
-  { target: 'new-g2', kind: 'item', compose: 'single', game: 'g2', subject: 'new' },
-  { target: 'own', kind: 'item', compose: 'single', game: 'g1', subject: 'own', references: ['c/c'], referencesMode: 'replace' },
-  { target: 'off', kind: 'item', compose: 'single', game: 'g1', subject: 'off', referencesMode: 'none' },
-  { target: 'bad', kind: 'item', compose: 'single', game: 'g1', subject: 'bad', references: ['a/a2', 'missing.png'] },
+  { target: 'style-sheet', kind: 'item', compose: 'sheet', group: 'style', assets: ['one'] },
+  { target: 'a', kind: 'item', compose: 'sheet', group: 'g1', assets: ['a1', 'a2'] },
+  { target: 'b', kind: 'item', compose: 'single', group: 'g1', subject: 'b' },
+  { target: 'c', kind: 'icon', compose: 'single', group: 'g1', subject: 'c' },
+  { target: 'd', kind: 'item', compose: 'single', group: 'g2', subject: 'd' },
+  { target: 'new', kind: 'item', compose: 'single', group: 'g1', subject: 'new' },
+  { target: 'new-g2', kind: 'item', compose: 'single', group: 'g2', subject: 'new' },
+  { target: 'own', kind: 'item', compose: 'single', group: 'g1', subject: 'own', references: ['c/c'], referencesMode: 'replace' },
+  { target: 'off', kind: 'item', compose: 'single', group: 'g1', subject: 'off', referencesMode: 'none' },
+  { target: 'bad', kind: 'item', compose: 'single', group: 'g1', subject: 'bad', references: ['a/a2', 'missing.png'] },
 ];
 
 const assets: Record<string, Asset[]> = {

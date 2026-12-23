@@ -1,10 +1,11 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import sharp from 'sharp';
 import { assetNames, drawnFloor, frameName, isTileArt, splitRef, type IsoWallTarget, type PuppetTarget, type SplitTarget, type Target, type TextureTarget, type TilesetTarget } from '../manifest.js';
 import { blockingGate, readMeta, stagePath, targetDir, type AssetMeta } from '../meta.js';
-import { packAtlas, resampleInputs, shippedFrames, shipScaleOf, type PackInput } from '../ops/pack.js';
+import { packAtlas, resampleInputs, shippedFrames, shipScaleOf, type AtlasClip, type AtlasEmitter, type PackInput } from '../ops/pack.js';
 import { declaredAspect, matchesAspect, pngSize } from '../ops/aspect.js';
 import { contactSheet, type SheetEntry } from '../ops/sheet.js';
 import { approvedOf, approvedPath, fileSha, protectApproved } from '../approved.js';
@@ -12,8 +13,12 @@ import { sizeReport } from '../size.js';
 import { cellPx } from '../view.js';
 import type { Core } from './core.js';
 import type { LightsSteps } from './lights.js';
-import { readRaster, type Raster } from '../ops/raster.js';
+import { readRaster, writePng, type Raster } from '../ops/raster.js';
 import { resizeWrapped } from '../ops/texture.js';
+import { causticsTexture, noiseTexture, surfaceFrames } from '../ops/surface.js';
+import { emissiveMap, groundShadow, normalMap } from '../ops/maps.js';
+import { emitterOf } from '../ops/particles.js';
+import { viewOf } from '../view.js';
 import { BLOCK, shrink, shrinkIso } from '../ops/tileset.js';
 import { averageColor, writeTexture, writeTileset, type SheetResult } from '../ops/tilesheet.js';
 import { filesSha, type TileSteps } from './tiles.js';
@@ -23,7 +28,7 @@ export type PackSteps = ReturnType<typeof createPackSteps>;
 /** `ukiyo sheet` and `ukiyo pack`. */
 export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileSteps) {
   const { config, emit, manifest, pick, byName, groupOf, settle, anchorFor, gridKey } = core;
-  const { frameLights } = lights;
+  const { frameLights, dressLights, lightRules } = lights;
 
   // ---- sheet -----------------------------------------------------------------------
 
@@ -206,7 +211,10 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
         const have = Math.round(image.width * (fields.detail ?? 1));
         if (floor !== undefined && have < floor) return fail(`${name} has ${have} px, needs ${floor} px (drawn ${target.drawn} CSS px x 3). Run \`ukiyo size ${name}\`.`);
         const size = ship(image.width, 'width');
-        result = await writeTexture({ name, group, scale: shipScale, image: await resizeWrapped(image, size), detail: fields.detail }, config.atlasDir);
+        const tile = await resizeWrapped(image, size);
+        // The frames are made from the tile that ships, so they have its px.
+        const animation = target.animate ? { frames: surfaceFrames(tile, target.animate), durationMs: Math.round(target.animate.periodMs / target.animate.frames) } : undefined;
+        result = await writeTexture({ name, group, scale: shipScale, image: tile, detail: fields.detail, ...(animation ? { animation, noise: noiseTexture(target.animate!.cells) } : {}), ...(target.animate?.caustics ? { caustics: causticsTexture(Math.min(512, size), target.animate.cells) } : {}) }, config.atlasDir);
       } else {
         const why = tilesetMismatch(target, source, allowPending);
         if (why) return fail(`${name} does not match its textures: ${why}. Approve the textures, run \`ukiyo final ${name}\`, then review it.`);
@@ -230,6 +238,66 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
     }
   };
 
+  /**
+   * The inputs with the maps their targets ask for (`maps`), made from the
+   * images that ship. The map PNGs are written to `dir`.
+   */
+  const withMaps = async (inputs: PackInput[], owners: Map<string, Target>, dir: string): Promise<PackInput[]> => {
+    const out: PackInput[] = [];
+    for (const [i, input] of inputs.entries()) {
+      const target = owners.get(input.name);
+      // A piece, a limb or an overlay is drawn on its base, so it has the maps of the base. Its shadow is the shadow of the base.
+      const base = target?.compose === 'split' || target?.compose === 'puppet' || target?.compose === 'layer' ? manifest.find((other) => other.target === splitRef(target.base)[0]) : undefined;
+      const wanted = target?.maps ?? base?.maps?.filter((map) => map !== 'shadow');
+      if (!target || !wanted?.length) {
+        out.push(input);
+        continue;
+      }
+      const sprite = await readRaster(input.file);
+      const maps: NonNullable<PackInput['maps']> = {};
+      if (wanted.includes('normal')) await writePng(normalMap(sprite), (maps.normal = path.join(dir, `${i}-n.png`)));
+      // Every pixel of an effect that is drawn as light gives light.
+      if (wanted.includes('emissive')) await writePng(emissiveMap(sprite, lightRules(), target.compose === 'effect' && target.blend === 'add'), (maps.emissive = path.join(dir, `${i}-e.png`)));
+      const shadow = wanted.includes('shadow') ? groundShadow(sprite, viewOf(config, target) === 'isometric' ? 0.5 : 0.3) : undefined;
+      out.push({ ...input, ...(Object.keys(maps).length ? { maps } : {}), ...(shadow ? { shadow } : {}) });
+    }
+    return out;
+  };
+
+  /** The emitters of the targets whose art is particles (`particles`), with the frames that ship. */
+  const emittersOf = (targets: Target[], shipped: Set<string>): Record<string, AtlasEmitter> => {
+    const emitters: Record<string, AtlasEmitter> = {};
+    for (const target of targets) {
+      if (!target.particles) continue;
+      const frames = assetNames(target).map((name) => frameName(target, name)).filter((frame) => shipped.has(frame));
+      if (frames.length === 0) continue;
+      const clip = (target.compose === 'strip' || target.compose === 'effect') && frames.length === assetNames(target).length;
+      // Particles of an effect that is drawn as light are drawn as light too.
+      const blend = target.particles.blend ?? (target.compose === 'effect' ? target.blend : undefined);
+      emitters[target.target] = { ...emitterOf({ ...target.particles, ...(blend ? { blend } : {}) }), ...(clip ? { clip: target.target } : { frames }) };
+    }
+    return emitters;
+  };
+
+  /** Strips play at this rate when they set no `fps`. */
+  const STRIP_FPS = 6;
+
+  /** The clips of the strips and effects whose frames all ship. */
+  const clipsOf = (targets: Target[], shipped: Set<string>): Record<string, AtlasClip> => {
+    const clips: Record<string, AtlasClip> = {};
+    for (const target of targets) {
+      if (target.compose !== 'strip' && target.compose !== 'effect') continue;
+      const all = assetNames(target).map((name) => frameName(target, name));
+      // Some frames can be held, for example new frames that are not approved yet. The clip has the frames that ship.
+      const frames = all.filter((frame) => shipped.has(frame));
+      if (frames.length < 2) continue;
+      // The frames of an effect follow each other, so they make a clip only when none is missing between them.
+      if (target.compose === 'effect' && frames.some((frame, i) => frame !== all[i])) continue;
+      clips[target.target] = target.compose === 'effect' ? { frames, fps: target.fps, loop: target.loop, blend: target.blend } : { frames, fps: target.fps ?? STRIP_FPS, loop: target.loop ?? true };
+    }
+    return clips;
+  };
+
   const pack = async (groups?: string[], allowPending = false, allowPendingPlans = false, allowDrop = false) => {
     const grouped = new Map<string, Target[]>();
     for (const target of manifest) {
@@ -238,7 +306,17 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
       grouped.set(group, [...(grouped.get(group) ?? []), target]);
     }
     const results: { group: string; png: string; frames: number; skipped: string[] }[] = [];
+    const allGroups = new Set(manifest.map((target) => groupOf(target)));
+    // Only textures and tilesets have files named after the target.
+    const names = new Set(manifest.filter((target) => isTileArt(target)).map((target) => target.target));
     for (const [group, members] of grouped) {
+      // `pack` writes and removes these files next to the atlas, so no other output may have their names.
+      const taken = [`${group}_n`, `${group}_e`].filter((name) => allGroups.has(name) || names.has(name));
+      const sides = members.flatMap((target) => (target.compose === 'texture' ? ['anim', 'noise', 'caustics'].map((side) => `${target.target}-${side}`) : [])).filter((name) => names.has(name) || allGroups.has(name));
+      if (taken.length || sides.length) {
+        emit({ type: 'error', step: 'pack', target: group, message: `${[...taken, ...sides].join(', ')}: this name is a file that \`pack\` writes for ${taken.length ? `group "${group}"` : 'a texture'}. Rename the group or target.` });
+        continue;
+      }
       for (const target of members) {
         if (!isTileArt(target)) continue;
         emit({ type: 'start', step: 'pack', target: target.target });
@@ -266,6 +344,8 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
       const staleWalls: string[] = [];
       const oldGrid: string[] = [];
       const oldScale: string[] = [];
+      /** The target of each frame, for its maps. */
+      const owners = new Map<string, Target>();
       const shaCache = new Map<string, string | null>();
       for (const target of targets) {
         // Approved art is copied to its slot, and a rejected candidate gives way to it, before anything is chosen.
@@ -380,8 +460,12 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
             }
           }
           const content = asset.content && asset.content.x + asset.content.width <= (m.width ?? 0) && asset.content.y + asset.content.height <= (m.height ?? 0) ? asset.content : undefined;
-          const lights = source.from === 'approved' && (target.compose === 'split' || target.lights?.[name]?.locked) ? source.fields.lights : frameLights(target, name, meta) ?? (source.from === 'approved' ? source.fields.lights : undefined);
-          inputs.push({ name: frame, file, width: m.width ?? 0, height: m.height ?? 0, anchor: asset.anchor ?? anchorFor(target), tint: asset.tint, content, part: asset.part, ...(asset.iso ? { iso: asset.iso } : {}), ...(lights?.length ? { lights } : {}), ...(asset.detail !== undefined && asset.detail < 1 ? { detail: asset.detail } : {}), ...(asset.sourceScale !== undefined ? { source: Math.floor(Math.max(m.width ?? 0, m.height ?? 0) * asset.sourceScale) } : {}) });
+          const lights = dressLights(target, name, source.from === 'approved' && (target.compose === 'split' || target.lights?.[name]?.locked) ? source.fields.lights : frameLights(target, name, meta) ?? (source.from === 'approved' ? source.fields.lights : undefined));
+          // The wind class ships when its review is approved for the art that ships.
+          const blown = meta.assets[name]?.effects;
+          const wind = blown && blown.status === 'approved' && blown.wind !== 'none' && blown.hash === createHash('sha1').update(fs.readFileSync(file)).digest('hex').slice(0, 12) ? blown.wind : undefined;
+          owners.set(frame, target);
+          inputs.push({ name: frame, file, width: m.width ?? 0, height: m.height ?? 0, anchor: asset.anchor ?? anchorFor(target), tint: asset.tint, content, part: asset.part, ...(asset.iso ? { iso: asset.iso } : {}), ...(lights?.length ? { lights } : {}), ...(asset.water?.length ? { water: asset.water } : {}), ...(wind ? { wind } : {}), ...(asset.detail !== undefined && asset.detail < 1 ? { detail: asset.detail } : {}), ...(asset.sourceScale !== undefined ? { source: Math.floor(Math.max(m.width ?? 0, m.height ?? 0) * asset.sourceScale) } : {}) });
         }
       }
       if (stale.length > 0) {
@@ -435,17 +519,22 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
             const out = path.join(dir, `${input.name.replace('/', '__')}.png`);
             fs.copyFileSync(input.file, out);
           }
+          const lost = [members.some((t) => t.maps?.some((map) => map !== 'shadow')) ? 'maps' : '', Object.keys(clipsOf(members, new Set(inputs.map((input) => input.name)))).length ? 'clips' : '', members.some((t) => t.particles) ? 'emitters' : ''].filter(Boolean);
+          if (lost.length) emit({ type: 'warn', step: 'pack', target: group, message: `atlas.format "folder" writes images only: ${lost.join(', ')} of this group are not written. Use the atlas format for them.` });
+          for (const side of ['_n', '_e']) fs.rmSync(path.join(config.atlasDir, `${group}${side}.png`), { force: true });
           results.push({ group, png: dir, frames: inputs.length, skipped });
           emit({ type: 'done', step: 'pack', target: group, message: `${inputs.length} files in ${path.relative(config.root, dir)}${skipped.length ? `; skipped ${skipped.length}` : ''}` });
         } else {
           // `atlas.shipScale`: a group at the master scale ships resampled to it. The finals stay at the master scale.
           const tmp = shipScale !== groupScale ? fs.mkdtempSync(path.join(os.tmpdir(), `ukiyo-ship-${group}-`)) : null;
+          const mapDir = fs.mkdtempSync(path.join(os.tmpdir(), `ukiyo-maps-${group}-`));
           let result: Awaited<ReturnType<typeof packAtlas>>;
           try {
-            const shipped = tmp ? await resampleInputs(inputs, shipScale / groupScale, tmp, (frame) => masterFile(frame, allowPending)) : inputs;
-            result = await packAtlas(group, shipped, config.atlasDir, { padding: config.atlas.padding, maxSize: config.atlas.maxSize, scale: shipScale, masterScale: groupScale, quantize: config.atlas.quantize, quality: config.atlas.quality, pot: config.atlas.pot, isoTile: cellPx(config, shipScale) });
+            const shipped = await withMaps(tmp ? await resampleInputs(inputs, shipScale / groupScale, tmp, (frame) => masterFile(frame, allowPending)) : inputs, owners, mapDir);
+            result = await packAtlas(group, shipped, config.atlasDir, { padding: config.atlas.padding, maxSize: config.atlas.maxSize, scale: shipScale, masterScale: groupScale, quantize: config.atlas.quantize, quality: config.atlas.quality, pot: config.atlas.pot, isoTile: cellPx(config, shipScale), animations: clipsOf(targets, new Set(inputs.map((input) => input.name))), emitters: emittersOf(targets, new Set(inputs.map((input) => input.name))) });
           } finally {
             if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
+            fs.rmSync(mapDir, { recursive: true, force: true });
           }
           results.push({ group, png: result.png, frames: result.frames.length, skipped: [...skipped, ...result.skipped.map((s) => `${s} (overflow)`)] });
           emit({ type: 'done', step: 'pack', target: group, message: `${result.frames.length} frames, ${result.width}x${result.height}${skipped.length ? `; skipped ${skipped.length}` : ''}` });
@@ -455,7 +544,26 @@ export function createPackSteps(core: Core, lights: LightsSteps, tiles: TileStep
         emit({ type: 'error', step: 'pack', target: group, message: error instanceof Error ? error.message : String(error) });
       }
     }
+    writeScene();
     return results;
+  };
+
+  /** `scene.json` in the atlas folder: the `scene` of the project. A weather that names a target with no particles is reported. */
+  const writeScene = (): void => {
+    const file = path.join(config.atlasDir, 'scene.json');
+    const emitters = new Set(manifest.filter((target) => target.particles).map((target) => target.target));
+    const fromLights = [...Object.entries(config.rig?.materials ?? {}).map(([name, material]) => [`material "${name}"`, material.emitter] as const), ['rig.lights', config.rig?.lights?.emitter] as const];
+    for (const [where, emitter] of fromLights) if (emitter && !emitters.has(emitter)) emit({ type: 'warn', step: 'pack', target: 'scene', message: `${where} names the emitter ${emitter}, which is no target with "particles"` });
+    if (!config.scene) {
+      fs.rmSync(file, { force: true });
+      return;
+    }
+    for (const [name, weather] of Object.entries(config.scene.weather)) {
+      const unknown = weather.emitters.filter((emitter) => !emitters.has(emitter));
+      if (unknown.length) emit({ type: 'warn', step: 'pack', target: 'scene', message: `weather "${name}" names ${unknown.join(', ')}, which ${unknown.length === 1 ? 'is no target' : 'are no targets'} with "particles"` });
+    }
+    fs.mkdirSync(config.atlasDir, { recursive: true });
+    fs.writeFileSync(file, `${JSON.stringify({ app: 'ukiyo', version: '1', ...config.scene }, null, 2)}\n`);
   };
 
   return { sheet, pack };

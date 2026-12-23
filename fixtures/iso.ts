@@ -152,14 +152,14 @@ const provider: ImageProvider = {
 
 const CELL = 64;
 const targets: Record<string, unknown>[] = [
-  { target: 'stall', kind: 'prop', compose: 'single', game: 'yard', subject: 'a tea stall', footprint: [2, 1], facing: 'se' },
-  { target: 'crate', kind: 'prop', compose: 'single', game: 'yard', subject: 'a crate', footprint: [1, 1] },
-  { target: 'fox', kind: 'visitor', compose: 'strip', game: 'yard', subject: 'a fox', frames: ['idle-se', 'idle-ne'], facings: ['se', 'ne'] },
-  { target: 'panel', kind: 'wall', compose: 'backdrop', game: 'yard', subject: 'a wall', aspect: '1:1', width: 2 },
-  { target: 'wall', kind: 'wall', compose: 'iso-wall', game: 'yard', base: 'panel/panel', length: 2 },
-  { target: 'room', kind: 'prop', compose: 'backdrop', game: 'yard', subject: 'a tea room', footprint: [3, 3] },
-  { target: 'sign', kind: 'prop', compose: 'layer', game: 'yard', base: 'stall/stall', subject: 'a tea stall', layers: [{ id: 'red-sign', label: 'a red sign' }] },
-  { target: 'parts', kind: 'prop', compose: 'split', game: 'yard', base: 'stall/stall', subject: 'a tea stall', plan: { source: 'hand' }, pieces: [{ id: 'top', box: [30, 0, 60, 30], joint: [45, 30], mode: 'detach' }] },
+  { target: 'stall', kind: 'prop', compose: 'single', group: 'yard', subject: 'a tea stall', footprint: [2, 1], facing: 'se' },
+  { target: 'crate', kind: 'prop', compose: 'single', group: 'yard', subject: 'a crate', footprint: [1, 1] },
+  { target: 'fox', kind: 'visitor', compose: 'strip', group: 'yard', subject: 'a fox', frames: ['idle-se', 'idle-ne'], facings: ['se', 'ne'] },
+  { target: 'panel', kind: 'wall', compose: 'backdrop', group: 'yard', subject: 'a wall', aspect: '1:1', width: 2 },
+  { target: 'wall', kind: 'wall', compose: 'iso-wall', group: 'yard', base: 'panel/panel', length: 2 },
+  { target: 'room', kind: 'prop', compose: 'backdrop', group: 'yard', subject: 'a tea room', footprint: [3, 3] },
+  { target: 'sign', kind: 'prop', compose: 'layer', group: 'yard', base: 'stall/stall', subject: 'a tea stall', layers: [{ id: 'red-sign', label: 'a red sign' }] },
+  { target: 'parts', kind: 'prop', compose: 'split', group: 'yard', base: 'stall/stall', subject: 'a tea stall', plan: { source: 'hand' }, pieces: [{ id: 'top', box: [30, 0, 60, 30], joint: [45, 30], mode: 'detach' }] },
 ];
 const configFile = path.join(root, 'ukiyo.json');
 const manifestFile = path.join(root, 'art/manifest.json');

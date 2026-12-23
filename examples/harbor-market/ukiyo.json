@@ -1,0 +1,63 @@
+{
+  "project": {
+    "name": "Harbor Market",
+    "description": "Isometric harbour market: shops and a warehouse on a stone quay, boats at the water, a lit street at dusk and a sailor who walks the quay."
+  },
+  "view": "isometric",
+  "style": { "file": "art/style.md" },
+  "manifest": "art/manifest.json",
+  "out": "art/generated",
+  "provider": { "name": "codex", "concurrency": 1, "gapMs": 6000, "model": "gpt-image-2", "effort": "low", "timeoutMs": 420000 },
+  "cutout": { "mode": "chroma", "chroma": "#FF00FF", "threshold": 60 },
+  "atlas": { "dir": "atlas", "groupBy": "group", "scale": 2, "unit": 64, "padding": 8 },
+  "iso": { "tile": 2 },
+  "kinds": {
+    "building": { "height": 4, "anchor": "bottom-center" },
+    "prop": { "height": 1.5, "anchor": "bottom-center" },
+    "fence": { "height": 1.2, "anchor": "bottom-center" },
+    "vehicle": { "height": 2, "anchor": "bottom-center" },
+    "visitor": { "height": 1.6, "anchor": "bottom-center" },
+    "tile": { "width": 2, "anchor": "top-left" },
+    "wall": { "height": 3, "anchor": "bottom-left", "view": "front" },
+    "room": { "width": 6, "anchor": "center" }
+  },
+  "references": { "firstTarget": true, "auto": { "max": 2, "match": ["kind"] } },
+  "rig": {
+    "prefix": "part-",
+    "group": "quay-parts",
+    "aspect": "1:1",
+    "stagger": 100,
+    "groups": ["quay"],
+    "score": { "regions": [15, 45, 0.3], "protrusion": [0.02, 0.3, 0.4], "edges": [0.15, 0.45, 0.15], "components": [1, 4, 0.15] },
+    "kinds": {
+      "building": { "threshold": 0.3, "maxParts": 6 },
+      "prop": { "threshold": 0.35, "maxParts": 3 },
+      "vehicle": { "threshold": 0.35, "maxParts": 3 }
+    },
+    "materials": {
+      "hanging": {
+        "describe": "a thing that hangs from a hook, a cord or a bracket and can swing: a shop sign, a hanging lamp, a buoy on a rope",
+        "pivot": "contact-top", "lag": 120,
+        "rest": { "kind": "swing", "amount": [0.8, 1.3], "periodMs": [3000, 4200] },
+        "gust": { "kind": "swing", "amount": [2, 3], "periodMs": [500, 700], "durationMs": [1200, 1500] }
+      },
+      "cloth": {
+        "describe": "cloth with a free lower edge that flutters: an awning valance, a flag, a furled sail",
+        "pivot": "contact-top",
+        "rest": { "kind": "sway", "amount": [0.5, 1], "periodMs": [2600, 3400] },
+        "gust": { "kind": "sway", "amount": [2, 3.5], "periodMs": [500, 800], "durationMs": [1200, 1600] }
+      },
+      "light": {
+        "describe": "a lit window, a lit lamp glass or a lit paper panel",
+        "pivot": "center", "mode": "cover", "emits": "lit"
+      }
+    },
+    "lights": {
+      "match": "lamp|lantern|window|shop",
+      "lit": { "minValue": 0.88, "hue": [30, 70], "minSat": 0.25, "core": { "maxSat": 0.35, "minValue": 0.95 } },
+      "body": { "minValue": 0.72 },
+      "open": 1, "minArea": 8, "minThick": 4, "minShare": 0.15
+    },
+    "wind": { "materials": ["hanging", "cloth"] }
+  }
+}

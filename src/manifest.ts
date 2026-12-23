@@ -3,6 +3,7 @@ import { headOf, MOTION_PRESETS } from './ops/motion.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { PARTICLE_PRESETS } from './ops/particles.js';
 import { faceNames } from './ops/front.js';
 import { FACINGS } from './ops/iso.js';
 import { BLOCK, TILE_NAMES } from './ops/tileset.js';
@@ -22,12 +23,14 @@ export const referenceEntrySchema = z.union([
 ]);
 export type ReferenceEntry = z.infer<typeof referenceEntrySchema>;
 
+const pair = z.tuple([z.number(), z.number()]);
+
 const base = {
   target: nameSchema,
   /** Kind key in `ukiyo.json` `kinds`. */
   kind: z.string().min(1),
-  /** Atlas group. Matches `atlas.groupBy` (default "game"). */
-  game: z.string().min(1).optional(),
+  /** Atlas group. Matches `atlas.groupBy` (default "group"). */
+  group: z.string().min(1).optional(),
   /** Override the kind's height in board units. */
   height: z.number().positive().optional(),
   /** Override the kind's width in board units (backdrops). */
@@ -136,6 +139,41 @@ const base = {
   maxReferences: z.number().int().min(0).optional(),
   /** Free labels. Automatic references can match on a shared tag (`references.auto.match`). */
   tags: z.array(z.string().min(1)).optional(),
+  /**
+   * Maps that `pack` makes from the art, for light at run time
+   * (`ops/maps.ts`). `normal`: the direction each pixel faces, in
+   * `<group>_n.png`. `emissive`: the pixels that give light, in
+   * `<group>_e.png`. Both sheets have the frames of the atlas. `shadow`: an
+   * ellipse on the ground under the art, written to the frame.
+   */
+  maps: z.array(z.enum(['normal', 'emissive', 'shadow'])).optional(),
+  /**
+   * The art is particles: `pack` writes an emitter of this name to
+   * `meta.emitters`, with the frames of the target as its particles
+   * (`ops/particles.ts`). `preset` gives every value, and any value set here
+   * replaces it. On a `sheet`, `single`, `strip` or `effect` target. The
+   * frames of a `strip` or an `effect` are a clip that each particle plays.
+   */
+  particles: z
+    .object({
+      preset: z.enum(PARTICLE_PRESETS),
+      zone: z.enum(['top', 'area', 'point']).optional(),
+      rate: z.number().min(0).optional(),
+      burst: z.number().int().min(0).optional(),
+      lifespanMs: pair.optional(),
+      speed: pair.optional(),
+      angle: z.number().optional(),
+      spread: z.number().min(0).max(180).optional(),
+      gravity: pair.optional(),
+      scale: pair.optional(),
+      alpha: z.array(z.number().min(0).max(1)).min(1).optional(),
+      rotate: pair.optional(),
+      sway: z.object({ amount: z.number().min(0), periodMs: z.number().positive() }).optional(),
+      blend: z.enum(['add', 'alpha']).optional(),
+      size: z.number().positive().optional(),
+    })
+    .strict()
+    .optional(),
 };
 
 const planBand = z.tuple([z.number(), z.number()]);
@@ -196,6 +234,33 @@ export const targetSchema = z.discriminatedUnion('compose', [
     character: assetRef.optional(),
     /** Isometric strips: the direction of each frame, same order. Replaces `facing`. */
     facings: z.array(z.enum(FACINGS)).optional(),
+    /** Frames per second of the clip in the atlas (`meta.animations`). Default 6. */
+    fps: z.number().positive().max(60).optional(),
+    /** Whether the clip repeats. Default true. */
+    loop: z.boolean().optional(),
+  }),
+  z.object({
+    ...base,
+    compose: z.literal('effect'),
+    /** The effect, e.g. "small candle flame". It is drawn alone, with no object that carries it. */
+    subject: z.string().min(1),
+    /** Frames of the clip, `f01` to `f08`. */
+    frames: z.number().int().min(4).max(8).default(8),
+    /** `true`: the clip repeats with no jump. `false`: it plays once, from its start to nothing. */
+    loop: z.boolean().default(true),
+    fps: z.number().positive().max(60).default(12),
+    /**
+     * How a game draws it. `add`: light on what is behind it (flame, sparks,
+     * glow, magic). `alpha`: over what is behind it (steam, pale smoke, dust).
+     */
+    blend: z.enum(['add', 'alpha']).default('add'),
+    /** The point that stays in place in every frame: the base of a flame, or the centre of a burst. */
+    anchor: z.enum(['bottom', 'center']).default('bottom'),
+    /**
+     * Images of `frames` frames each. A loop is made from more frames than it
+     * has, so the default is 2 for a loop and 1 for a clip that plays once.
+     */
+    takes: z.number().int().min(1).max(3).optional(),
   }),
   z.object({
     ...base,
@@ -216,6 +281,29 @@ export const targetSchema = z.discriminatedUnion('compose', [
     flatten: z.number().min(0).max(1).default(0.7),
     /** One more image: `gen` edits the joins of the texture. For a pattern that the seam cut breaks, such as bricks. */
     repair: z.boolean().default(false),
+    /**
+     * A surface that moves: water, lava, fog, a waterfall. `pack` makes the
+     * frames of a loop from the texture (`ops/surface.ts`) and writes them
+     * beside it. No frame is generated.
+     */
+    animate: z
+      .object({
+        /** Frames of the loop. */
+        frames: z.number().int().min(2).max(16).default(4),
+        /** Length of the loop. */
+        periodMs: z.number().positive().default(1200),
+        /** Tiles the picture moves during the loop, on x and y. `[0, 1]` on a `wall` is a waterfall. */
+        flow: z.tuple([z.number().int(), z.number().int()]).default([0, 0]),
+        /** How far the ripples move a pixel, as a share of the tile. */
+        ripple: z.number().min(0).max(0.2).default(0.02),
+        /** How much the ripples change the brightness, 0 to 1. */
+        shimmer: z.number().min(0).max(1).default(0),
+        /** Ripples across one tile. */
+        cells: z.number().int().min(1).max(16).default(3),
+        /** `pack` also writes `<target>-caustics.png`: the net of light lines of shallow water, to draw as light over it. */
+        caustics: z.boolean().default(false),
+      })
+      .optional(),
   }),
   z.object({
     ...base,
@@ -236,6 +324,12 @@ export const targetSchema = z.discriminatedUnion('compose', [
     source: nameSchema.optional(),
     /** `isometric`: a texture for the sides of one more tile, `block`, raised by `depth`. */
     side: assetRef.optional(),
+    /**
+     * `top-down`: the tiles have only the `upper` material, and their other
+     * corners are empty. A game draws them over another layer, such as a
+     * shore over a water texture that moves. Not with `lower` or `edge`.
+     */
+    overlay: z.boolean().default(false),
     /** Height of the `block` tile, in board units. */
     depth: z.number().positive().default(0.5),
   }),
@@ -545,6 +639,12 @@ export type Target = z.infer<typeof targetSchema>;
 export type Manifest = Target[];
 
 export type LayerTarget = Extract<Target, { compose: 'layer' }>;
+export type EffectTarget = Extract<Target, { compose: 'effect' }>;
+
+/** The images an effect is made from: a loop needs more frames than it has. */
+export function effectTakes(target: EffectTarget): number {
+  return target.takes ?? (target.loop ? 2 : 1);
+}
 export type SplitTarget = Extract<Target, { compose: 'split' }>;
 export type PuppetTarget = Extract<Target, { compose: 'puppet' }>;
 export type TextureTarget = Extract<Target, { compose: 'texture' }>;
@@ -613,6 +713,8 @@ export function assetNames(target: Target): string[] {
       return target.names ?? target.assets.map(slugify);
     case 'strip':
       return target.frames;
+    case 'effect':
+      return Array.from({ length: target.frames }, (_, i) => `f${String(i + 1).padStart(2, '0')}`);
     case 'parts':
       return target.names ?? target.parts.map((part) => slugify(part.label));
     case 'layer':
@@ -658,8 +760,10 @@ function checkTilesets(manifest: Manifest): void {
     } else {
       need('upper');
       refuse('source', 'side');
+      if (target.overlay && target.view !== 'top-down') throw new Error(`${head}: "overlay" is for view "top-down"`);
+      if (target.overlay && (target.lower || target.edge)) throw new Error(`${head}: an overlay has no "lower" and no "edge": its other corners are empty`);
       if (target.view === 'side') refuse('lower');
-      else need('lower');
+      else if (!target.overlay) need('lower');
       if (target.view === 'front') need('face');
       else refuse('face');
     }
@@ -697,12 +801,18 @@ function checkWalls(manifest: Manifest): void {
   }
 }
 
+/** `group` had the name `game` in older manifests. A target with `game` and no `group` gets `group`, at the same position. */
+function renameGame(target: unknown): unknown {
+  if (!target || typeof target !== 'object' || Array.isArray(target) || !('game' in target) || 'group' in target) return target;
+  return Object.fromEntries(Object.entries(target).map(([key, value]) => [key === 'game' ? 'group' : key, value]));
+}
+
 export function loadManifest(manifestPath: string): Manifest {
   if (!fs.existsSync(manifestPath)) {
     throw new Error(`Manifest not found: ${manifestPath}`);
   }
   const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as unknown;
-  const parsed = manifestSchema.safeParse(raw);
+  const parsed = manifestSchema.safeParse(Array.isArray(raw) ? raw.map(renameGame) : raw);
   if (!parsed.success) {
     throw new Error(`Invalid manifest ${manifestPath}:\n${parsed.error.issues.map((i) => `  [${i.path.join('.')}] ${i.message}`).join('\n')}`);
   }
@@ -714,6 +824,15 @@ export function loadManifest(manifestPath: string): Manifest {
       throw new Error(`Duplicate target "${target.target}" in manifest`);
     }
     seen.add(target.target);
+    if (target.particles && !['sheet', 'single', 'strip', 'effect'].includes(target.compose)) {
+      throw new Error(`Target "${target.target}": remove "particles". Particles are the art of a sheet, single, strip or effect target.`);
+    }
+    if (target.maps?.length && (target.compose === 'texture' || target.compose === 'tileset' || target.compose === 'iso-wall')) {
+      throw new Error(`Target "${target.target}": remove "maps". A ${target.compose} target has its own files, and \`pack\` makes maps for atlas frames only.`);
+    }
+    if (target.maps?.includes('shadow') && ['split', 'puppet', 'layer', 'parts'].includes(target.compose)) {
+      throw new Error(`Target "${target.target}": remove "shadow" from "maps". Each piece of a ${target.compose} target would get its own shadow.${'base' in target ? ' Set it on the base target.' : ''}`);
+    }
     if (target.drawn !== undefined && (target.compose === 'split' || target.compose === 'puppet')) {
       throw new Error(`Target "${target.target}": remove "drawn". A ${target.compose} target takes the scale of its base. Set "drawn" on the base target.`);
     }
@@ -828,11 +947,11 @@ export function loadManifest(manifestPath: string): Manifest {
 export function exampleManifest(view: 'front' | 'isometric' = 'front'): Manifest {
   if (view === 'isometric') {
     return [
-      { target: 'counter', kind: 'furniture', compose: 'single', game: 'main', subject: 'a wooden cafe counter with a small till and a cake dome', footprint: [2, 1] },
-      { target: 'props-1', kind: 'furniture', compose: 'sheet', game: 'main', category: 'Cafe furniture', assets: ['round stool', 'potted fern', 'wooden crate', 'square side table'], footprint: [1, 1] },
-      { target: 'guest-fox', kind: 'visitor', compose: 'strip', game: 'main', subject: 'a small round fox in a knitted scarf', frames: ['idle-se', 'idle-ne'], facings: ['se', 'ne'] },
-      { target: 'wall-panel', kind: 'wall', compose: 'backdrop', game: 'main', subject: 'warm wood-panel cafe wall with one window', aspect: '1:1', seamless: true, width: 2 },
-      { target: 'cafe-wall', kind: 'wall', compose: 'iso-wall', game: 'main', base: 'wall-panel/wall-panel', length: 3, shade: 0.12 },
+      { target: 'counter', kind: 'furniture', compose: 'single', group: 'main', subject: 'a wooden cafe counter with a small till and a cake dome', footprint: [2, 1] },
+      { target: 'props-1', kind: 'furniture', compose: 'sheet', group: 'main', category: 'Cafe furniture', assets: ['round stool', 'potted fern', 'wooden crate', 'square side table'], footprint: [1, 1] },
+      { target: 'guest-fox', kind: 'visitor', compose: 'strip', group: 'main', subject: 'a small round fox in a knitted scarf', frames: ['idle-se', 'idle-ne'], facings: ['se', 'ne'] },
+      { target: 'wall-panel', kind: 'wall', compose: 'backdrop', group: 'main', subject: 'warm wood-panel cafe wall with one window', aspect: '1:1', seamless: true, width: 2 },
+      { target: 'cafe-wall', kind: 'wall', compose: 'iso-wall', group: 'main', base: 'wall-panel/wall-panel', length: 3, shade: 0.12 },
     ];
   }
   return [
@@ -840,7 +959,7 @@ export function exampleManifest(view: 'front' | 'isometric' = 'front'): Manifest
       target: 'items-1',
       kind: 'item',
       compose: 'sheet',
-      game: 'main',
+      group: 'main',
       category: 'Cafe ingredients',
       assets: ['tea leaf', 'coffee bean', 'milk bottle', 'matcha tin', 'espresso cup', 'green tea cup'],
     },
@@ -848,7 +967,7 @@ export function exampleManifest(view: 'front' | 'isometric' = 'front'): Manifest
       target: 'guest-fox',
       kind: 'visitor',
       compose: 'strip',
-      game: 'main',
+      group: 'main',
       subject: 'a small round fox in a knitted scarf',
       frames: ['idle', 'step-a', 'step-b', 'sit'],
     },
@@ -856,7 +975,7 @@ export function exampleManifest(view: 'front' | 'isometric' = 'front'): Manifest
       target: 'counter',
       kind: 'furniture',
       compose: 'single',
-      game: 'main',
+      group: 'main',
       subject: 'a wooden cafe counter with a small till and a cake dome',
       height: 2.5,
     },
@@ -864,7 +983,7 @@ export function exampleManifest(view: 'front' | 'isometric' = 'front'): Manifest
       target: 'wall',
       kind: 'backdrop',
       compose: 'backdrop',
-      game: 'main',
+      group: 'main',
       subject: 'warm wood-panel cafe wall with one window and a shelf line',
       aspect: '3:1',
       seamless: true,

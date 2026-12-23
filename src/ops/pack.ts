@@ -5,6 +5,8 @@ import sharp from 'sharp';
 import type { PartMeta, RigClip } from '../meta.js';
 import { fromWall, toWall, type IsoMeta } from './iso.js';
 import { atlasLights, type LightPoint } from './lights.js';
+import { flatNormal } from './maps.js';
+import type { Emitter } from './particles.js';
 import { readRaster, toSharp } from './raster.js';
 
 export type PackInput = {
@@ -28,7 +30,29 @@ export type PackInput = {
   source?: number;
   /** Isometric art: its footprint and direction. Written to the frame. */
   iso?: IsoMeta;
+  /** Water regions in px of this image. Written to the frame as shares of its content box. */
+  water?: { x: number; y: number; width: number; height: number; fill: number }[];
+  /** The materials of the art that the wind moves, when that review is approved. Written to the frame. */
+  wind?: string[];
+  /** PNGs of the size of `file`: the maps of this image. They go to the map sheets at the place of the frame. */
+  maps?: { normal?: string; emissive?: string };
+  /** An ellipse on the ground under the art, in px of this image. Written to the frame as shares of its content box. */
+  shadow?: { x: number; y: number; rx: number; ry: number };
 };
+
+/** Water boxes as shares of the content box. */
+function atlasWater(water: NonNullable<PackInput['water']>, content: { x: number; y: number; width: number; height: number }): NonNullable<PhaserFrame['water']> {
+  const share = (value: number, size: number) => Math.round((value / Math.max(1, size)) * 10000) / 10000;
+  return water.map((box) => ({ x: share(box.x - content.x, content.width), y: share(box.y - content.y, content.height), w: share(box.width, content.width), h: share(box.height, content.height), fill: box.fill }));
+}
+
+function atlasShadow(shadow: NonNullable<PackInput['shadow']>, content: { x: number; y: number; width: number; height: number }): NonNullable<PhaserFrame['shadow']> {
+  const share = (value: number, size: number) => Math.round((value / Math.max(1, size)) * 10000) / 10000;
+  return { x: share(shadow.x - content.x, content.width), y: share(shadow.y - content.y, content.height), rx: share(shadow.rx, content.width), ry: share(shadow.ry, content.height) };
+}
+
+/** The sheets of maps beside an atlas, by the end of their file name. */
+const MAP_SHEETS = { normal: '_n', emissive: '_e' } as const;
 
 export type PackOptions = {
   padding: number;
@@ -42,7 +66,20 @@ export type PackOptions = {
   quality?: number;
   /** The width of a grid cell in atlas px. Written to `meta.iso.tile` when a frame is isometric. */
   isoTile?: number;
+  /** Frame clips of the group, by target name. Written to `meta.animations`. */
+  animations?: Record<string, AtlasClip>;
+  /** Particle emitters of the group, by target name. Written to `meta.emitters`. */
+  emitters?: Record<string, AtlasEmitter>;
 };
+
+/**
+ * A frame clip. `frames` are frame names in play order. `blend` is how an
+ * effect is drawn: `add` for light, `alpha` over what is behind it.
+ */
+/** An emitter with its particles: `frames` to choose from at random, or a `clip` of `meta.animations` that each particle plays. */
+export type AtlasEmitter = Emitter & { frames?: string[]; clip?: string };
+
+export type AtlasClip = { frames: string[]; fps: number; loop: boolean; blend?: 'add' | 'alpha' };
 
 type PhaserFrame = {
   frame: { x: number; y: number; w: number; h: number };
@@ -80,6 +117,16 @@ type PhaserFrame = {
    * width. `piece` names the split piece that carries the light.
    */
   lights?: ReturnType<typeof atlasLights>;
+  /**
+   * Water on the picture: one box per region. `x`, `y`, `w` and `h` are
+   * shares of the content box, and `fill` the share of the box that is water.
+   * For shimmer, and for the reflection of what stands over it.
+   */
+  water?: { x: number; y: number; w: number; h: number; fill: number }[];
+  /** The materials of the art that the wind moves (`rig.wind.materials`). */
+  wind?: string[];
+  /** An ellipse on the ground under the art: its centre, and its half width and half height. `x` and `rx` are shares of the width of the content box, `y` and `ry` of its height. */
+  shadow?: { x: number; y: number; rx: number; ry: number };
   /**
    * Isometric art. `footprint`: cells along the grid x and y axes, with the
    * pivot on its centre. `facing`: the direction the art faces. `flip`: the
@@ -138,6 +185,7 @@ export async function resampleInputs(inputs: PackInput[], factor: number, dir: s
         ...(content ? { content } : {}),
         ...(part ? { part } : {}),
         ...(input.lights ? { lights: input.lights.map((l) => ({ ...l, x: l.x * fx, y: l.y * fy, radius: l.radius * fx })) } : {}),
+        ...(input.water ? { water: input.water.map((box) => ({ ...box, x: box.x * fx, y: box.y * fy, width: box.width * fx, height: box.height * fy })) } : {}),
         ...(input.source !== undefined ? { source: Math.floor(input.source * factor) } : {}),
         ...(input.iso?.tile !== undefined ? { iso: { ...input.iso, tile: scaled(input.iso.tile, factor) } } : {}),
       };
@@ -162,9 +210,13 @@ async function resampleWall(input: PackInput, side: 'left' | 'right', factor: nu
     height: wall.height,
     content: { x: 0, y: 0, width: wall.width, height: wall.height },
     ...(input.lights ? { lights: input.lights.map((l) => ({ ...l, x: l.x * factor, y: l.y * factor, radius: l.radius * factor })) } : {}),
+    ...(input.water ? { water: input.water.map((box) => ({ ...box, x: box.x * factor, y: box.y * factor, width: box.width * factor, height: box.height * factor })) } : {}),
     ...(input.source !== undefined ? { source: Math.floor(input.source * factor) } : {}),
   };
 }
+
+/** A piece whose opaque pixels are this far from the base on average, 0 to 255 per channel, is not cut from it. */
+const ADDED_DIFFERENCE = 24;
 
 type Raw = { data: Buffer; width: number; height: number };
 
@@ -188,7 +240,8 @@ const readRaw = async (file: string, width?: number, height?: number, kernel: 'l
  * whose colour adds up to the base. Opaque piece pixels do not change. In a
  * piece's box, a plate pixel that no master piece covers, or that covers
  * more than the base (lanczos overshoot), takes the base's pixel. A split whose base or plate is not
- * found keeps the plain resample.
+ * found keeps the plain resample. So does a piece that is not in the base (`add`): the base's colour on
+ * its edge would draw a line of the wall round a banner.
  */
 async function closeSeams(inputs: PackInput[], masters: readonly string[], dir: string, baseFile: (frame: string) => string | null): Promise<void> {
   const splits = new Map<string, number[]>();
@@ -266,10 +319,30 @@ async function closeSeams(inputs: PackInput[], masters: readonly string[], dir: 
         await sharp(plateRaw.data, { raw: { width: plateRaw.width, height: plateRaw.height, channels: 4 } }).png({ compressionLevel: 1 }).toFile(out);
         inputs[plateIndex] = { ...inputs[plateIndex]!, file: out };
       }
+      // A piece that `add` painted is not in the base: its opaque pixels do not match it.
+      const added = (i: number): boolean => {
+        const part = inputs[i]!.part!;
+        const own = raws.get(i)!;
+        let sum = 0;
+        let count = 0;
+        for (let y = 0; y < own.height; y += 1)
+          for (let x = 0; x < own.width; x += 1) {
+            const bx = part.x + x;
+            const by = part.y + y;
+            const q = (y * own.width + x) * 4;
+            if (own.data[q + 3]! < 255 || bx < 0 || by < 0 || bx >= W || by >= H) continue;
+            const o = (by * W + bx) * 4;
+            count += 1;
+            if (base.data[o + 3]! < 128) sum += 255;
+            else for (let c = 0; c < 3; c += 1) sum += Math.abs(own.data[q + c]! - base.data[o + c]!) / 3;
+          }
+        return count > 0 && sum / count > ADDED_DIFFERENCE;
+      };
       for (const i of order) {
         const input = inputs[i]!;
         const part = input.part!;
         const own = raws.get(i)!;
+        if (part.role === 'piece' && added(i)) continue;
         if (part.role === 'piece') {
           // Pixels to solve: the ones the master piece covers at all (a resample without ringing), short of opaque.
           const cover = covers.get(i)!;
@@ -369,10 +442,10 @@ export type PackResult = { png: string; json: string; width: number; height: num
  * Phaser loads with `this.load.atlas`. `pivot` sets Phaser's custom pivot per
  * frame; `anchor` is the same value for other engines.
  */
-type PackRect = { name: string; file: string; anchor: { x: number; y: number }; tint?: string; detail?: number; source?: number; content?: PackInput['content']; part?: PartMeta; lights?: LightPoint[]; iso?: IsoMeta; width: number; height: number; x: number; y: number };
+type PackRect = { name: string; file: string; anchor: { x: number; y: number }; water?: PackInput['water']; wind?: string[]; maps?: PackInput['maps']; shadow?: PackInput['shadow']; tint?: string; detail?: number; source?: number; content?: PackInput['content']; part?: PartMeta; lights?: LightPoint[]; iso?: IsoMeta; width: number; height: number; x: number; y: number };
 
 function rectsOf(inputs: PackInput[]): PackRect[] {
-  return inputs.map((input) => ({ width: input.width, height: input.height, name: input.name, file: input.file, anchor: input.anchor, tint: input.tint, detail: input.detail, source: input.source, content: input.content, part: input.part, lights: input.lights, iso: input.iso, x: 0, y: 0 }));
+  return inputs.map((input) => ({ width: input.width, height: input.height, name: input.name, file: input.file, anchor: input.anchor, tint: input.tint, detail: input.detail, source: input.source, content: input.content, part: input.part, lights: input.lights, iso: input.iso, water: input.water, wind: input.wind, maps: input.maps, shadow: input.shadow, x: 0, y: 0 }));
 }
 
 /**
@@ -438,6 +511,21 @@ export async function packAtlas(group: string, inputs: PackInput[], outDir: stri
     .composite(composites)
     .png(options.quantize !== true ? { compressionLevel: 9 } : { compressionLevel: 9, palette: true, quality: options.quality ?? 90, effort: 8 })
     .toFile(png);
+  // A map sheet has every frame at its place in the atlas. A frame with no normal map faces the viewer.
+  const maps: Partial<Record<keyof typeof MAP_SHEETS, string>> = {};
+  for (const kind of Object.keys(MAP_SHEETS) as (keyof typeof MAP_SHEETS)[]) {
+    const sheet = path.join(outDir, `${group}${MAP_SHEETS[kind]}.png`);
+    fs.rmSync(sheet, { force: true });
+    if (!bin.rects.some((rect) => rect.maps?.[kind])) continue;
+    const parts: { input: string | Buffer; left: number; top: number }[] = [];
+    for (const rect of bin.rects) {
+      const own = rect.maps?.[kind];
+      if (own) parts.push({ input: own, left: rect.x, top: rect.y });
+      else if (kind === 'normal') parts.push({ input: await toSharp(flatNormal(await readRaster(rect.file))).png().toBuffer(), left: rect.x, top: rect.y });
+    }
+    await sharp({ create: { width, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(parts).png({ compressionLevel: 9 }).toFile(sheet);
+    maps[kind] = path.basename(sheet);
+  }
   const frames: Record<string, PhaserFrame> = {};
   for (const rect of [...bin.rects].sort((a, b) => a.name.localeCompare(b.name))) {
     frames[rect.name] = {
@@ -455,6 +543,9 @@ export async function packAtlas(group: string, inputs: PackInput[], outDir: stri
       ...(rect.part ? { part: rect.part } : {}),
       ...(rect.iso ? { iso: rect.iso } : {}),
       ...(rect.lights?.length ? { lights: atlasLights(rect.lights, rect.content ?? { x: 0, y: 0, width: rect.width, height: rect.height }) } : {}),
+      ...(rect.water?.length ? { water: atlasWater(rect.water, rect.content ?? { x: 0, y: 0, width: rect.width, height: rect.height }) } : {}),
+      ...(rect.wind?.length ? { wind: rect.wind } : {}),
+      ...(rect.shadow ? { shadow: atlasShadow(rect.shadow, rect.content ?? { x: 0, y: 0, width: rect.width, height: rect.height }) } : {}),
     };
   }
   const document = {
@@ -468,6 +559,9 @@ export async function packAtlas(group: string, inputs: PackInput[], outDir: stri
       scale: String(options.scale),
       ...(options.masterScale !== undefined && options.masterScale !== options.scale ? { masterScale: String(options.masterScale) } : {}),
       ...(options.isoTile !== undefined && bin.rects.some((rect) => rect.iso) ? { iso: { tile: options.isoTile } } : {}),
+      ...(options.animations && Object.keys(options.animations).length > 0 ? { animations: options.animations } : {}),
+      ...(Object.keys(maps).length > 0 ? { maps } : {}),
+      ...(options.emitters && Object.keys(options.emitters).length > 0 ? { emitters: options.emitters } : {}),
     },
   };
   fs.writeFileSync(json, `${JSON.stringify(document, null, 2)}\n`);

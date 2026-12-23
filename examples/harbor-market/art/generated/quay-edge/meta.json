@@ -1,0 +1,497 @@
+{
+  "target": "quay-edge",
+  "compose": "tileset",
+  "kind": "tile",
+  "group": "ground",
+  "warnings": [],
+  "assets": {
+    "10": {
+      "name": "10",
+      "status": "approved",
+      "references": [],
+      "width": 256,
+      "height": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "758225024eb1db58",
+      "reviewedAt": "2026-12-23T03:40:42.663Z",
+      "approved": {
+        "sha256": "e4da721c12aff9bd",
+        "at": "2026-12-23T03:40:42.672Z",
+        "scale": 2,
+        "width": 256,
+        "height": 256,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "758225024eb1db58",
+        "drawnFrom": "758225024eb1db58"
+      }
+    },
+    "11": {
+      "name": "11",
+      "status": "approved",
+      "references": [],
+      "width": 256,
+      "height": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "758225024eb1db58",
+      "reviewedAt": "2026-12-23T03:40:42.672Z",
+      "approved": {
+        "sha256": "5c9ffcd11c167653",
+        "at": "2026-12-23T03:40:42.678Z",
+        "scale": 2,
+        "width": 256,
+        "height": 256,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "758225024eb1db58",
+        "drawnFrom": "758225024eb1db58"
+      }
+    },
+    "12": {
+      "name": "12",
+      "status": "approved",
+      "references": [],
+      "width": 256,
+      "height": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "758225024eb1db58",
+      "reviewedAt": "2026-12-23T03:40:42.678Z",
+      "approved": {
+        "sha256": "7d1f8e7930542ec8",
+        "at": "2026-12-23T03:40:42.685Z",
+        "scale": 2,
+        "width": 256,
+        "height": 256,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "758225024eb1db58",
+        "drawnFrom": "758225024eb1db58"
+      }
+    },
+    "13": {
+      "name": "13",
+      "status": "approved",
+      "references": [],
+      "width": 256,
+      "height": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "758225024eb1db58",
+      "reviewedAt": "2026-12-23T03:40:42.685Z",
+      "approved": {
+        "sha256": "7c10e32377cce2ff",
+        "at": "2026-12-23T03:40:42.691Z",
+        "scale": 2,
+        "width": 256,
+        "height": 256,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "758225024eb1db58",
+        "drawnFrom": "758225024eb1db58"
+      }
+    },
+    "14": {
+      "name": "14",
+      "status": "approved",
+      "references": [],
+      "width": 256,
+      "height": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "758225024eb1db58",
+      "reviewedAt": "2026-12-23T03:40:42.691Z",
+      "approved": {
+        "sha256": "e525c91da917e54a",
+        "at": "2026-12-23T03:40:42.699Z",
+        "scale": 2,
+        "width": 256,
+        "height": 256,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "758225024eb1db58",
+        "drawnFrom": "758225024eb1db58"
+      }
+    },
+    "15": {
+      "name": "15",
+      "status": "approved",
+      "references": [],
+      "width": 256,
+      "height": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "758225024eb1db58",
+      "reviewedAt": "2026-12-23T03:40:42.699Z",
+      "approved": {
+        "sha256": "917c047c4493a079",
+        "at": "2026-12-23T03:40:42.705Z",
+        "scale": 2,
+        "width": 256,
+        "height": 256,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "758225024eb1db58",
+        "drawnFrom": "758225024eb1db58"
+      }
+    },
+    "00": {
+      "name": "00",
+      "status": "approved",
+      "references": [],
+      "width": 256,
+      "height": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "758225024eb1db58",
+      "reviewedAt": "2026-12-23T03:40:42.583Z",
+      "approved": {
+        "sha256": "84a86ebd06c30a12",
+        "at": "2026-12-23T03:40:42.591Z",
+        "scale": 2,
+        "width": 256,
+        "height": 256,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "758225024eb1db58",
+        "drawnFrom": "758225024eb1db58"
+      }
+    },
+    "01": {
+      "name": "01",
+      "status": "approved",
+      "references": [],
+      "width": 256,
+      "height": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "758225024eb1db58",
+      "reviewedAt": "2026-12-23T03:40:42.591Z",
+      "approved": {
+        "sha256": "ff93f6a2dd8ca4be",
+        "at": "2026-12-23T03:40:42.599Z",
+        "scale": 2,
+        "width": 256,
+        "height": 256,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "758225024eb1db58",
+        "drawnFrom": "758225024eb1db58"
+      }
+    },
+    "02": {
+      "name": "02",
+      "status": "approved",
+      "references": [],
+      "width": 256,
+      "height": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "758225024eb1db58",
+      "reviewedAt": "2026-12-23T03:40:42.599Z",
+      "approved": {
+        "sha256": "bfc3f3837eb591ff",
+        "at": "2026-12-23T03:40:42.608Z",
+        "scale": 2,
+        "width": 256,
+        "height": 256,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "758225024eb1db58",
+        "drawnFrom": "758225024eb1db58"
+      }
+    },
+    "03": {
+      "name": "03",
+      "status": "approved",
+      "references": [],
+      "width": 256,
+      "height": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "758225024eb1db58",
+      "reviewedAt": "2026-12-23T03:40:42.608Z",
+      "approved": {
+        "sha256": "5a085d317b44c0cf",
+        "at": "2026-12-23T03:40:42.613Z",
+        "scale": 2,
+        "width": 256,
+        "height": 256,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "758225024eb1db58",
+        "drawnFrom": "758225024eb1db58"
+      }
+    },
+    "04": {
+      "name": "04",
+      "status": "approved",
+      "references": [],
+      "width": 256,
+      "height": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "758225024eb1db58",
+      "reviewedAt": "2026-12-23T03:40:42.613Z",
+      "approved": {
+        "sha256": "fe1467fbcbd4f0ed",
+        "at": "2026-12-23T03:40:42.626Z",
+        "scale": 2,
+        "width": 256,
+        "height": 256,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "758225024eb1db58",
+        "drawnFrom": "758225024eb1db58"
+      }
+    },
+    "05": {
+      "name": "05",
+      "status": "approved",
+      "references": [],
+      "width": 256,
+      "height": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "758225024eb1db58",
+      "reviewedAt": "2026-12-23T03:40:42.626Z",
+      "approved": {
+        "sha256": "77c1a34be6c90617",
+        "at": "2026-12-23T03:40:42.635Z",
+        "scale": 2,
+        "width": 256,
+        "height": 256,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "758225024eb1db58",
+        "drawnFrom": "758225024eb1db58"
+      }
+    },
+    "06": {
+      "name": "06",
+      "status": "approved",
+      "references": [],
+      "width": 256,
+      "height": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "758225024eb1db58",
+      "reviewedAt": "2026-12-23T03:40:42.635Z",
+      "approved": {
+        "sha256": "8ba65e72aa74d476",
+        "at": "2026-12-23T03:40:42.644Z",
+        "scale": 2,
+        "width": 256,
+        "height": 256,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "758225024eb1db58",
+        "drawnFrom": "758225024eb1db58"
+      }
+    },
+    "07": {
+      "name": "07",
+      "status": "approved",
+      "references": [],
+      "width": 256,
+      "height": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "758225024eb1db58",
+      "reviewedAt": "2026-12-23T03:40:42.644Z",
+      "approved": {
+        "sha256": "a47439db8dd4e41f",
+        "at": "2026-12-23T03:40:42.648Z",
+        "scale": 2,
+        "width": 256,
+        "height": 256,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "758225024eb1db58",
+        "drawnFrom": "758225024eb1db58"
+      }
+    },
+    "08": {
+      "name": "08",
+      "status": "approved",
+      "references": [],
+      "width": 256,
+      "height": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "758225024eb1db58",
+      "reviewedAt": "2026-12-23T03:40:42.648Z",
+      "approved": {
+        "sha256": "7891e251891b1ed2",
+        "at": "2026-12-23T03:40:42.656Z",
+        "scale": 2,
+        "width": 256,
+        "height": 256,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "758225024eb1db58",
+        "drawnFrom": "758225024eb1db58"
+      }
+    },
+    "09": {
+      "name": "09",
+      "status": "approved",
+      "references": [],
+      "width": 256,
+      "height": 256,
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "detail": 1,
+      "builtOn": "758225024eb1db58",
+      "reviewedAt": "2026-12-23T03:40:42.656Z",
+      "approved": {
+        "sha256": "b0aaf5a40a6967ff",
+        "at": "2026-12-23T03:40:42.663Z",
+        "scale": 2,
+        "width": 256,
+        "height": 256,
+        "anchor": {
+          "x": 0,
+          "y": 0
+        },
+        "detail": 1,
+        "builtOn": "758225024eb1db58",
+        "drawnFrom": "758225024eb1db58"
+      }
+    }
+  },
+  "prompt": "TASK:\nEdit the attached game map. Change only the border between the materials: draw a straight kerb of long cut pale stones with a dark navy outline, and a thin lighter foam line on the water against it.\n\nThe image is a map seen straight from above. Two ground materials meet along curved borders.\n\nRULES:\n- Every border stays where it is. Do not move, straighten, smooth or add a border. Each area keeps its shape and its place.\n- The map continues past the picture. An area that is cut off by the edge of the picture has no border there: draw nothing along the edge of the picture.\n- Draw the change in a narrow band along each border, with the same width everywhere.\n- Away from the borders, keep the materials exactly the same: position, scale, colours and brightness.\n- Do not move, zoom, rotate or crop the image. No grid lines, no objects, no characters, no text.\n\nSTYLE:\nSTYLE LOCK: A busy little harbour market at dusk, in outlined flat isometric shapes.\n\nPRIMARY GOAL: Sprites for a phone game on an isometric grid. All sprites must look like one illustrator drew them.\n\nCORE AESTHETIC: Thick dark navy outlines round flat colour. Sturdy plank and brick buildings, stone quay pieces, small wooden boats, round sailors with small dark dot eyes.\n\nEDGES: One thick even navy outline (#22304A) round every object. Thinner navy lines separate its parts.\n\nCOLOR: Sand (#E8D3A2), plank (#B9814F) with dark plank (#7A4E33), brick red (#C2543C), teal (#3F8F95) with deep teal (#2A6670), quay stone (#9AA3A8). Lit windows and lamp glass are lamp yellow (#FFD766). Magenta is only the background.\n\nSHADING: Three flat shades for each object: light top, middle left side, dark right side.\n\nVIEW AND PROPORTION: 2:1 isometric with parallel lines and no vanishing point. Characters are two or three heads tall.\n\nDETAIL LEVEL: Readable at very small sizes. No small patterns, no text, no letters on signs.\n\nCOMPOSITION: Every asset is isolated on the plain background, with no ground, no shadow on the ground, no glow round lights and no particles around it.\n\nPALETTE:\nMagenta #FF00FF (background), Navy #22304A (outline), Sand #E8D3A2 (fill), Plank #B9814F (fill), Dark Plank #7A4E33 (shade), Brick #C2543C (fill), Teal #3F8F95 (fill), Deep Teal #2A6670 (shade), Quay Stone #9AA3A8 (fill), Lamp #FFD766 (fill)\n\nSHAPE LANGUAGE:\nblocky, sturdy, slightly rounded corners, clear top, left and right sides\n\nRENDERING RULES:\n- one thick dark navy outline round every object\n- one flat colour for each side of an object\n- lit windows and lamp glass are flat warm lamp yellow\n- crisp edges, high resolution\n- readable at small sizes\n- isolated presentation with large spacing\n\nRENDERING:\nFlat fills. The top of each object is the lightest, the left side is a middle shade and the right side is the darkest. No gradients.\n\nFINAL CHECK:\nThe same map with the same areas, with a straight kerb of long cut pale stones with a dark navy outline, and a thin lighter foam line on the water against it along every border.",
+  "promptVersion": "v1",
+  "drawnFrom": "758225024eb1db58",
+  "references": [
+    {
+      "n": 1,
+      "path": "art/generated/quay-edge/raw.png",
+      "role": "input",
+      "source": "edit",
+      "sha256": "82ecb94ccad15045"
+    },
+    {
+      "n": 2,
+      "path": "art/generated/fish-shop/raw.png",
+      "role": "style",
+      "source": "first-target",
+      "sha256": "ee28d8a8f6f83cd8"
+    },
+    {
+      "n": 3,
+      "id": "cobble/cobble",
+      "path": "art/generated/cobble/final/cobble.png",
+      "role": "style",
+      "source": "auto",
+      "status": "approved",
+      "sha256": "917c047c4493a079"
+    },
+    {
+      "n": 4,
+      "id": "sea/sea",
+      "path": "art/generated/sea/final/sea.png",
+      "role": "style",
+      "source": "auto",
+      "status": "approved",
+      "sha256": "84a86ebd06c30a12"
+    }
+  ],
+  "generatedAt": "2026-12-23T03:33:39.742Z",
+  "provider": "codex",
+  "finalScale": 2
+}

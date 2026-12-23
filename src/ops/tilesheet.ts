@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { toSharp, type Raster } from './raster.js';
 import { emptyRaster } from './texture.js';
+import { frameRow } from './surface.js';
 import { bleedIso, BLOCK, CORNERS, paste } from './tileset.js';
 
 /** Writes tile art to the atlas folder. A tilemap needs a regular grid, and a texture that repeats needs its own image, so neither goes into a sprite atlas. */
@@ -18,7 +19,16 @@ type Common = {
   /** Atlas px per CSS px. */
   scale: number;
 };
-export type TextureSheet = Common & { image: Raster; detail?: number };
+export type TextureSheet = Common & {
+  image: Raster;
+  detail?: number;
+  /** The frames of a surface that moves, each the size of `image`, and the time one frame shows. */
+  animation?: { frames: Raster[]; durationMs: number };
+  /** The noise of the surface, for a game that moves the pixels itself. */
+  noise?: Raster;
+  /** The light lines of shallow water, a texture that repeats. */
+  caustics?: Raster;
+};
 export type TileSheet = Common & {
   view: 'top-down' | 'front' | 'side' | 'isometric';
   /** By corner mask, and then the face tiles or the raised block if there are any. */
@@ -54,7 +64,19 @@ export async function writeTexture(sheet: TextureSheet, dir: string): Promise<Sh
   const [png, json] = [path.join(dir, `${sheet.name}.png`), path.join(dir, `${sheet.name}.json`)];
   const { width, height } = sheet.image;
   await toSharp(sheet.image).png({ compressionLevel: 9 }).toFile(png);
-  writeJson(json, { frames: { [sheet.name]: frameOf(0, 0, width, height, sheet.detail !== undefined && sheet.detail < 1 ? { detail: sheet.detail } : {}) }, meta: { ...metaOf(sheet, sheet.image), texture: { repeat: true } } });
+  // The frames are one row in a file of their own: `<name>.png` stays one tile that repeats.
+  const [anim, noise, caustics] = [path.join(dir, `${sheet.name}-anim.png`), path.join(dir, `${sheet.name}-noise.png`), path.join(dir, `${sheet.name}-caustics.png`)];
+  for (const file of [anim, noise, caustics]) fs.rmSync(file, { force: true });
+  if (sheet.caustics) await toSharp(sheet.caustics).png({ compressionLevel: 9 }).toFile(caustics);
+  if (sheet.animation) await toSharp(frameRow(sheet.animation.frames)).png({ compressionLevel: 9 }).toFile(anim);
+  if (sheet.noise) await toSharp(sheet.noise).png({ compressionLevel: 9 }).toFile(noise);
+  const texture = {
+    repeat: true,
+    ...(sheet.animation ? { animation: { image: path.basename(anim), frames: sheet.animation.frames.length, frameWidth: width, frameHeight: height, durationMs: sheet.animation.durationMs } } : {}),
+    ...(sheet.noise ? { noise: { image: path.basename(noise), size: sheet.noise.width } } : {}),
+    ...(sheet.caustics ? { caustics: { image: path.basename(caustics), size: sheet.caustics.width } } : {}),
+  };
+  writeJson(json, { frames: { [sheet.name]: frameOf(0, 0, width, height, sheet.detail !== undefined && sheet.detail < 1 ? { detail: sheet.detail } : {}) }, meta: { ...metaOf(sheet, sheet.image), texture } });
   return { png, json, width, height, frames: [sheet.name] };
 }
 

@@ -9,7 +9,7 @@
   "out": "art/generated",
   "provider": { "name": "codex", "concurrency": 1, "gapMs": 6000, "model": "gpt-image-2", "effort": "low", "timeoutMs": 420000 },
   "cutout": { "mode": "chroma", "chroma": "#FFFFFF", "threshold": 44 },
-  "atlas": { "dir": "atlas", "groupBy": "game", "scale": 2, "unit": 64, "padding": 8 },
+  "atlas": { "dir": "atlas", "groupBy": "group", "scale": 2, "unit": 64, "padding": 8 },
   "iso": { "tile": 2 },
   "kinds": {
     "building": { "height": 3, "anchor": "bottom-center" },

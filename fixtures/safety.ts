@@ -57,11 +57,11 @@ const fake: ImageProvider = {
 };
 
 const manifest = [
-  { target: 'prop', kind: 'item', compose: 'single', game: 'g', subject: 'a red box', background: '#00FF00' },
-  { target: 'old', kind: 'item', compose: 'single', game: 'g', subject: 'old art' },
-  { target: 'gated', kind: 'item', compose: 'single', game: 'g', subject: 'gated art' },
-  { target: 'own', kind: 'item', compose: 'single', game: 'g', subject: 'own', references: ['ref.png'], referencesMode: 'replace', maxReferences: 1 },
-  { target: 'off', kind: 'item', compose: 'single', game: 'g', subject: 'off', referencesMode: 'none' },
+  { target: 'prop', kind: 'item', compose: 'single', group: 'g', subject: 'a red box', background: '#00FF00' },
+  { target: 'old', kind: 'item', compose: 'single', group: 'g', subject: 'old art' },
+  { target: 'gated', kind: 'item', compose: 'single', group: 'g', subject: 'gated art' },
+  { target: 'own', kind: 'item', compose: 'single', group: 'g', subject: 'own', references: ['ref.png'], referencesMode: 'replace', maxReferences: 1 },
+  { target: 'off', kind: 'item', compose: 'single', group: 'g', subject: 'off', referencesMode: 'none' },
 ];
 
 function writeConfig(extra: object) {

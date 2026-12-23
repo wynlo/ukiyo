@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import { Command } from 'commander';
-import { render, Text } from 'ink';
 import open from 'open';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { CONFIG_FILE, defaultConfig, findConfigPath, findNestedConfigs, loadConfig, viewSchema, writeConfig, type ResolvedConfig } from './config.js';
 import { runDoctor } from './doctor.js';
 import { assetNames, exampleManifest, isDerived, loadManifest, splitRef, writeManifest, type Manifest } from './manifest.js';
@@ -21,9 +22,12 @@ import { BUILTIN_PROMPTS_DIR, builtinVersions } from './prompt/templates.js';
 import { applyEffectsChange, applyLightsChange, applyPlanChange, reviewAssets, windValue } from './review/apply.js';
 import { makeProof, PROOF_KINDS, reviewProof, type ProofKind, type ProofProject } from './review/proof.js';
 import { installSkill } from './skill.js';
-import { Dashboard } from './ui/Dashboard.js';
-import { Runner } from './ui/Runner.js';
-import { StatusTable } from './ui/StatusTable.js';
+import { rememberProject } from './projects.js';
+import { runBridge } from './bridge/server.js';
+import { createProvider } from './providers/index.js';
+import { startDirect } from './queue/direct.js';
+import { dryRun, runState, runQueue } from './queue/run.js';
+import { addEntries, describeEntry, inOrder, needsCut, readQueue, removeEntries, retryEntries, type AddRequest, type QueueEntry } from './queue/store.js';
 
 const require = createRequire(import.meta.url);
 const pkg = require('../package.json') as { version: string };
@@ -31,6 +35,7 @@ const pkg = require('../package.json') as { version: string };
 const program = new Command();
 program.name('ukiyo').description('Game art pipeline: prompts, generation, cut-out, review, atlas.').version(pkg.version);
 program.option('-C, --config <path>', `path to ${CONFIG_FILE}`);
+program.option('--events', 'write each pipeline event as one JSON line, in place of the progress view');
 
 type Ctx = { config: ResolvedConfig; manifest: Manifest };
 
@@ -39,10 +44,34 @@ function ctx(): Ctx {
   const config = loadConfig(opts.config);
   const manifest = loadManifest(config.manifestPath);
   checkViews(config, manifest);
+  rememberProject(config.configPath);
   return { config, manifest };
 }
 
-function runInk(title: string, task: (emit: Emit) => Promise<void>): Promise<void> {
+/** `--events`: one JSON line for each event. A program reads it, so there is no progress view. */
+async function runEvents(task: (emit: Emit) => Promise<void>): Promise<void> {
+  let failed = false;
+  try {
+    await task((event) => {
+      if (event.type === 'error') failed = true;
+      process.stdout.write(`${JSON.stringify(event)}\n`);
+    });
+  } catch (error) {
+    failed = true;
+    process.stdout.write(`${JSON.stringify({ type: 'log', message: error instanceof Error ? error.message : String(error) })}\n`);
+  }
+  if (failed) process.exitCode = 1;
+}
+
+/** Ink and the terminal components. They load on first use: `ukiyo bridge` draws nothing, and Ink adds about 40 MB to the process. */
+async function loadUi() {
+  const [{ render, Text }, { Dashboard }, { Runner }, { StatusTable }] = await Promise.all([import('ink'), import('./ui/Dashboard.js'), import('./ui/Runner.js'), import('./ui/StatusTable.js')]);
+  return { render, Text, Dashboard, Runner, StatusTable };
+}
+
+async function runInk(title: string, task: (emit: Emit) => Promise<void>): Promise<void> {
+  if (program.opts<{ events?: boolean }>().events) return runEvents(task);
+  const { render, Runner } = await loadUi();
   return new Promise((resolve) => {
     let failed = false;
     const app = render(
@@ -63,10 +92,17 @@ function runInk(title: string, task: (emit: Emit) => Promise<void>): Promise<voi
   });
 }
 
-function pipelineTask(fn: (p: Pipeline, c: Ctx) => Promise<unknown>, options: PipelineOptions = {}): (emit: Emit) => Promise<void> {
+/** `direct`: a command that generates. The desktop app shows it while it runs. */
+function pipelineTask(fn: (p: Pipeline, c: Ctx) => Promise<unknown>, options: PipelineOptions = {}, direct?: Parameters<typeof startDirect>[1]): (emit: Emit) => Promise<void> {
   const c = ctx();
   return async (emit) => {
-    await fn(createPipeline(c.config, c.manifest, emit, undefined, options), c);
+    const run = direct ? startDirect(c.config, direct) : undefined;
+    const report: Emit = run ? (event) => (run.event(event), emit(event)) : emit;
+    try {
+      await fn(createPipeline(c.config, c.manifest, report, undefined, options), c);
+    } finally {
+      run?.end();
+    }
   };
 }
 
@@ -273,7 +309,7 @@ withRefFlags(
     .description('generate raw images for targets that have none (every target when none are named)')
     .option('--force', 'regenerate even when raw.png exists')
     .option('--allow-small', 'generate also when one image cannot give each frame its drawn size (see `ukiyo size`)'),
-).action((targets: string[], opts: RefFlags & { force?: boolean; allowSmall?: boolean }) => runInk('gen', pipelineTask((p) => p.gen(names(targets), opts.force), { refs: refRequest(opts), allowSmall: opts.allowSmall })).catch(fail));
+).action((targets: string[], opts: RefFlags & { force?: boolean; allowSmall?: boolean }) => runInk('gen', pipelineTask((p) => p.gen(names(targets), opts.force), { refs: refRequest(opts), allowSmall: opts.allowSmall }, { command: 'gen', targets })).catch(fail));
 
 program
   .command('size [targets...]')
@@ -311,10 +347,10 @@ withRefFlags(
     .command('animate [targets...]')
     .description('per-frame edit calls for strip targets whose frames need redrawing')
     .option('--force', 'redo frames that exist'),
-).action((targets: string[], opts: RefFlags & { force?: boolean }) => runInk('animate', pipelineTask((p) => p.animate(names(targets), opts.force), { refs: refRequest(opts) })).catch(fail));
+).action((targets: string[], opts: RefFlags & { force?: boolean }) => runInk('animate', pipelineTask((p) => p.animate(names(targets), opts.force), { refs: refRequest(opts) }, { command: 'animate', targets })).catch(fail));
 
 withRefFlags(program.command('edit <target> <asset> <instruction>').description('iterate one cut asset with an instruction')).action(
-  (target: string, asset: string, instruction: string, opts: RefFlags) => runInk('edit', pipelineTask((p) => p.edit(target, asset, instruction), { refs: refRequest(opts) })).catch(fail),
+  (target: string, asset: string, instruction: string, opts: RefFlags) => runInk('edit', pipelineTask((p) => p.edit(target, asset, instruction), { refs: refRequest(opts) }, { command: 'edit', targets: [target], asset })).catch(fail),
 );
 
 program
@@ -554,13 +590,14 @@ program
   .command('status')
   .description('table of every target; exit 1 when an asset or a part plan is pending or rejected')
   .option('--json', 'machine-readable')
-  .action((opts: { json?: boolean }) => {
+  .action(async (opts: { json?: boolean }) => {
     try {
       const { config, manifest } = ctx();
       const rows = createPipeline(config, manifest, () => {}).status();
       const blocked = rows.some((r) => r.review.pending > 0 || r.review.rejected > 0 || (r.plan && r.plan !== 'approved'));
       if (opts.json) console.log(JSON.stringify(rows, null, 2));
       else {
+        const { render, StatusTable } = await loadUi();
         const app = render(<StatusTable rows={rows} />);
         app.unmount();
       }
@@ -571,6 +608,171 @@ program
     } catch (error) {
       fail(error);
     }
+  });
+
+// ---- queue ------------------------------------------------------------------------------
+
+const queue = program.command('queue').description('generations that wait for the image quota: add them, then `queue run` does them in sequence');
+const queueAdd = queue.command('add').description('add a gen, animate or edit call to the queue; `ukiyo queue run` starts the queue');
+
+type AddFlags = RefFlags & { force?: boolean; priority?: string; by?: string; session?: string };
+
+/** The flags of every `queue add` command. */
+function withAddFlags(command: Command): Command {
+  return withRefFlags(command)
+    .option('--priority <n>', 'a higher number runs first (default 0)')
+    .option('--by <name>', 'who adds it (default: UKIYO_BY, else the OS user)')
+    .option('--session <id>', 'the Claude session that adds it (default: the session of this process, when there is one)');
+}
+
+/** `--ref` file paths are relative to the project root in the queue: `queue run` does not start in this folder. */
+function queueRefs(config: ResolvedConfig, flags: RefFlags): QueueEntry['options']['refs'] {
+  const request = refRequest(flags);
+  const rooted = (ref: string) => (!fs.existsSync(path.resolve(config.root, ref)) && fs.existsSync(path.resolve(ref)) ? path.relative(config.root, path.resolve(ref)) : ref);
+  return { add: request.add?.map(rooted), only: request.only?.map(rooted), none: request.none || undefined, max: request.max, pending: request.pending };
+}
+
+async function queueAddAction(work: (config: ResolvedConfig) => Omit<AddRequest, 'refs' | 'priority'>[], flags: AddFlags): Promise<void> {
+  try {
+    const { config, manifest } = ctx();
+    const priority = flags.priority === undefined ? undefined : Number(flags.priority);
+    if (priority !== undefined && !Number.isInteger(priority)) fail(`--priority expects a whole number, got "${flags.priority}"`);
+    const refs = queueRefs(config, flags);
+    const results = await addEntries(config, manifest, work(config).map((w) => ({ ...w, refs, priority })), flags.by, flags.session);
+    for (const result of results) console.log(result.line);
+    if (results.some((r) => !r.ok)) process.exitCode = 1;
+    if (!results.some((r) => r.ok)) return;
+    const run = runState(config);
+    console.log(run ? `the queue runs (pid ${run.pid}) and takes the new entries` : 'the queue does not run. Start it with `ukiyo queue run`.');
+  } catch (error) {
+    fail(error);
+  }
+}
+
+withAddFlags(queueAdd.command('gen <targets...>').description('queue `ukiyo gen` for each target').option('--force', 'regenerate even when raw.png exists')).action((targets: string[], flags: AddFlags) =>
+  queueAddAction(() => targets.map((target) => ({ command: 'gen' as const, target, force: flags.force })), flags),
+);
+withAddFlags(queueAdd.command('animate <targets...>').description('queue `ukiyo animate` for each strip target').option('--force', 'redo frames that exist')).action((targets: string[], flags: AddFlags) =>
+  queueAddAction(() => targets.map((target) => ({ command: 'animate' as const, target, force: flags.force })), flags),
+);
+withAddFlags(queueAdd.command('edit <target> <asset> <instruction>').description('queue `ukiyo edit` for one cut asset')).action((target: string, asset: string, instruction: string, flags: AddFlags) =>
+  queueAddAction(() => [{ command: 'edit' as const, target, asset, instruction }], flags),
+);
+
+queue
+  .command('run')
+  .description('do the queued entries in sequence; sleep until the reset when the quota is used; exit when no entry can run')
+  .option('--no-wait', 'exit at the quota limit')
+  .option('--dry', 'print the checks, the prompt and the references of each entry; call no provider')
+  .action(async (opts: { wait?: boolean; dry?: boolean }) => {
+    try {
+      const { config } = ctx();
+      if (opts.dry) {
+        for (const line of dryRun(config)) console.log(line);
+        return;
+      }
+      const result = await runQueue(config.configPath, { wait: opts.wait });
+      console.log(result.reason);
+      process.exitCode = result.code;
+    } catch (error) {
+      fail(error);
+    }
+  });
+
+queue
+  .command('status', { isDefault: true })
+  .description('the state of the queue, the quota estimate and every entry; exit 1 when an entry is failed, refused or stale')
+  .option('--json', 'machine-readable')
+  .action((opts: { json?: boolean }) => {
+    try {
+      const { config, manifest } = ctx();
+      const entries = readQueue(config).entries;
+      const runner = runState(config);
+      const quota = createProvider(config).imageQuota?.() ?? null;
+      const cut = needsCut(config, manifest, { version: 1, entries });
+      if (opts.json) console.log(JSON.stringify({ run: runner, quota, entries, needsCut: cut }, null, 2));
+      else {
+        const state = !runner ? 'not running' : runner.state === 'waiting' && runner.resumeAt ? `waiting until ${new Date(runner.resumeAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} (pid ${runner.pid})` : `running ${runner.entry ?? ''} (pid ${runner.pid})`;
+        console.log(`queue: ${state}`);
+        console.log(quota ? `image quota: about ${quota.used} of ${quota.cap} used in this window (estimate)` : 'image quota: unknown until the first limit hit');
+        if (!entries.length) console.log('the queue is empty');
+        const open = inOrder(entries.filter((e) => e.status === 'queued' || e.status === 'running'));
+        for (const e of [...entries.filter((e) => !open.includes(e)), ...open]) {
+          const detail = e.blocked && e.status === 'queued' ? `blocked: ${e.blocked}` : e.status === 'done' ? (e.note ?? e.result?.join(', ') ?? '') : (e.error ?? '');
+          console.log(`${(e.blocked && e.status === 'queued' ? 'blocked' : e.status).padEnd(8)} ${e.id}  ${describeEntry(e)}${e.options.force ? ' --force' : ''}${e.priority ? `  p${e.priority}` : ''}  by ${e.addedBy}${e.config && e.config !== path.relative(path.dirname(config.manifestPath), config.configPath) ? `  (${e.config})` : ''}${detail ? `\n         ${detail}` : ''}`);
+        }
+        if (cut.length) console.log(`new art that is not cut yet: ${cut.join(', ')}. Run \`ukiyo cut\`, \`ukiyo final\` and \`ukiyo proof\` for them.`);
+        if (!runner && entries.some((e) => e.status === 'queued' && !e.blocked)) console.log('the queue does not run. Start it with `ukiyo queue run`.');
+      }
+      if (entries.some((e) => e.status === 'failed' || e.status === 'refused' || e.status === 'stale')) process.exitCode = 1;
+    } catch (error) {
+      fail(error);
+    }
+  });
+
+queue
+  .command('remove [entries...]')
+  .description('remove entries by id or target name; a running entry stays')
+  .option('--done', 'remove every finished entry (done, failed, refused, stale)')
+  .action(async (keys: string[], opts: { done?: boolean }) => {
+    try {
+      if (!keys.length && !opts.done) fail('Give an id or a target, or --done');
+      const lines = await removeEntries(ctx().config, keys, opts.done);
+      for (const line of lines) console.log(line);
+      if (!lines.length) console.log('nothing to remove');
+    } catch (error) {
+      fail(error);
+    }
+  });
+
+queue
+  .command('retry <entries...>')
+  .description('set failed, refused or stale entries back to queued, by id or target name')
+  .action(async (keys: string[]) => {
+    try {
+      const { config, manifest } = ctx();
+      const lines = await retryEntries(config, manifest, keys);
+      for (const line of lines) console.log(line);
+      if (!lines.length) console.log('nothing to retry');
+    } catch (error) {
+      fail(error);
+    }
+  });
+
+// ---- bridge -----------------------------------------------------------------------------
+
+program
+  .command('bridge')
+  .description('for the desktop app: read requests as JSON lines on stdin, write responses and events on stdout. Opens no network port')
+  .action(async () => {
+    await runBridge();
+  });
+
+program
+  .command('app')
+  .description('open the Ukiyo desktop app (macOS)')
+  .action(() => {
+    const releases = 'https://github.com/wynlo/ukiyo/releases/latest';
+    if (process.platform !== 'darwin') fail(`The desktop app is for macOS only. Releases: ${releases}`);
+    try {
+      execFileSync('open', ['-b', 'dev.ukiyo.app'], { stdio: 'ignore' });
+    } catch {
+      fail(`The Ukiyo app is not installed. Download the .dmg from ${releases} and move Ukiyo to Applications.`);
+    }
+    console.log('Opened Ukiyo');
+  });
+
+program
+  .command('update')
+  .description('update this installation from git: pull, build the CLI, and reinstall the desktop app on a Mac')
+  .option('--check', 'report if an update is available, and change nothing')
+  .option('--no-app', 'do not build the desktop app')
+  .option('--force', 'build when there is no new commit')
+  .action((opts: { check?: boolean; app: boolean; force?: boolean }) => {
+    const script = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'update.mjs');
+    if (!fs.existsSync(script)) fail('This ukiyo is not a git checkout, so it cannot update itself. For the desktop app, install the new .dmg from https://github.com/wynlo/ukiyo/releases/latest');
+    const flags = [opts.check ? '--check' : '', opts.app ? '' : '--no-app', opts.force ? '--force' : ''].filter(Boolean);
+    process.exitCode = spawnSync(process.execPath, [script, ...flags], { stdio: 'inherit' }).status ?? 1;
   });
 
 // ---- doctor / skill ---------------------------------------------------------------------
@@ -606,7 +808,8 @@ skill
 
 // ---- default: dashboard -------------------------------------------------------------------
 
-program.action(() => {
+program.action(async () => {
+  const { render, Text, Dashboard, StatusTable } = await loadUi();
   try {
     const { config, manifest } = ctx();
     if (!process.stdin.isTTY) {

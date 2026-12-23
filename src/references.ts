@@ -164,8 +164,9 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
 
   /** The first target's `ref.png`, else its `raw.png`. The behaviour before project references existed. */
   const firstTarget = (current: Target): Candidate | string | null => {
-    const first = manifest[0];
-    if (!first || first.target === current.target) return null;
+    // An effect is drawn on black with no outline: it shows no style, and it takes none.
+    const first = manifest.find((target) => target.compose !== 'effect');
+    if (!first || first.target === current.target || current.compose === 'effect') return null;
     const own = refPath(config, first.target);
     const file = fs.existsSync(own) ? own : rawPath(config, first.target);
     if (!fs.existsSync(file)) return null;
@@ -183,6 +184,7 @@ export function createReferenceResolver(config: ResolvedConfig, manifest: Manife
       if (owner.target === current.target) continue;
       // Overlays and split pieces are fragments of another asset, not whole art.
       if (isDerived(owner) || owner.compose === 'iso-wall') continue;
+      if ((owner.compose === 'effect') !== (current.compose === 'effect')) continue;
       // Art of another view would pass its camera angle on.
       if (viewAt(owner) !== viewAt(current)) continue;
       // A tile is a fragment too, and a texture shows only a material: it helps another texture or its tileset, not a character.

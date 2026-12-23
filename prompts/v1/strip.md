@@ -4,6 +4,10 @@ Draw the SAME character exactly {{frames.length}} times in one horizontal row, o
 {{#each frames}}
 {{n}}. {{name}}: {{pose}}{{#if facing}}, {{facing}}{{/if}}
 {{/each}}
+{{#if iso}}
+
+{{> iso}}
+{{/if}}
 
 {{> head}}
 
@@ -21,11 +25,9 @@ The character is the approved character in the character reference image. Its bo
 Every limb grows out of the body in one smooth shape, with the thickness and length it has on the approved character. No gap, joint line or ball joint where a limb meets the body. Small limbs stay small.
 {{/if}}
 {{> outline}}
-{{#if iso}}
-{{> iso}}
-{{else}}
+{{#unless iso}}
 Face the viewer or turn three-quarter.
-{{/if}}
+{{/unless}}
 {{> tint}}
 
 {{> negative}}

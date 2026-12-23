@@ -1,0 +1,630 @@
+{
+  "frames": {
+    "grass-pond-iso/00": {
+      "frame": {
+        "x": 2,
+        "y": 2,
+        "w": 128,
+        "h": 115
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 115
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      }
+    },
+    "grass-pond-iso/01": {
+      "frame": {
+        "x": 134,
+        "y": 2,
+        "w": 128,
+        "h": 115
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 115
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      }
+    },
+    "grass-pond-iso/02": {
+      "frame": {
+        "x": 266,
+        "y": 2,
+        "w": 128,
+        "h": 115
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 115
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      }
+    },
+    "grass-pond-iso/03": {
+      "frame": {
+        "x": 398,
+        "y": 2,
+        "w": 128,
+        "h": 115
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 115
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      }
+    },
+    "grass-pond-iso/04": {
+      "frame": {
+        "x": 2,
+        "y": 121,
+        "w": 128,
+        "h": 115
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 115
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      }
+    },
+    "grass-pond-iso/05": {
+      "frame": {
+        "x": 134,
+        "y": 121,
+        "w": 128,
+        "h": 115
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 115
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      }
+    },
+    "grass-pond-iso/06": {
+      "frame": {
+        "x": 266,
+        "y": 121,
+        "w": 128,
+        "h": 115
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 115
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      }
+    },
+    "grass-pond-iso/07": {
+      "frame": {
+        "x": 398,
+        "y": 121,
+        "w": 128,
+        "h": 115
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 115
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      }
+    },
+    "grass-pond-iso/08": {
+      "frame": {
+        "x": 2,
+        "y": 240,
+        "w": 128,
+        "h": 115
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 115
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      }
+    },
+    "grass-pond-iso/09": {
+      "frame": {
+        "x": 134,
+        "y": 240,
+        "w": 128,
+        "h": 115
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 115
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      }
+    },
+    "grass-pond-iso/10": {
+      "frame": {
+        "x": 266,
+        "y": 240,
+        "w": 128,
+        "h": 115
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 115
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      }
+    },
+    "grass-pond-iso/11": {
+      "frame": {
+        "x": 398,
+        "y": 240,
+        "w": 128,
+        "h": 115
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 115
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      }
+    },
+    "grass-pond-iso/12": {
+      "frame": {
+        "x": 2,
+        "y": 359,
+        "w": 128,
+        "h": 115
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 115
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      }
+    },
+    "grass-pond-iso/13": {
+      "frame": {
+        "x": 134,
+        "y": 359,
+        "w": 128,
+        "h": 115
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 115
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      }
+    },
+    "grass-pond-iso/14": {
+      "frame": {
+        "x": 266,
+        "y": 359,
+        "w": 128,
+        "h": 115
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 115
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      }
+    },
+    "grass-pond-iso/15": {
+      "frame": {
+        "x": 398,
+        "y": 359,
+        "w": 128,
+        "h": 115
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 115
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      }
+    },
+    "grass-pond-iso/block": {
+      "frame": {
+        "x": 2,
+        "y": 478,
+        "w": 128,
+        "h": 115
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 115
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 128,
+        "h": 115
+      }
+    }
+  },
+  "meta": {
+    "app": "ukiyo",
+    "version": "1",
+    "image": "grass-pond-iso.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 528,
+      "h": 595
+    },
+    "scale": "2",
+    "group": "shrine-ground",
+    "tileset": {
+      "view": "isometric",
+      "tileWidth": 128,
+      "tileHeight": 115,
+      "margin": 2,
+      "spacing": 4,
+      "columns": 4,
+      "corners": {
+        "topLeft": 1,
+        "topRight": 2,
+        "bottomLeft": 4,
+        "bottomRight": 8
+      },
+      "upper": "grass",
+      "lower": "pond-water",
+      "frames": [
+        "grass-pond-iso/00",
+        "grass-pond-iso/01",
+        "grass-pond-iso/02",
+        "grass-pond-iso/03",
+        "grass-pond-iso/04",
+        "grass-pond-iso/05",
+        "grass-pond-iso/06",
+        "grass-pond-iso/07",
+        "grass-pond-iso/08",
+        "grass-pond-iso/09",
+        "grass-pond-iso/10",
+        "grass-pond-iso/11",
+        "grass-pond-iso/12",
+        "grass-pond-iso/13",
+        "grass-pond-iso/14",
+        "grass-pond-iso/15"
+      ],
+      "depth": 51,
+      "block": "grass-pond-iso/block"
+    }
+  }
+}

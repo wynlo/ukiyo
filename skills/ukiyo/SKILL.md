@@ -52,6 +52,16 @@ Read `reference/style.md` before you edit `art/style.md`. Read
    `--allow-small` to get past it.
 11. After `final`, run `ukiyo pack` for the changed groups. `ukiyo stale` lists
    shipped frames whose final has another size.
+12. When `ukiyo queue status` or `ukiyo doctor` shows the image quota at 80%
+   or more, or a command stops on a limit, add the work with `ukiyo queue add`.
+   Then start the queue: run `ukiyo queue run` as a background command of
+   your session. Continue with work that needs no image. Do not run `gen`,
+   `animate` or `edit` again for that work.
+13. Art from the queue goes through the same review gate. Never approve it for
+   the user. `ukiyo queue add` does not start the queue. Your session starts
+   it with `ukiyo queue run`, and that command exits when no entry can run.
+   When `ukiyo queue status` shows that the queue runs, do not start it again:
+   the run of the other session takes your entries.
 
 ## Procedure
 
@@ -59,6 +69,7 @@ Read `reference/style.md` before you edit `art/style.md`. Read
 
 ```bash
 ukiyo doctor
+ukiyo queue status    # entries of other sessions, the quota estimate, the state of the queue
 ```
 
 If there is no `ukiyo.json`:
@@ -93,8 +104,18 @@ the schema. Rules:
   Set `character` to the approved character so every frame keeps its body.
 - `single`: one asset wider than 2 units, or anything that must be large.
 - `backdrop`: a background band. Set `aspect`.
+- `effect`: one effect on black that gives light or is soft, such as a flame,
+  sparks or steam. `gen` makes two images and `cut` makes a loop from them.
+  Set `loop: false` for a burst that plays once.
 - `texture`: a material that repeats in both directions (grass, sand, a wall).
   Name only the material. Check the 3x3 repeat in the proof.
+  For water, lava or fog, set `animate`: `pack` makes the loop frames from the
+  approved texture, and no frame is generated.
+- Particles (rain, snow, petals, embers): set `particles` with a `preset` on
+  the `sheet`, `single`, `strip` or `effect` target that holds the particle art.
+- Light at run time: set `maps` (`normal`, `emissive`, `shadow`) on a target.
+  See "Effects" in `reference/manifest.md` for these, light flicker, water
+  regions and the `scene` of `ukiyo.json`.
 - `tileset`: 16 corner tiles that join two approved textures. Set `view` to
   `top-down`, `front`, `side` or `isometric`, and `edge` for what is drawn on the
   border. Use `front` for a game that sees things from the front and a little
@@ -121,7 +142,7 @@ the schema. Rules:
   `ukiyo final` rebuilds it every run; check `registered/` and the warnings.
 - Subjects: no camera words (the `view` sets the camera), no text, no colours
   close to the style background, no particles around the subject.
-- Set `game` (or the configured `groupBy` field) on every target. One atlas per
+- Set `group` (or the configured `groupBy` field) on every target. One atlas per
   group.
 
 ### 3. Generate
@@ -135,10 +156,49 @@ ukiyo gen             # every target; name targets to limit it
 error gives the px per frame, the px needed and the fix.
 
 Every call sends reference images with the prompt. See "References" below.
-On a rate-limit pause the CLI waits and retries by itself. Do not run it again
-in parallel. With Codex, the CLI shows a warning at 80% and 95% of the image
-quota. The cap is an estimate from the last limit hit. `ukiyo doctor` shows
-the current count.
+On a rate-limit pause of 3 minutes or less the CLI waits and retries by
+itself. Do not run it again in parallel. On a longer limit the command stops.
+With Codex, the CLI shows a warning at 80% and 95% of the image quota. The cap
+is an estimate from the last limit hit. `ukiyo doctor` and `ukiyo queue status`
+show the current count.
+
+#### Queue
+
+The image quota is shared by every session and every project on the machine.
+Near the limit (rule 12), queue the work:
+
+```bash
+ukiyo queue add gen <targets...> [--force] --by "<session or task name>"
+ukiyo queue add animate <targets...> [--force]
+ukiyo queue add edit <target> <asset> "<instruction>"
+ukiyo queue status
+```
+
+- `queue add` takes the reference options and `--priority <n>` (a higher
+  number runs first). It refuses work that cannot run: an unknown target, a
+  target below `drawn` x 3, a `gen` without `--force` when `raw.png` exists.
+- The same work added again replaces the queued entry. It does not run twice.
+- `queue add` adds entries only. `ukiyo queue run` does the entries in
+  sequence, sleeps until the quota reset, continues, and exits when no entry
+  can run. Run it as a background command of your session. One `queue run`
+  for each project: a second one exits with `the queue runs already`.
+- Entry statuses: `queued`, `running`, `done`, `failed` (after one retry),
+  `refused` (size), `stale` (the target or asset is gone), and `blocked` (a
+  queued `animate` or `edit` whose cut input is missing; run `ukiyo cut`).
+- `ukiyo queue retry <id|target>` queues a failed entry again.
+  `ukiyo queue remove <id|target>` removes an entry.
+- `ukiyo queue run --dry` prints the checks, the prompt and the references of
+  each entry, and calls no provider.
+
+The queue only generates. When `ukiyo queue status` lists new art that is not
+cut, run `ukiyo cut`, `ukiyo final` and `ukiyo proof` for those targets, then
+stop for the review (section 5). The queue folder (`art/queue/`) is not in git.
+
+The user may have the Ukiyo desktop app. It shows the queue and has the same
+review gate. It is optional: still send each proof in chat, and still wait for
+the user's decision. `ukiyo queue add` records the Claude session of the
+process, and the app links an entry to it. Pass `--session <id>` only when
+the entry belongs to another session.
 
 Manual path (no Codex): `ukiyo prompt <target> --copy`, paste into ChatGPT,
 attach the images listed under `IMAGES TO ATTACH` in that order, save the PNG,
@@ -327,4 +387,12 @@ to that scale and writes it to `meta.scale` (see "Ship scale" in
 ### 7. Report
 
 State what was generated, what is approved, what is pending or rejected, and
-the atlas sizes. Do not restate the procedure.
+the atlas sizes. State what is still in the queue, and the reset time when the
+queue waits for the quota. Do not restate the procedure.
+
+## Update ukiyo
+
+When the user asks to update ukiyo or the Ukiyo app, run `ukiyo update`. It
+pulls the new commits, builds the CLI and, on a Mac, reinstalls and restarts
+the app. `ukiyo update --check` changes nothing. When the command stops on
+local changes (exit code 3), ask the user. See `UPDATE.md` in the repository.

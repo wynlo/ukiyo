@@ -8,9 +8,9 @@ targets. A target is one generated image. It yields one or more assets.
 | Field | Required | Meaning |
 |---|---|---|
 | `target` | yes | Unique id. Lowercase letters, digits, dashes. Output folder name. |
-| `compose` | yes | `sheet`, `single`, `strip`, `backdrop`, `parts`, `puppet`, `layer`, `split`, `texture`, `tileset`, `iso-wall`. |
+| `compose` | yes | `sheet`, `single`, `strip`, `effect`, `backdrop`, `parts`, `puppet`, `layer`, `split`, `texture`, `tileset`, `iso-wall`. |
 | `kind` | yes | Key in `ukiyo.json` `kinds`. Sets default height, anchor and aspect. |
-| `game` | no | Atlas group. Default field for `atlas.groupBy`. |
+| `group` | no | Atlas group. Default field for `atlas.groupBy`. Older manifests use `game`, and ukiyo still reads it. |
 | `height` | no | Override kind height, in board units. |
 | `width` | no | Override kind width, in board units (backdrops, textures and tilesets). |
 | `drawn` | no | The largest size in CSS px that any game draws this art at, on its longest side. See "Drawn size". Not allowed on `split`, `puppet` or `tileset`. On a `layer`, it raises the base export. |
@@ -30,6 +30,8 @@ targets. A target is one generated image. It yields one or more assets.
 | `referencesMode` | no | `add` (default): the list is added to the project anchors and automatic picks. `replace`: only this list. `none`: no reference images. `--ref` still adds to all three. |
 | `maxReferences` | no | The most reference images per call for this target. Overrides `references.max`. |
 | `tags` | no | Free labels. Automatic picks can match on a shared tag (`references.auto.match`). |
+| `maps` | no | Maps that `pack` makes from the art for light at run time: `normal`, `emissive`, `shadow`. See "Effects". |
+| `particles` | no | The art is particles. `pack` writes an emitter with the name of the target. On `sheet`, `single`, `strip` and `effect`. See "Effects". |
 
 ## Drawn size
 
@@ -67,7 +69,7 @@ Per compose:
 | `tileset` | Not allowed. A tileset has the px of its textures. Set the same `drawn` on each texture. |
 
 ```json
-{ "target": "shrine-cat", "compose": "parts", "kind": "critter", "game": "critters",
+{ "target": "shrine-cat", "compose": "parts", "kind": "critter", "group": "critters",
   "subject": "a lucky cat", "parts": [ { "label": "body" }, { "label": "head" } ],
   "uniformFrom": "body", "proportions": { "body": 0.58 }, "drawn": 49 }
 ```
@@ -119,7 +121,7 @@ isometric `tileset`. Set it in `ukiyo.json` for the whole project, on a kind, or
 on a target. A target overrides its kind, and a kind overrides the project.
 
 ```json
-{ "target": "tea-stall", "compose": "single", "kind": "furniture", "game": "yard",
+{ "target": "tea-stall", "compose": "single", "kind": "furniture", "group": "yard",
   "subject": "a wooden tea stall with a paper lantern", "footprint": [2, 1], "facing": "sw" }
 ```
 
@@ -177,7 +179,7 @@ A `layer`, `split` or `puppet` on an isometric base uses the pivot of that base.
 Several assets in one image. One component per asset. Reading order.
 
 ```json
-{ "target": "cafe-items-1", "compose": "sheet", "kind": "item", "game": "cafe",
+{ "target": "cafe-items-1", "compose": "sheet", "kind": "item", "group": "cafe",
   "category": "Cafe ingredients",
   "assets": ["tea leaf", "coffee bean", "milk bottle", "matcha tin"],
   "names": ["tea-leaf", "coffee-bean", "milk", "matcha"] }
@@ -191,7 +193,7 @@ are `<target>/<name>`.
 One asset, centred. Frame name in the atlas is `<target>`.
 
 ```json
-{ "target": "cafe-counter", "compose": "single", "kind": "furniture", "game": "cafe",
+{ "target": "cafe-counter", "compose": "single", "kind": "furniture", "group": "cafe",
   "subject": "a wooden cafe counter with a small till and a cake dome", "height": 2.5 }
 ```
 
@@ -201,7 +203,7 @@ One character, N poses in a row. Frames are aligned on the kind anchor so they
 do not jitter. Frame names are `<target>/<frame>`.
 
 ```json
-{ "target": "cafe-guest-fox", "compose": "strip", "kind": "visitor", "game": "cafe",
+{ "target": "cafe-guest-fox", "compose": "strip", "kind": "visitor", "group": "cafe",
   "subject": "a small round fox in a knitted scarf",
   "frames": ["idle", "step-a", "step-b", "sit"] }
 ```
@@ -223,9 +225,58 @@ An isometric strip can set one direction for each frame with `facings`. It has
 the same length as `frames` and replaces `facing`:
 
 ```json
-{ "target": "fox", "compose": "strip", "kind": "visitor", "game": "yard",
+{ "target": "fox", "compose": "strip", "kind": "visitor", "group": "yard",
   "subject": "a small round fox", "frames": ["idle-se", "idle-ne"], "facings": ["se", "ne"] }
 ```
+
+`fps` (default 6) and `loop` (default `true`) set the clip that `pack` writes
+to `meta.animations` for the strip.
+
+### effect
+
+One visual effect that gives light or is soft: a flame, sparks, a magic burst,
+steam. It is drawn alone on black, with no object that carries it. Frame names
+are `<target>/f01` to `<target>/f08`.
+
+```json
+{ "target": "lantern-flame", "compose": "effect", "kind": "fx", "group": "shrine",
+  "subject": "a small candle flame", "frames": 8, "fps": 12 }
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `subject` | | Required. The effect only. |
+| `frames` | 8 | Frames of the clip, 4 to 8. |
+| `loop` | `true` | `true`: the clip repeats with no jump. `false`: it plays once and ends on nothing. |
+| `fps` | 12 | Frames per second. |
+| `blend` | `add` | How a game draws it. `add`: as light (flame, sparks, glow). `alpha`: over what is behind it (steam, pale smoke, dust). |
+| `anchor` | `bottom` | The point that stays in place in every frame, and the pivot. `bottom`: the base of a flame. `center`: the centre of a burst. |
+| `takes` | 2 for a loop, 1 if not | Images of `frames` frames each. |
+
+- An image model does not draw frames that end where they start. `gen` makes a
+  second image (`frames/take-2.png`) with the frames that follow those of
+  `raw.png`. `cut` makes the loop from all of them: it mixes the frames before
+  the first frame of the loop into its last frames.
+- With the manual provider, import the first image with no `--asset`, and the
+  second with `ukiyo import <file> --target <target> --asset take-2`.
+- `cut` counts the frames in each image. When the model drew one or two more
+  or fewer than `frames`, `cut` uses the frames that are there and logs the count. It
+  fails when all images together have fewer frames than `frames`.
+- `cut` reports the loop closure: the largest step between two frames of the
+  loop, over the largest step between two frames of the images. It warns
+  above 1.25.
+- The frames are one clip. `ukiyo review` approves or rejects all of them
+  together, and `ukiyo edit` does not take one frame. For new art, run
+  `ukiyo gen --force <target>`.
+- The background is always black. `cut` takes the alpha of each pixel from its
+  brightest channel, so soft edges and glow keep their alpha. `background` and
+  `cutout` have no effect.
+- Dark smoke does not work: it has no brightness on black. Draw pale smoke, or
+  use a `strip`.
+- `final` finds one light for each frame of an effect with `blend: "add"`.
+  `intensity` is a share of the brightest frame, so the frames in order are how
+  the light changes.
+- `ukiyo proof` writes a GIF of the clip. A clip that plays once repeats there.
 
 ### backdrop
 
@@ -234,7 +285,7 @@ the declared aspect of the final PNG too. A seamless backdrop is never padded;
 `final` warns when it does not match.
 
 ```json
-{ "target": "cafe-wall", "compose": "backdrop", "kind": "backdrop", "game": "cafe",
+{ "target": "cafe-wall", "compose": "backdrop", "kind": "backdrop", "group": "cafe",
   "subject": "warm wood-panel cafe wall with one window and a shelf line",
   "aspect": "3:1", "seamless": true }
 ```
@@ -250,9 +301,9 @@ The two back walls of a room, made from one approved front-facing panel. No
 image is generated. The outputs are `left` and `right`.
 
 ```json
-{ "target": "wall-panel", "compose": "backdrop", "kind": "wall", "game": "yard",
+{ "target": "wall-panel", "compose": "backdrop", "kind": "wall", "group": "yard",
   "view": "front", "subject": "a wood-panel wall with one window", "aspect": "1:1", "width": 2 },
-{ "target": "tea-wall", "compose": "iso-wall", "kind": "wall", "game": "yard",
+{ "target": "tea-wall", "compose": "iso-wall", "kind": "wall", "group": "yard",
   "base": "wall-panel/wall-panel", "length": 3, "height": 2, "shade": 0.12 }
 ```
 
@@ -274,7 +325,7 @@ One material that repeats in both directions, such as grass, sand or a wall.
 The model draws the material, and `final` makes the opposite edges match.
 
 ```json
-{ "target": "grass", "compose": "texture", "kind": "tile", "game": "ground",
+{ "target": "grass", "compose": "texture", "kind": "tile", "group": "ground",
   "subject": "short soft grass, with small tufts in close greens" }
 ```
 
@@ -284,15 +335,61 @@ The model draws the material, and `final` makes the opposite edges match.
 | `surface` | `ground` (default) is seen from above. `wall` is seen from the front. |
 | `flatten` | How much of the slow light changes `final` removes, 0 to 1. Default 0.7. Use 0 to keep them, and for a material with a large part in another colour, such as a post in a plaster wall. Above 0 such a part gets a light halo. |
 | `repair` | `true`: `gen` makes one more edit that redraws the joins. Default `false`. Use it for a regular pattern, such as bricks. |
+| `animate` | A surface that moves: water, lava, fog, a waterfall. See "Animated textures" below. |
 
 - `width` (or the kind's) is the size of one repeat, in board units. The final
   is square. Change a texture with `ukiyo edit`, like a `single`.
 - `final` lays the opposite edges over each other and cuts along the path where
-  they differ least. For a regular pattern it chooses the overlap at which the
-  pattern continues. It saves a join score. About 1 is the texture's own
-  variation. Over 2, `final` warns: set `repair`, or generate it again.
+  they differ least. The cut follows drawn lines, such as the joints between
+  stones, so it does not go through a flat shape. For a regular pattern it
+  chooses the overlap at which the pattern continues.
+- `final` checks the join and fails the texture when the join shows. A failed
+  check is in `meta.json` as `checks`. It stops `ukiyo approve` and `ukiyo pack`
+  for the texture until a new `final` passes.
+
+  | Check | Fails when | Fix |
+  |---|---|---|
+  | `texture-join` | The join score is over 2: the two ends do not match. About 1 is the texture's own variation. | Set `repair`, or generate it again. A material with bands does not repeat: use a `backdrop` for a wall panel. |
+  | `texture-join` | The step is over 3: the cut goes through shapes. A good join is under 2. | Generate it again, or set `repair`. |
+  | `texture-repair` | The drift is over 0.35: the repair edit moved the pattern, so a faded second copy shows. | Remove `repair` when the join is good without it, or run `ukiyo gen --force`. |
 - With the manual provider, `ukiyo gen` writes `repair-input.png`. Bring in the
   edit of it with `ukiyo import <file> --target <target> --asset repair`.
+
+#### Animated textures
+
+`animate` makes a loop from the texture. No frame is generated. `pack` moves
+the pixels of the approved texture with noise that repeats, so each frame
+repeats on x and y, and the frame after the last one is the first one.
+
+```json
+{ "target": "pond", "compose": "texture", "kind": "tile", "group": "ground",
+  "subject": "calm pond water, soft pale ripples",
+  "animate": { "frames": 4, "periodMs": 1200, "ripple": 0.02, "shimmer": 0.15 } }
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `frames` | 4 | Frames of the loop, 2 to 16. 3 or 4 read as water. |
+| `periodMs` | 1200 | Length of the loop. |
+| `flow` | `[0, 0]` | Tiles the picture moves during the loop, on x and y. Whole numbers. `[0, 1]` on a `wall` texture is a waterfall. |
+| `ripple` | 0.02 | How far the ripples move a pixel, as a share of the tile. 0 to 0.2. |
+| `shimmer` | 0 | How much the ripples change the brightness, 0 to 1. |
+| `cells` | 3 | Ripples across one tile. |
+| `caustics` | `false` | `true`: `pack` also writes `<target>-caustics.png`, the light lines of shallow water. |
+
+`pack` writes these files for the target:
+
+- `<target>.png`: the texture, one tile, as for a texture with no `animate`.
+- `<target>-anim.png`: the frames in one row.
+- `<target>-noise.png`: the noise, 128 px. `R` moves a pixel on x and `G` on
+  y, and 128 is no move. Use it in a shader in place of the frames.
+- `<target>.json`: `meta.texture.animation` is `{ image, frames, frameWidth,
+  frameHeight, durationMs }`. `durationMs` is the time of one frame.
+  `meta.texture.noise` is `{ image, size }`.
+- `<target>-caustics.png`, with `caustics`: white lines with alpha, at most
+  512 px. It repeats. `meta.texture.caustics` is `{ image, size }`.
+
+`ukiyo proof` writes a GIF of the loop on 3 x 3 tiles.
 
 ### tileset
 
@@ -301,16 +398,16 @@ chosen from its four corners. Each corner has the upper or the lower material,
 so 16 tiles cover every case.
 
 ```json
-{ "target": "grass-path", "compose": "tileset", "kind": "tile", "game": "ground",
+{ "target": "grass-path", "compose": "tileset", "kind": "tile", "group": "ground",
   "upper": "grass/grass", "lower": "sand/sand",
   "edge": "short grass tufts that hang a little over the path" },
-{ "target": "cliff", "compose": "tileset", "kind": "tile", "game": "ground",
+{ "target": "cliff", "compose": "tileset", "kind": "tile", "group": "ground",
   "view": "side", "upper": "soil/soil", "background": "#FF00FF",
   "edge": "a thick layer of grass on every top surface" },
-{ "target": "terrace", "compose": "tileset", "kind": "tile", "game": "ground",
+{ "target": "terrace", "compose": "tileset", "kind": "tile", "group": "ground",
   "view": "front", "upper": "grass/grass", "face": "soil/soil", "lower": "sand/sand",
   "height": 0.4, "edge": "a lip of grass that hangs over the front face" },
-{ "target": "grass-path-iso", "compose": "tileset", "kind": "tile", "game": "ground",
+{ "target": "grass-path-iso", "compose": "tileset", "kind": "tile", "group": "ground",
   "view": "isometric", "source": "grass-path", "side": "soil/soil", "width": 2 }
 ```
 
@@ -319,6 +416,7 @@ so 16 tiles cover every case.
 | `view` | `top-down` (default), `front`, `side` or `isometric`. Use `front` for a game that looks at the front of things from a little above. |
 | `upper` | The texture on the set corners. Required, except for `isometric`. On a `front` view, the top of the raised area. |
 | `lower` | The texture on the other corners. Required for `top-down` and `front`. Not allowed for `side`, where they are transparent. |
+| `overlay` | `top-down` only. `true`: the tiles have only the `upper` material and their other corners are transparent. Draw them over another layer, such as a shore over a `texture` with `animate`. Not allowed with `lower` or `edge`. |
 | `face` | `front` only, required. The texture of the front face, below the raised area. Give that texture `"surface": "wall"`. |
 | `height` | `front` only. How tall the face is, in tiles: 0.2 to 6, default 0.4. |
 | `edge` | What the model draws where the two meet. One edit for the whole set. Without it, nothing is generated and the materials meet at a plain border. |
@@ -376,7 +474,7 @@ point, so the pivot can be outside 0..1. Draw base and overlay at the same
 position.
 
 ```json
-{ "target": "crt-outfits-1", "compose": "layer", "kind": "visitor", "game": "critters",
+{ "target": "crt-outfits-1", "compose": "layer", "kind": "visitor", "group": "critters",
   "base": "crt-body/body-front", "subject": "a round blob critter body, front view",
   "tint": "fabric", "order": 2,
   "layers": [ { "id": "apron-front", "label": "a simple apron" },
@@ -401,7 +499,7 @@ whose pieces move on their own. Every coordinate is in px of the base's
 final PNG, from its top-left.
 
 ```json
-{ "target": "prop-bell-rope", "compose": "split", "kind": "furniture", "game": "props", "aspect": "1:1",
+{ "target": "prop-bell-rope", "compose": "split", "kind": "furniture", "group": "props", "aspect": "1:1",
   "base": "shrine-feat-tall/bell-rope", "subject": "a golden bell with a rope under a wooden frame",
   "pieces": [
     { "id": "bell", "poly": [[244, 28], [268, 28], [268, 41], [300, 41], [300, 121], [212, 121], [212, 41], [244, 41]],
@@ -593,7 +691,7 @@ A separated character-parts sheet for a skeletal rig. ukiyo does not rig. It
 cuts the parts and scales them consistently.
 
 ```json
-{ "target": "rig-fox", "compose": "parts", "kind": "visitor", "game": "cafe",
+{ "target": "rig-fox", "compose": "parts", "kind": "visitor", "group": "cafe",
   "subject": "a small round orange fox in a knitted scarf", "rigType": "mascot",
   "reference": "cafe-guest-mika/idle",
   "parts": [ { "label": "head with face" }, { "label": "left ear" }, { "label": "right ear" },
@@ -645,7 +743,7 @@ A character whose limbs move, made from its approved art. Use it for a new
 character rig. Use `parts` for held items, hats and other separate items.
 
 ```json
-{ "target": "puppet-elf", "compose": "puppet", "kind": "character", "game": "rpg",
+{ "target": "puppet-elf", "compose": "puppet", "kind": "character", "group": "rpg",
   "base": "hero-elf/hero-elf", "subject": "a round elf ranger in a green hood",
   "limbs": ["left-arm", "right-arm", "left-foot", "right-foot"],
   "animations": { "idle": "breathe", "wave": "wave" } }
@@ -769,6 +867,148 @@ tail. The tail stays in the `body` image, so it has no joint and no seam.
   limbs turned 25 degrees each way (a `bend` at 60). `ukiyo proof` shows it too. Check it for
   gaps before you approve.
 - `motion.gif` plays the clips. See "Motion preview".
+
+## Effects
+
+What `pack` writes for light, water, particles and weather. ukiyo bakes the
+art and writes the rest as data. A game applies the data at run time. See
+[phaser.md](phaser.md#effects) for the code.
+
+### Clips
+
+`meta.animations` in the atlas JSON has one clip for each `strip` and `effect`,
+with the frames that ship: `{ "frames": [...], "fps", "loop", "blend" }`. `blend`
+is on effects only.
+
+### Lights
+
+See "Lights" under `split` for how light points are found. These settings add
+to it:
+
+```json
+"rig": {
+  "materials": {
+    "flame": { "describe": "a candle flame", "pivot": "bottom", "emits": "lit",
+               "flicker": { "kind": "flicker", "amount": 0.2, "periodMs": 900 }, "emitter": "embers" }
+  },
+  "lights": { "match": "lantern|neon", "lit": { "hue": [[35, 75], [170, 200]] },
+              "flicker": { "kind": "pulse", "amount": 0.1, "periodMs": 2400 } }
+}
+```
+
+- `lit.hue` is one band or a list of bands, in degrees. The default finds warm
+  light only. Add a band for moonlight, neon or magic. A band whose start is
+  over its end goes through 0: `[330, 20]` is red.
+- `flicker` on a material: how the lights of its pieces change with time.
+  `kind` is `steady`, `flicker` (at random, as a flame) or `pulse` (an even
+  rise and fall). `amount` is the largest change as a share of the strength.
+  `periodMs` is the time after which the change repeats.
+- `emitter` on a material: a target with `particles` that the light gives off
+  from its top.
+- `rig.lights.flicker` and `rig.lights.emitter` are for lights that no split
+  piece carries.
+- `pack` writes `flicker` and `emitter` on each light point of a frame.
+
+### Water regions
+
+```json
+"rig": { "water": { "match": "pond|river|lake|sea", "hue": [165, 250], "minSat": 0.18, "minValue": 0.25, "minShare": 0.01 } }
+```
+
+`final` searches each asset whose name or subject matches `match` for regions
+in the hue band. `pack` writes them to the frame as `water`: a list of
+`{ x, y, w, h, fill }`. The box is in shares of the content box. `fill` is the
+share of the box that is water. Use them for shimmer and for the reflection of
+what stands over the water.
+
+### Wind
+
+When the wind review of an asset is approved, `pack` writes `wind` to its
+frame: the materials that the wind moves. `ukiyo plan` runs that review for
+backdrops and strips too, when it finds wind or light on them.
+
+### Maps
+
+```json
+{ "target": "stone-lantern", "compose": "single", "kind": "prop", "group": "shrine",
+  "subject": "a stone lantern with a lit window", "maps": ["normal", "emissive", "shadow"] }
+```
+
+`pack` makes the maps from the frames that ship.
+
+- `normal`: `<group>_n.png`. The shape rises from its edge, and the brightness
+  of the art adds a little relief. `R` is x and `G` is y, with y up. A frame
+  with no `normal` map faces the viewer there.
+- `emissive`: `<group>_e.png`. The lit pixels of the art (the `lit` rule of
+  `rig.lights`) in their own colour, and nothing else. For an `effect` with
+  `blend: "add"`, every pixel.
+- Both sheets have the size of the atlas and the same frames.
+  `meta.maps` names them.
+- `shadow`: the frame gets `shadow`, an ellipse on the ground under the art:
+  `{ x, y, rx, ry }`. `x` and `rx` are shares of the width of the content box,
+  `y` and `ry` of its height.
+
+A piece of a `split`, a limb of a `puppet` and an overlay of a `layer` get
+the `normal` and `emissive` maps of their base target. `shadow` is not
+allowed on `split`, `puppet`, `layer` and `parts` targets. `maps` is not
+allowed on `texture`, `tileset` and `iso-wall` targets.
+
+A normal map made from flat painted art is an estimate. Look at it under a
+moving light before you ship it.
+
+### Particles
+
+The art of a target can be particles. `pack` writes an emitter with the name
+of the target to `meta.emitters`.
+
+```json
+{ "target": "petals", "compose": "sheet", "kind": "fx", "group": "shrine",
+  "assets": ["a pink cherry petal", "a pale cherry petal"],
+  "particles": { "preset": "petals", "rate": 8 } }
+```
+
+Presets: `rain`, `snow`, `petals`, `leaves`, `fireflies`, `embers`, `sparks`,
+`dust`, `bubbles`, `smoke`. A preset gives every value. A value in `particles`
+replaces the value of the preset.
+
+| Field | Meaning |
+|---|---|
+| `zone` | Where particles start. `top`: along the top edge of the view. `area`: anywhere in the view. `point`: at the emitter. |
+| `rate` | Particles a second. For `top` and `area`, at a view 400 CSS px wide. |
+| `burst` | That many particles start at once, and `rate` is not used. `0` turns off the burst of a preset. |
+| `lifespanMs` | `[least, most]`. |
+| `speed` | `[least, most]`, CSS px a second. |
+| `angle`, `spread` | Direction in degrees (0 is right, 90 is down), and how far a particle may differ from it. |
+| `gravity` | `[x, y]`, CSS px a second each second. Up is negative `y`. |
+| `scale` | `[start, end]`, as a share of `size`. |
+| `alpha` | Opacity over the life of a particle, at equal steps. `[0, 1, 0]` fades in and out. |
+| `rotate` | `[least, most]`, degrees a second. |
+| `sway` | `{ amount, periodMs }`: a side to side move. |
+| `blend` | `add` or `alpha`. |
+| `size` | The longest side of a particle in CSS px at scale 1. |
+
+The emitter has `frames` (a particle takes one at random), or `clip` for a
+`strip` or an `effect` (each particle plays that clip of `meta.animations`).
+`ukiyo proof` writes a GIF of the emitter.
+
+### Scene
+
+```json
+"scene": {
+  "phases": { "day": {}, "dusk": { "tint": "#ffb38a", "ambient": 0.8, "lights": 0.5 }, "night": { "tint": "#5a6aa8", "ambient": 0.45, "lights": 1 } },
+  "weather": { "rain": { "emitters": ["rain"], "tint": "#b8c4d8", "ambient": 0.85, "wind": 1.6, "flash": { "everyMs": 9000 } } }
+}
+```
+
+`scene` in `ukiyo.json` is the light and weather of the game. `pack` writes it
+to `scene.json` in the atlas folder.
+
+- `phases`: times of day. `tint` multiplies the colours of the scene.
+  `ambient` is the light that reaches everything. `lights` is the strength of
+  the light points of the art: 0 by day, 1 at night.
+- `weather`: `emitters` are targets with `particles`. `tint` and `ambient`
+  multiply those of the phase. `wind` is the strength of the wind on multipart
+  props. `flash` is lightning: the mean time between two flashes.
 
 ## Motion preview
 

@@ -23,4 +23,11 @@ export type PipelineOptions = {
   noGates?: boolean;
   /** `gen --allow-small`: generate a target whose frames cannot reach its `drawn` size (`ukiyo size`). */
   allowSmall?: boolean;
+  /**
+   * With `force`: a file written at or after this time (epoch ms) is kept. The queue sets it to the
+   * first start of an entry, so a run that continues after a quota limit does not draw its finished images again.
+   */
+  forceSince?: number;
+  /** The number of provider calls at a time, in place of `provider.concurrency`. The queue sets 1. */
+  concurrency?: number;
 };

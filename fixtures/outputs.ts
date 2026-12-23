@@ -75,7 +75,7 @@ const fake: ImageProvider = {
 
 const manifestPath = path.join(root, 'art/manifest.json');
 const writeManifest = (entries: object[]) => fs.writeFileSync(manifestPath, JSON.stringify(entries, null, 2));
-const single = (target: string) => ({ target, kind: 'item', compose: 'single', game: 'g', subject: `${target} art`, background: '#00FF00' });
+const single = (target: string) => ({ target, kind: 'item', compose: 'single', group: 'g', subject: `${target} art`, background: '#00FF00' });
 
 function writeConfig(extra: object = {}) {
   const config = {
@@ -190,7 +190,7 @@ async function checkCut() {
 }
 
 async function checkLayer() {
-  writeManifest([single('cat'), { target: 'wear', kind: 'item', compose: 'layer', game: 'g', base: 'cat/cat', subject: 'a cat', background: '#00FF00', baseTint: RED, layers: [{ id: 'hat', label: 'a hat' }] }]);
+  writeManifest([single('cat'), { target: 'wear', kind: 'item', compose: 'layer', group: 'g', base: 'cat/cat', subject: 'a cat', background: '#00FF00', baseTint: RED, layers: [{ id: 'hat', label: 'a hat' }] }]);
   const config = writeConfig();
   const pipe = pipeline(config);
   // The edit shows the white base in `baseTint`.

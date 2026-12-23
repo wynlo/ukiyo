@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { assetNames, isDerived, splitRef, tileSources, type LayerTarget, type PuppetTarget, type SplitTarget, type Target, type TextureTarget, type TilesetTarget } from '../manifest.js';
+import { assetNames, effectTakes, isDerived, splitRef, tileSources, type EffectTarget, type LayerTarget, type PuppetTarget, type SplitTarget, type Target, type TextureTarget, type TilesetTarget } from '../manifest.js';
 import { rawPath, readMeta, resetReview, stagePath, targetDir, writeMeta, type AssetMeta, type ReferenceRecord, type TargetMeta } from '../meta.js';
 import { alphaBounds } from '../ops/crop.js';
 import { tintRaster } from '../ops/register.js';
 import { readRaster, toSharp, type Raster } from '../ops/raster.js';
-import { composeEditPrompt, composeLayerPrompt, composePrompt, composeFacePrompt, composePuppetPrompt, composeSplitPrompt, composeEdgePrompt, composeRepairPrompt, composeTexturePrompt, defaultSize, framePoseInstruction } from '../prompt/compose.js';
+import { composeEditPrompt, composeLayerPrompt, composePrompt, composeFacePrompt, composePuppetPrompt, composeSplitPrompt, composeEdgePrompt, composeRepairPrompt, composeTakePrompt, composeTexturePrompt, defaultSize, framePoseInstruction } from '../prompt/compose.js';
 import { markBody } from '../ops/puppet.js';
 import { RateLimitError } from '../providers/index.js';
 import { clearStale, fileSha, protectApproved } from '../approved.js';
@@ -32,7 +32,7 @@ export type GenSteps = ReturnType<typeof createGenSteps>;
 
 /** `ukiyo gen`, `import`, `animate` and `edit`. */
 export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, tiles: TileSteps) {
-  const { config, emit, options, backgroundFor, withReferences, withRetry, provider, copyIn, failure, pause, byName, pick } = core;
+  const { config, emit, options, backgroundFor, withReferences, withRetry, provider, copyIn, failure, pause, byName, pick, kept } = core;
   const { cutEdits } = cut;
   const { puppetCanvas, writeOnBackground, puppetMarker, puppetBody } = puppet;
 
@@ -90,13 +90,14 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
       const call = await withReferences(target, job.prompt(), { input: { file: input, id: job.inputId }, exclude: job.inputId ? [job.inputId] : [], character: job.character });
       const result = await withRetry('gen', target.target, () => provider.edit(call.prompt, input, { size: defaultSize(target), refs: call.refs, log: (line) => emit({ type: 'log', message: line }) }));
       if (!result.file) throw new Error('provider returned no file');
-      await copyIn(result.file, path.join(targetDir(config, target.target), 'frames', `${job.id}.png`));
+      // The meta is written before the image: a run that stops between the two leaves old art that is pending, not new art with an old review.
       const meta = readMeta(config, target);
       job.record(meta, call.records);
       meta.references = call.records;
       meta.generatedAt = new Date().toISOString();
       meta.provider = provider.name;
       writeMeta(config, meta);
+      await copyIn(result.file, path.join(targetDir(config, target.target), 'frames', `${job.id}.png`));
       emit({ type: 'done', step: 'gen', target: target.target, message: `frames/${job.id}.png` });
       return 'done';
     } catch (error) {
@@ -129,7 +130,7 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
     }
     for (const layer of target.layers) {
       const out = path.join(targetDir(config, target.target), 'frames', `${layer.id}.png`);
-      if (fs.existsSync(out) && !force) {
+      if (kept(out, force)) {
         emit({ type: 'skip', step: 'gen', target: target.target, message: `frames/${layer.id}.png exists` });
         continue;
       }
@@ -197,7 +198,7 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
     }
     for (const job of jobs) {
       const out = path.join(targetDir(config, target.target), 'frames', `${job.id}.png`);
-      if (fs.existsSync(out) && !force) {
+      if (kept(out, force)) {
         emit({ type: 'skip', step: 'gen', target: target.target, message: `frames/${job.id}.png exists` });
         continue;
       }
@@ -281,7 +282,7 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
     };
 
     const bodyFrame = frameOf('body');
-    if (fs.existsSync(bodyFrame) && !force) emit({ type: 'skip', step: 'gen', target: target.target, message: 'frames/body.png exists' });
+    if (kept(bodyFrame, force)) emit({ type: 'skip', step: 'gen', target: target.target, message: 'frames/body.png exists' });
     else if (manual) {
       if (!fs.existsSync(bodyFrame)) {
         emit({ type: 'skip', step: 'gen', target: target.target, message: `manual provider: edit ${path.relative(config.root, characterFile)} with the "body" prompt, then \`ukiyo import <file> --target ${target.target} --asset body\`, then run gen again for the limbs` });
@@ -300,7 +301,7 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
     }
     const drawFaces = async (): Promise<boolean> => {
       for (const face of target.faces) {
-        if (fs.existsSync(frameOf(face.id)) && !force) emit({ type: 'skip', step: 'gen', target: target.target, message: `frames/${face.id}.png exists` });
+        if (kept(frameOf(face.id), force)) emit({ type: 'skip', step: 'gen', target: target.target, message: `frames/${face.id}.png exists` });
         else if (manual) emit({ type: 'skip', step: 'gen', target: target.target, message: `manual provider: edit ${path.relative(config.root, characterFile)} with the "${face.id}" prompt, then \`ukiyo import <file> --target ${target.target} --asset ${face.id}\`` });
         else if (!(await draw(face.id, composeFacePrompt(config, target, face.label), characterFile))) return limited;
       }
@@ -313,7 +314,7 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
     }
     const bodySha = fileSha(bodyCut);
     for (const limb of drawn) {
-      if (fs.existsSync(frameOf(limb.id)) && !force) {
+      if (kept(frameOf(limb.id), force)) {
         const drawnOn = readMeta(config, target).assets[limb.id]?.drawnOn;
         if (drawnOn && drawnOn !== bodySha) emit({ type: 'warn', step: 'gen', target: target.target, message: `${limb.id} was drawn on an older body. Run \`ukiyo redo ${target.target} ${limb.id}\` and gen again.` });
         else emit({ type: 'skip', step: 'gen', target: target.target, message: `frames/${limb.id}.png exists` });
@@ -328,7 +329,8 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
   const genRepair = async (target: TextureTarget, force: boolean): Promise<boolean> => {
     if (!target.repair || !fs.existsSync(tiles.textureSource(target))) return false;
     const input = await tiles.writeRepairInput(target);
-    if (input.drawn && !force) {
+    // A repair from this run of a queue entry is kept (`forceSince`).
+    if (input.drawn && (!force || kept(path.join(targetDir(config, target.target), 'frames', 'repair.png'), true))) {
       emit({ type: 'skip', step: 'gen', target: target.target, message: 'frames/repair.png exists' });
       return false;
     }
@@ -356,7 +358,7 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
       emit({ type: 'skip', step: 'gen', target: target.target, message: 'nothing to generate: the tiles are made from the textures' });
       return false;
     }
-    if (fs.existsSync(path.join(targetDir(config, target.target), 'frames', 'edge.png')) && !force) {
+    if (kept(path.join(targetDir(config, target.target), 'frames', 'edge.png'), force)) {
       emit({ type: 'skip', step: 'gen', target: target.target, message: 'frames/edge.png exists' });
       return false;
     }
@@ -409,6 +411,46 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
   /** A new `raw.png` replaces the edits of the old one, or `cut` would take those. The approved ones are in the approved slot. */
   const dropFrames = (target: Target): void => {
     for (const name of assetNames(target)) fs.rmSync(path.join(targetDir(config, target.target), 'frames', `${name}.png`), { force: true });
+    // The other images of an effect go on from the old `raw.png`.
+    if (target.compose === 'effect') for (let n = 2; n <= 3; n += 1) fs.rmSync(takeFile(target, n), { force: true });
+  };
+
+  /** Image `n` of an effect: `raw.png`, then `frames/take-2.png`. */
+  const takeFile = (target: EffectTarget, n: number): string => (n === 1 ? rawPath(config, target.target) : path.join(targetDir(config, target.target), 'frames', `take-${n}.png`));
+
+  /**
+   * The images of an effect after the first. Each is an edit of the one
+   * before it and holds the frames that follow. Returns true when a rate
+   * limit stopped it.
+   */
+  const genTakes = async (target: EffectTarget, force: boolean): Promise<boolean> => {
+    for (let n = 2; n <= effectTakes(target); n += 1) {
+      const out = takeFile(target, n);
+      if (kept(out, force)) {
+        emit({ type: 'skip', step: 'gen', target: target.target, message: `frames/take-${n}.png exists` });
+        continue;
+      }
+      const input = takeFile(target, n - 1);
+      if (!fs.existsSync(input)) return false;
+      if (provider.name === 'manual') {
+        emit({ type: 'skip', step: 'gen', target: target.target, message: `manual provider: edit ${path.relative(config.root, input)} with the "take" prompt, then \`ukiyo import <file> --target ${target.target} --asset take-${n}\`` });
+        return false;
+      }
+      await pause();
+      const drawn = await drawEdit(target, {
+        id: `take-${n}`,
+        label: `frames ${target.frames * (n - 1) + 1} to ${target.frames * n}`,
+        prompt: () => composeTakePrompt(config, target),
+        input: () => input,
+        record: (m, references) => {
+          for (const name of assetNames(target)) m.assets[name] = redrawn(m, name, references);
+          m.gate = undefined;
+        },
+      });
+      if (drawn === 'limited') return true;
+      if (drawn === 'failed') return false;
+    }
+    return false;
   };
 
   const gen = async (names?: string[], force = false) => {
@@ -439,9 +481,10 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
         continue;
       }
       const raw = rawPath(config, target.target);
-      if (fs.existsSync(raw) && !force) {
+      if (kept(raw, force)) {
         emit({ type: 'skip', step: 'gen', target: target.target, message: 'raw.png exists' });
-        if (target.compose === 'texture' && (await genRepair(target, false))) break;
+        if (target.compose === 'texture' && (await genRepair(target, force))) break;
+        if (target.compose === 'effect' && (await genTakes(target, false))) break;
         continue;
       }
       // An image holds about `provider.limits.maxPixels` px: frames that cannot reach `drawn` x 3 are not generated.
@@ -480,21 +523,23 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
         );
         if (!result.file) throw new Error('provider returned no file');
         protectApproved(config, target);
-        await copyIn(result.file, raw);
-        dropFrames(target);
         const meta = prompted();
         // New art goes back to the review gate: an old approval must not carry over to it.
+        // The meta is written before the image, so a run that stops between the two cannot leave new art with an old review.
         resetReview(meta);
         meta.references = call.records;
         for (const name of assetNames(target)) meta.assets[name] = { ...meta.assets[name]!, references: call.records };
         meta.generatedAt = new Date().toISOString();
         meta.provider = provider.name;
         writeMeta(config, meta);
+        await copyIn(result.file, raw);
+        dropFrames(target);
         emit({ type: 'done', step: 'gen', target: target.target, message: path.relative(config.root, raw) });
         if (target.compose === 'texture' && target.repair) {
           await pause();
           if (await genRepair(target, true)) break;
         }
+        if (target.compose === 'effect' && (await genTakes(target, true))) break;
       } catch (error) {
         emit({ type: 'error', step: 'gen', target: target.target, message: failure(error) });
         if (error instanceof RateLimitError) break;
@@ -524,8 +569,11 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
     }
     if (target.compose === 'iso-wall') throw new Error(`"${name}" is an iso-wall, so it takes no image. Import its base ${target.base}.`);
     if (target.compose === 'tileset' && !target.edge) throw new Error(`Tileset target "${name}" has no "edge", so it takes no image`);
-    const extra = target.compose === 'tileset' ? 'edge' : target.compose === 'texture' && asset === 'repair' ? 'repair' : undefined;
+    const take = target.compose === 'effect' && asset ? /^take-(\d)$/.exec(asset) : null;
+    if (target.compose === 'effect' && asset && (!take || Number(take[1]) < 2 || Number(take[1]) > effectTakes(target))) throw new Error(`Effect target "${name}" takes --asset ${Array.from({ length: effectTakes(target) - 1 }, (_, i) => `take-${i + 2}`).join('|') || '(none: it is one image)'}, or no --asset for its first image`);
+    const extra = target.compose === 'tileset' ? 'edge' : target.compose === 'texture' && asset === 'repair' ? 'repair' : take ? asset : undefined;
     if (extra) {
+      if (take && !fs.existsSync(rawPath(config, target.target))) throw new Error(`"${name}" has no first image yet; import it with no --asset first`);
       if (target.compose === 'texture' && !fs.existsSync(tiles.textureSource(target))) throw new Error(`"${name}" has no image to repair; import the texture first`);
       await copyIn(path.resolve(file), path.join(targetDir(config, target.target), 'frames', `${extra}.png`));
       const meta = readMeta(config, target);
@@ -564,7 +612,7 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
       }
       for (const frame of target.frames.slice(1)) {
         const out = path.join(targetDir(config, target.target), 'frames', `${frame}.png`);
-        if (fs.existsSync(out) && !force) {
+        if (kept(out, force)) {
           emit({ type: 'skip', step: 'animate', target: target.target, message: `frames/${frame}.png exists` });
           continue;
         }
@@ -577,11 +625,12 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
           const result = await withRetry('animate', target.target, () => provider.edit(call.prompt, base, { size: '1024x1024', refs: call.refs, log: (line) => emit({ type: 'log', message: line }) }));
           if (!result.file) throw new Error('provider returned no file');
           protectApproved(config, target);
-          await copyIn(result.file, out);
+          // The meta first, then the image (see `gen`).
           const m = readMeta(config, target);
           m.assets[frame] = { ...m.assets[frame]!, references: call.records, status: 'pending', reviewedAt: undefined, note: undefined };
           m.gate = undefined;
           writeMeta(config, m);
+          await copyIn(result.file, out);
           emit({ type: 'done', step: 'animate', target: target.target, message: `frames/${frame}.png` });
         } catch (error) {
           emit({ type: 'error', step: 'animate', target: target.target, message: failure(error) });
@@ -598,6 +647,7 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
     const target = byName.get(name);
     if (!target) throw new Error(`Unknown target "${name}"`);
     if (target.compose === 'iso-wall') throw new Error(`"${name}" is an iso-wall. Edit its base ${target.base}, then run \`ukiyo final\`.`);
+    if (target.compose === 'effect') throw new Error(`"${name}" is an effect: its frames are made from the whole images. Change "subject" or "notes" in the manifest and run \`ukiyo gen --force ${name}\`.`);
     if (target.compose === 'tileset') throw new Error(`"${name}" is a tileset: its tiles are drawn together. Change "edge" or "notes" in the manifest and run \`ukiyo gen --force ${name}\`.`);
     protectApproved(config, target);
     const source = stagePath(config, target.target, 'cut', asset);
@@ -610,10 +660,11 @@ export function createGenSteps(core: Core, cut: CutSteps, puppet: PuppetSteps, t
     const out = path.join(targetDir(config, target.target), 'frames', `${asset}.png`);
     // The art can have been approved during the call. Read again, so the review is kept.
     protectApproved(config, target);
-    await copyIn(result.file, out);
+    // The meta first, then the image (see `gen`).
     const meta = readMeta(config, target);
     meta.assets[asset] = { name: asset, status: 'pending', references: call.records, ...(meta.assets[asset]?.approved ? { approved: meta.assets[asset]!.approved } : {}), ...(meta.assets[asset]?.drawnOn ? { drawnOn: meta.assets[asset]!.drawnOn } : {}) };
     writeMeta(config, meta);
+    await copyIn(result.file, out);
     for (const stage of ['final'] as const) {
       const file = stagePath(config, target.target, stage, asset);
       if (fs.existsSync(file)) fs.rmSync(file);

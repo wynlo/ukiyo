@@ -1,0 +1,172 @@
+{
+  "frames": {
+    "shop-room": {
+      "frame": {
+        "x": 0,
+        "y": 912,
+        "w": 642,
+        "h": 657
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 642,
+        "h": 657
+      },
+      "sourceSize": {
+        "w": 642,
+        "h": 657
+      },
+      "pivot": {
+        "x": 0.5007788161993769,
+        "y": 0.7553272450532724
+      },
+      "anchor": {
+        "x": 0.5007788161993769,
+        "y": 0.7553272450532724
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 642,
+        "h": 657
+      },
+      "source": 1214,
+      "iso": {
+        "footprint": [
+          3,
+          2
+        ]
+      }
+    },
+    "shop-wall": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 640,
+        "h": 320
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 640,
+        "h": 320
+      },
+      "sourceSize": {
+        "w": 640,
+        "h": 320
+      },
+      "pivot": {
+        "x": 0,
+        "y": 1
+      },
+      "anchor": {
+        "x": 0,
+        "y": 1
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 640,
+        "h": 320
+      },
+      "source": 1774
+    },
+    "shop-walls/left": {
+      "frame": {
+        "x": 0,
+        "y": 328,
+        "w": 512,
+        "h": 576
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 576
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 576
+      },
+      "pivot": {
+        "x": 1,
+        "y": 0.5555555555555556
+      },
+      "anchor": {
+        "x": 1,
+        "y": 0.5555555555555556
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 576
+      },
+      "source": 576,
+      "iso": {
+        "wall": "left",
+        "length": 4
+      }
+    },
+    "shop-walls/right": {
+      "frame": {
+        "x": 520,
+        "y": 328,
+        "w": 512,
+        "h": 576
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 576
+      },
+      "sourceSize": {
+        "w": 512,
+        "h": 576
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0.5555555555555556
+      },
+      "anchor": {
+        "x": 0,
+        "y": 0.5555555555555556
+      },
+      "content": {
+        "x": 0,
+        "y": 0,
+        "w": 512,
+        "h": 576
+      },
+      "source": 576,
+      "iso": {
+        "wall": "right",
+        "length": 4
+      }
+    }
+  },
+  "meta": {
+    "app": "ukiyo",
+    "version": "1",
+    "image": "shop.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1160,
+      "h": 1569
+    },
+    "scale": "2",
+    "iso": {
+      "tile": 256
+    }
+  }
+}

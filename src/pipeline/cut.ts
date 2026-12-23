@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
-import { assetNames, isRoom, type Target } from '../manifest.js';
+import { assetNames, effectTakes, isRoom, type EffectTarget, type Target } from '../manifest.js';
 import { rawPath, readMeta, stagePath, targetDir, writeMeta } from '../meta.js';
 import { coerceCount, detectComponents, dropEdgeRegions, type Component } from '../ops/autocrop.js';
 import { cutout, type UnmixOptions } from '../ops/cutout.js';
+import { alignFrames, buildLoop, evenEnergy, fadeBorders, fadeOut, loopClosure, splitRow, countFrames, fadeBase } from '../ops/loop.js';
 import { colorDistance, estimateBackground, parseHex, readRaster, writePng, type Raster } from '../ops/raster.js';
 import { fileSha, protectApproved } from '../approved.js';
 import type { Core } from './core.js';
@@ -67,6 +68,80 @@ export function createCutSteps(core: Core) {
     return { seen, chroma: onChroma ? target.background : undefined };
   };
 
+  /** A loop whose last step is larger than this many mean steps shows a jump. */
+  const CLOSURE_LIMIT = 1.25;
+
+  /**
+   * The frames of an effect, from its images on black: every frame of every
+   * image on one canvas, then the loop (or the clip that plays once) made
+   * from them.
+   */
+  const cutEffect = async (target: EffectTarget, raw: string, force: boolean): Promise<void> => {
+    const outputs = assetNames(target);
+    const outs = outputs.map((name) => stagePath(config, target.target, 'cut', name));
+    if (!fs.existsSync(raw)) {
+      emit({ type: 'skip', step: 'cut', target: target.target, message: 'raw.png missing' });
+      return;
+    }
+    const wanted = effectTakes(target);
+    const images = [raw, ...Array.from({ length: wanted - 1 }, (_, i) => path.join(targetDir(config, target.target), 'frames', `take-${i + 2}.png`))].filter((file) => fs.existsSync(file));
+    const cutFrom = images.map((file) => fileSha(file)).join('+');
+    const meta = readMeta(config, target);
+    if (!force && outs.every((file) => fs.existsSync(file)) && meta.effect?.cutFrom === cutFrom) {
+      emit({ type: 'skip', step: 'cut', target: target.target, message: 'cut/ complete' });
+      return;
+    }
+    emit({ type: 'start', step: 'cut', target: target.target });
+    try {
+      const source: Raster[] = [];
+      const miscount: string[] = [];
+      for (const file of images) {
+        const { raster } = cutout(await readRaster(file), { mode: 'black', background: { r: 0, g: 0, b: 0 }, threshold: 0, feather: 0, despill: false });
+        // The image can have another number of frames than the prompt asked for.
+        // A count far from `frames` is a wrong count: a ring gives two marks for each frame.
+        const counted = countFrames(raster);
+        const drawn = counted !== null && Math.abs(counted - target.frames) <= 2 ? counted : target.frames;
+        if (drawn !== target.frames) miscount.push(`${path.basename(file)} has ${drawn} frames, not ${target.frames}`);
+        const cells = splitRow(raster, drawn);
+        for (const cell of cells) fadeBorders(cell);
+        source.push(...cells);
+      }
+      const aligned = alignFrames(source, target.anchor);
+      // The base of the effect is on the lower edge of the canvas, and the glow under it ends there.
+      if (target.anchor === 'bottom') for (const frame of aligned) fadeBase(frame);
+      meta.warnings = [];
+      const warn = (message: string) => {
+        meta.warnings.push(message);
+        emit({ type: 'warn', step: 'cut', target: target.target, message });
+      };
+      for (const message of miscount) emit({ type: 'log', message: `${target.target}: ${message}` });
+      if (aligned.length < target.frames) throw new Error(`the image${images.length === 1 ? ' has' : 's have'} ${aligned.length} frames, and the clip needs ${target.frames}. Run \`ukiyo gen --force ${target.target}\`.`);
+      let frames: Raster[];
+      meta.effect = { cutFrom, sources: aligned.length };
+      if (target.loop) {
+        const loop = buildLoop(aligned, target.frames);
+        frames = loop.frames;
+        evenEnergy(frames);
+        const closure = Math.round(loopClosure(frames, aligned) * 100) / 100;
+        meta.effect = { ...meta.effect, start: loop.start, blended: loop.blended, closure };
+        if (images.length >= wanted && wanted > 1 && loop.blended < 2) warn(`${aligned.length} frames for a loop of ${target.frames}: too few to mix its end into its start. Generate again if the image has fewer frames than the prompt asks for.`);
+        if (images.length < wanted) warn(`${images.length} of ${wanted} images: the loop is made from ${aligned.length} frames and its end is not mixed into its start. Run \`ukiyo gen ${target.target}\` for the other image.`);
+        if (closure > CLOSURE_LIMIT) warn(`the loop jumps: its largest step is ${closure} times the largest step between the frames of the image. Look at the proof, and generate again if it shows.`);
+      } else {
+        // More frames than the clip has: equal steps from the first to the last.
+        frames = outputs.map((_, k) => aligned[Math.round((k * (aligned.length - 1)) / (outputs.length - 1))]!);
+        fadeOut(frames);
+      }
+      fs.mkdirSync(path.dirname(outs[0]!), { recursive: true });
+      for (let i = 0; i < outs.length; i += 1) await writePng(frames[i]!, outs[i]!);
+      for (const name of outputs) meta.assets[name] = { ...meta.assets[name]!, sourceBox: undefined, cutFrom };
+      writeMeta(config, meta);
+      emit({ type: 'done', step: 'cut', target: target.target, message: `${outputs.length} frames from ${aligned.length}${meta.effect.closure !== undefined ? `, loop closure ${meta.effect.closure}` : ''}` });
+    } catch (error) {
+      emit({ type: 'error', step: 'cut', target: target.target, message: error instanceof Error ? error.message : String(error) });
+    }
+  };
+
   const cut = async (names?: string[], force = false) => {
     for (const target of pick(names)) {
       protectApproved(config, target);
@@ -79,6 +154,10 @@ export function createCutSteps(core: Core) {
       }
       if (target.compose === 'iso-wall') {
         emit({ type: 'skip', step: 'cut', target: target.target, message: 'nothing to cut' });
+        continue;
+      }
+      if (target.compose === 'effect') {
+        await cutEffect(target, raw, force);
         continue;
       }
       if (target.compose === 'split' || target.compose === 'puppet') {

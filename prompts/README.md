@@ -37,6 +37,7 @@ escaping off. Runs of blank lines are collapsed and the result is trimmed.
 | Version | Changes |
 |---|---|
 | `v1` | First template release. |
+| `v1` | Isometric text changed before the first isometric release: `_iso.md` is a section under TASK, with rules for the edges of small parts (windows, signs, awnings). Art generated with the old text has another prompt in `redo`. |
 
 ## Overriding in a project
 

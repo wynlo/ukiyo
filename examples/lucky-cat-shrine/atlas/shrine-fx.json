@@ -1,0 +1,682 @@
+{
+  "frames": {
+    "incense-smoke/f01": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 161,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 161,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 161,
+        "h": 160
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 1
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 27,
+        "y": 0,
+        "w": 107,
+        "h": 160
+      },
+      "source": 270
+    },
+    "incense-smoke/f02": {
+      "frame": {
+        "x": 0,
+        "y": 168,
+        "w": 161,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 161,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 161,
+        "h": 160
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 1
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 27,
+        "y": 0,
+        "w": 107,
+        "h": 160
+      },
+      "source": 270
+    },
+    "incense-smoke/f03": {
+      "frame": {
+        "x": 0,
+        "y": 336,
+        "w": 161,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 161,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 161,
+        "h": 160
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 1
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 27,
+        "y": 0,
+        "w": 107,
+        "h": 160
+      },
+      "source": 270
+    },
+    "incense-smoke/f04": {
+      "frame": {
+        "x": 169,
+        "y": 0,
+        "w": 161,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 161,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 161,
+        "h": 160
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 1
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 27,
+        "y": 0,
+        "w": 107,
+        "h": 160
+      },
+      "source": 270
+    },
+    "incense-smoke/f05": {
+      "frame": {
+        "x": 169,
+        "y": 168,
+        "w": 161,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 161,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 161,
+        "h": 160
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 1
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 27,
+        "y": 0,
+        "w": 107,
+        "h": 160
+      },
+      "source": 270
+    },
+    "incense-smoke/f06": {
+      "frame": {
+        "x": 169,
+        "y": 336,
+        "w": 161,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 161,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 161,
+        "h": 160
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 1
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 27,
+        "y": 0,
+        "w": 107,
+        "h": 160
+      },
+      "source": 270
+    },
+    "incense-smoke/f07": {
+      "frame": {
+        "x": 338,
+        "y": 0,
+        "w": 161,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 161,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 161,
+        "h": 160
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 1
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 27,
+        "y": 0,
+        "w": 107,
+        "h": 160
+      },
+      "source": 270
+    },
+    "incense-smoke/f08": {
+      "frame": {
+        "x": 338,
+        "y": 168,
+        "w": 161,
+        "h": 160
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 161,
+        "h": 160
+      },
+      "sourceSize": {
+        "w": 161,
+        "h": 160
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 1
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 27,
+        "y": 0,
+        "w": 107,
+        "h": 160
+      },
+      "source": 270
+    },
+    "lantern-flame/f01": {
+      "frame": {
+        "x": 338,
+        "y": 336,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 96
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 96
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 1
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 5,
+        "y": 0,
+        "w": 86,
+        "h": 96
+      },
+      "source": 165,
+      "lights": [
+        {
+          "x": 0.4742,
+          "y": 0.5618,
+          "radius": 0.3831,
+          "color": "#ff9b2c",
+          "intensity": 1
+        }
+      ]
+    },
+    "lantern-flame/f02": {
+      "frame": {
+        "x": 442,
+        "y": 336,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 96
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 96
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 1
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 5,
+        "y": 0,
+        "w": 86,
+        "h": 96
+      },
+      "source": 165,
+      "lights": [
+        {
+          "x": 0.4997,
+          "y": 0.5622,
+          "radius": 0.383,
+          "color": "#ff9a2b",
+          "intensity": 1
+        }
+      ]
+    },
+    "lantern-flame/f03": {
+      "frame": {
+        "x": 507,
+        "y": 0,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 96
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 96
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 1
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 5,
+        "y": 0,
+        "w": 86,
+        "h": 96
+      },
+      "source": 165,
+      "lights": [
+        {
+          "x": 0.4823,
+          "y": 0.579,
+          "radius": 0.3776,
+          "color": "#ffa22d",
+          "intensity": 0.97
+        }
+      ]
+    },
+    "lantern-flame/f04": {
+      "frame": {
+        "x": 507,
+        "y": 104,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 96
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 96
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 1
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 5,
+        "y": 0,
+        "w": 86,
+        "h": 96
+      },
+      "source": 165,
+      "lights": [
+        {
+          "x": 0.487,
+          "y": 0.5704,
+          "radius": 0.3756,
+          "color": "#ffa32f",
+          "intensity": 0.96
+        }
+      ]
+    },
+    "lantern-flame/f05": {
+      "frame": {
+        "x": 507,
+        "y": 208,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 96
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 96
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 1
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 5,
+        "y": 0,
+        "w": 86,
+        "h": 96
+      },
+      "source": 165,
+      "lights": [
+        {
+          "x": 0.5008,
+          "y": 0.5772,
+          "radius": 0.3783,
+          "color": "#ffa22f",
+          "intensity": 0.97
+        }
+      ]
+    },
+    "lantern-flame/f06": {
+      "frame": {
+        "x": 546,
+        "y": 312,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 96
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 96
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 1
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 5,
+        "y": 0,
+        "w": 86,
+        "h": 96
+      },
+      "source": 165,
+      "lights": [
+        {
+          "x": 0.5106,
+          "y": 0.5654,
+          "radius": 0.3844,
+          "color": "#ff9f2d",
+          "intensity": 0.98
+        }
+      ]
+    },
+    "lantern-flame/f07": {
+      "frame": {
+        "x": 546,
+        "y": 416,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 96
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 96
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 1
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 5,
+        "y": 0,
+        "w": 86,
+        "h": 96
+      },
+      "source": 165,
+      "lights": [
+        {
+          "x": 0.5005,
+          "y": 0.5691,
+          "radius": 0.3823,
+          "color": "#ff9e2c",
+          "intensity": 0.98
+        }
+      ]
+    },
+    "lantern-flame/f08": {
+      "frame": {
+        "x": 611,
+        "y": 0,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 96
+      },
+      "sourceSize": {
+        "w": 96,
+        "h": 96
+      },
+      "pivot": {
+        "x": 0.5,
+        "y": 1
+      },
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "content": {
+        "x": 5,
+        "y": 0,
+        "w": 86,
+        "h": 96
+      },
+      "source": 165,
+      "lights": [
+        {
+          "x": 0.4885,
+          "y": 0.5613,
+          "radius": 0.385,
+          "color": "#ff9c2c",
+          "intensity": 0.99
+        }
+      ]
+    }
+  },
+  "meta": {
+    "app": "ukiyo",
+    "version": "1",
+    "image": "shrine-fx.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 1024,
+      "h": 512
+    },
+    "scale": "2",
+    "animations": {
+      "lantern-flame": {
+        "frames": [
+          "lantern-flame/f01",
+          "lantern-flame/f02",
+          "lantern-flame/f03",
+          "lantern-flame/f04",
+          "lantern-flame/f05",
+          "lantern-flame/f06",
+          "lantern-flame/f07",
+          "lantern-flame/f08"
+        ],
+        "fps": 12,
+        "loop": true,
+        "blend": "add"
+      },
+      "incense-smoke": {
+        "frames": [
+          "incense-smoke/f01",
+          "incense-smoke/f02",
+          "incense-smoke/f03",
+          "incense-smoke/f04",
+          "incense-smoke/f05",
+          "incense-smoke/f06",
+          "incense-smoke/f07",
+          "incense-smoke/f08"
+        ],
+        "fps": 10,
+        "loop": true,
+        "blend": "alpha"
+      }
+    },
+    "maps": {
+      "emissive": "shrine-fx_e.png"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Ukiyo">
+  <defs>
+    <mask id="cut">
+      <rect width="100" height="100" fill="#fff"/>
+      <path d="M2 55 C 20 37, 36 37, 50 50 S 80 63, 98 45" fill="none" stroke="#000" stroke-width="10" stroke-linecap="round"/>
+    </mask>
+  </defs>
+  <circle cx="50" cy="50" r="42" fill="currentColor" mask="url(#cut)"/>
+</svg>

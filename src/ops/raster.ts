@@ -110,3 +110,139 @@ export function eachRegion(
 
 const AROUND_4 = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 const AROUND_8 = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] as const;
+
+/** Hue in degrees, saturation and value 0-1. */
+export function hsv(r: number, g: number, b: number): [number, number, number] {
+  const R = r / 255;
+  const G = g / 255;
+  const B = b / 255;
+  const max = Math.max(R, G, B);
+  const d = max - Math.min(R, G, B);
+  let h = 0;
+  if (d > 0) {
+    h = max === R ? ((G - B) / d + 6) % 6 : max === G ? (B - R) / d + 2 : (R - G) / d + 4;
+    h *= 60;
+  }
+  return [h, max > 0 ? d / max : 0, max];
+}
+
+/** One step of a 3x3 dilation (`grow`) or erosion of a 0/1 mask. Outside the mask is 0. */
+export function morph(mask: Uint8Array, width: number, height: number, grow: boolean): Uint8Array {
+  const out = new Uint8Array(mask.length);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      let v = grow ? 0 : 1;
+      for (let dy = -1; dy <= 1 && v === (grow ? 0 : 1); dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const X = x + dx;
+          const Y = y + dy;
+          const s = X < 0 || Y < 0 || X >= width || Y >= height ? 0 : mask[Y * width + X]!;
+          if (grow && s) v = 1;
+          if (!grow && !s) v = 0;
+        }
+      }
+      out[y * width + x] = v;
+    }
+  }
+  return out;
+}
+
+/**
+ * Exact Euclidean distance transform (Felzenszwalb and Huttenlocher) with the
+ * index of the nearest feature pixel. `feature[p] = 1` marks the sources.
+ */
+export function distanceTransform(feature: Uint8Array, w: number, h: number): { dist: Float64Array; nearest: Int32Array } {
+  const INF = 1e20;
+  const n = w * h;
+  const f = new Float64Array(n);
+  const idx = new Int32Array(n).fill(-1);
+  for (let p = 0; p < n; p += 1) if (feature[p]) { f[p] = 0; idx[p] = p; } else f[p] = INF;
+  const size = Math.max(w, h);
+  const v = new Int32Array(size);
+  const z = new Float64Array(size + 1);
+  const line = new Float64Array(size);
+  const lineIdx = new Int32Array(size);
+  const outD = new Float64Array(size);
+  const outI = new Int32Array(size);
+  const pass = (len: number) => {
+    let k = 0;
+    v[0] = 0;
+    z[0] = -INF;
+    z[1] = INF;
+    for (let q = 1; q < len; q += 1) {
+      let s = (line[q]! + q * q - (line[v[k]!]! + v[k]! * v[k]!)) / (2 * q - 2 * v[k]!);
+      while (s <= z[k]!) {
+        k -= 1;
+        s = (line[q]! + q * q - (line[v[k]!]! + v[k]! * v[k]!)) / (2 * q - 2 * v[k]!);
+      }
+      k += 1;
+      v[k] = q;
+      z[k] = s;
+      z[k + 1] = INF;
+    }
+    k = 0;
+    for (let q = 0; q < len; q += 1) {
+      while (z[k + 1]! < q) k += 1;
+      const d = q - v[k]!;
+      outD[q] = d * d + line[v[k]!]!;
+      outI[q] = lineIdx[v[k]!]!;
+    }
+  };
+  for (let x = 0; x < w; x += 1) {
+    for (let y = 0; y < h; y += 1) { line[y] = f[y * w + x]!; lineIdx[y] = idx[y * w + x]!; }
+    pass(h);
+    for (let y = 0; y < h; y += 1) { f[y * w + x] = outD[y]!; idx[y * w + x] = outI[y]!; }
+  }
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) { line[x] = f[y * w + x]!; lineIdx[x] = idx[y * w + x]!; }
+    pass(w);
+    for (let x = 0; x < w; x += 1) { f[y * w + x] = outD[x]!; idx[y * w + x] = outI[x]!; }
+  }
+  const dist = new Float64Array(n);
+  for (let p = 0; p < n; p += 1) dist[p] = Math.sqrt(f[p]!);
+  return { dist, nearest: idx };
+}
+
+/**
+ * Bilinear sample at a px position, alpha-weighted. With `wrap` the raster
+ * repeats, else the position is held at the edge. Writes RGBA to `out` at `o`.
+ */
+export function sampleBilinear(source: Raster, x: number, y: number, wrap: boolean, out: Uint8Array | Buffer, o: number): void {
+  const { width, height, data } = source;
+  const fx = x - 0.5;
+  const fy = y - 0.5;
+  const xf = Math.floor(fx);
+  const yf = Math.floor(fy);
+  const tx = fx - xf;
+  const ty = fy - yf;
+  // Written out with no helper calls: this runs for each px of each frame of a surface loop.
+  let [x0, x1, y0, y1] = [xf, xf + 1, yf, yf + 1];
+  if (wrap) {
+    x0 = ((x0 % width) + width) % width;
+    y0 = ((y0 % height) + height) % height;
+    x1 = x0 + 1 === width ? 0 : x0 + 1;
+    y1 = y0 + 1 === height ? 0 : y0 + 1;
+  } else {
+    x0 = Math.min(width - 1, Math.max(0, x0));
+    x1 = Math.min(width - 1, Math.max(0, x1));
+    y0 = Math.min(height - 1, Math.max(0, y0));
+    y1 = Math.min(height - 1, Math.max(0, y1));
+  }
+  const p00 = (y0 * width + x0) * 4;
+  const p10 = (y0 * width + x1) * 4;
+  const p01 = (y1 * width + x0) * 4;
+  const p11 = (y1 * width + x1) * 4;
+  const a00 = data[p00 + 3]! * (1 - tx) * (1 - ty);
+  const a10 = data[p10 + 3]! * tx * (1 - ty);
+  const a01 = data[p01 + 3]! * (1 - tx) * ty;
+  const a11 = data[p11 + 3]! * tx * ty;
+  const a = a00 + a10 + a01 + a11;
+  if (a <= 0) {
+    out[o] = out[o + 1] = out[o + 2] = out[o + 3] = 0;
+    return;
+  }
+  out[o] = Math.round((data[p00]! * a00 + data[p10]! * a10 + data[p01]! * a01 + data[p11]! * a11) / a);
+  out[o + 1] = Math.round((data[p00 + 1]! * a00 + data[p10 + 1]! * a10 + data[p01 + 1]! * a01 + data[p11 + 1]! * a11) / a);
+  out[o + 2] = Math.round((data[p00 + 2]! * a00 + data[p10 + 2]! * a10 + data[p01 + 2]! * a01 + data[p11 + 2]! * a11) / a);
+  out[o + 3] = Math.round(a);
+}

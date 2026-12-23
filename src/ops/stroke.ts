@@ -1,4 +1,4 @@
-import { luminance, parseHex, readRaster, toSharp, type Raster, type Rgb } from './raster.js';
+import { distanceTransform, luminance, parseHex, readRaster, toSharp, type Raster, type Rgb } from './raster.js';
 
 /**
  * Outline normalisation. A model draws every image with about the same
@@ -51,62 +51,6 @@ function outlineMask(raster: Raster): Uint8Array {
     }
   }
   return mask;
-}
-
-/**
- * Exact Euclidean distance transform (Felzenszwalb and Huttenlocher) with the
- * index of the nearest feature pixel. `feature[p] = 1` marks the sources.
- */
-function distanceTransform(feature: Uint8Array, w: number, h: number): { dist: Float64Array; nearest: Int32Array } {
-  const INF = 1e20;
-  const n = w * h;
-  const f = new Float64Array(n);
-  const idx = new Int32Array(n).fill(-1);
-  for (let p = 0; p < n; p += 1) if (feature[p]) { f[p] = 0; idx[p] = p; } else f[p] = INF;
-  const size = Math.max(w, h);
-  const v = new Int32Array(size);
-  const z = new Float64Array(size + 1);
-  const line = new Float64Array(size);
-  const lineIdx = new Int32Array(size);
-  const outD = new Float64Array(size);
-  const outI = new Int32Array(size);
-  const pass = (len: number) => {
-    let k = 0;
-    v[0] = 0;
-    z[0] = -INF;
-    z[1] = INF;
-    for (let q = 1; q < len; q += 1) {
-      let s = (line[q]! + q * q - (line[v[k]!]! + v[k]! * v[k]!)) / (2 * q - 2 * v[k]!);
-      while (s <= z[k]!) {
-        k -= 1;
-        s = (line[q]! + q * q - (line[v[k]!]! + v[k]! * v[k]!)) / (2 * q - 2 * v[k]!);
-      }
-      k += 1;
-      v[k] = q;
-      z[k] = s;
-      z[k + 1] = INF;
-    }
-    k = 0;
-    for (let q = 0; q < len; q += 1) {
-      while (z[k + 1]! < q) k += 1;
-      const d = q - v[k]!;
-      outD[q] = d * d + line[v[k]!]!;
-      outI[q] = lineIdx[v[k]!]!;
-    }
-  };
-  for (let x = 0; x < w; x += 1) {
-    for (let y = 0; y < h; y += 1) { line[y] = f[y * w + x]!; lineIdx[y] = idx[y * w + x]!; }
-    pass(h);
-    for (let y = 0; y < h; y += 1) { f[y * w + x] = outD[y]!; idx[y * w + x] = outI[y]!; }
-  }
-  for (let y = 0; y < h; y += 1) {
-    for (let x = 0; x < w; x += 1) { line[x] = f[y * w + x]!; lineIdx[x] = idx[y * w + x]!; }
-    pass(w);
-    for (let x = 0; x < w; x += 1) { f[y * w + x] = outD[x]!; idx[y * w + x] = outI[x]!; }
-  }
-  const dist = new Float64Array(n);
-  for (let p = 0; p < n; p += 1) dist[p] = Math.sqrt(f[p]!);
-  return { dist, nearest: idx };
 }
 
 /**

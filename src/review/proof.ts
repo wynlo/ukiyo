@@ -6,10 +6,12 @@ import { approvedOf, approvedPath, fileSha } from '../approved.js';
 import { loadConfig, type ResolvedConfig } from '../config.js';
 import { assetNames, isTileArt, loadManifest, splitRef, type Manifest, type Target } from '../manifest.js';
 import { blockingGate, rawPath, readMeta, stagePath, targetDir, type AssetMeta, type ReviewStatus, type TargetMeta } from '../meta.js';
-import { motionGifPath, motionHash, previewBackground, renderMotion, renderStill, renderStrip, type ArtSource } from '../motion/gif.js';
+import { motionGifPath, motionHash, previewBackground, renderLoop, renderMotion, renderParticles, renderStill, renderStrip, type ArtSource } from '../motion/gif.js';
 import { finalScene, isMultipart, packedScene, type SceneArt } from '../motion/scene.js';
 import { toScreen, type IsoMeta } from '../ops/iso.js';
 import { parseHex, readRaster, toSharp } from '../ops/raster.js';
+import { surfaceFrames } from '../ops/surface.js';
+import { emitterOf } from '../ops/particles.js';
 import { faceRows, sampleFront } from '../ops/front.js';
 import { BLOCK, sampleMap, tileBoard } from '../ops/tileset.js';
 import { cellPx } from '../view.js';
@@ -21,6 +23,9 @@ import { COLORS, drawBoard, escapeXml, tinted, type Card, type Line, type Pictur
  * and GIFs, to look at without a server. `proof.json` keeps what each number
  * shows and a hash of it, so a number approves only the art that was drawn.
  */
+
+/** The ground of the proof of an effect. Effects are light or pale, so the ground is dark. */
+const EFFECT_GROUND = '#16161d';
 
 export const PROOF_KINDS = ['art', 'tiles', 'multipart', 'lights', 'wind'] as const;
 export type ProofKind = (typeof PROOF_KINDS)[number];
@@ -97,7 +102,7 @@ function collect(project: ProofProject, root: string, options: ProofOptions): Fo
   const kinds = options.only ?? (options.packed ? ['multipart'] : PROOF_KINDS);
   const matches = (value: ReviewStatus | undefined) => status === 'all' || (value ?? 'pending') === status;
   return manifest
-    .filter((t) => (!options.targets?.length || options.targets.includes(t.target)) && (!options.groups?.length || options.groups.includes(t.game ?? '')))
+    .filter((t) => (!options.targets?.length || options.targets.includes(t.target)) && (!options.groups?.length || options.groups.includes(t.group ?? '')))
     .map((target) => {
       const meta = readMeta(config, target);
       const names = assetNames(target).filter((name) => !meta.assets[name]?.missing);
@@ -122,6 +127,10 @@ function collect(project: ProofProject, root: string, options: ProofOptions): Fo
         // The tiles are reviewed together: they fit only each other.
         if (open.length && ready.length === names.length) add('tiles', names);
         else if (open.length && kinds.includes('tiles')) notReady.push(target.target);
+      } else if (target.compose === 'effect') {
+        // The frames are one clip: frames of two versions do not follow each other.
+        if (open.length && ready.length === names.length) add('art', names);
+        else if (open.length && kinds.includes('art')) notReady.push(target.target);
       } else {
         for (const name of open) {
           if (ready.includes(name)) add('art', [name]);
@@ -130,12 +139,56 @@ function collect(project: ProofProject, root: string, options: ProofOptions): Fo
       }
       for (const name of ready) {
         const asset = meta.assets[name]!;
-        if (target.compose !== 'split' && asset.lights?.length && matches(asset.lightReview?.status)) add('lights', [name]);
+        if (target.compose !== 'split' && target.compose !== 'effect' && asset.lights?.length && matches(asset.lightReview?.status)) add('lights', [name]);
       }
       for (const name of ready) if (meta.assets[name]!.effects && matches(meta.assets[name]!.effects!.status)) add('wind', [name]);
       const latest = Math.max(0, Date.parse(meta.generatedAt ?? '') || 0, ...ready.map((name) => fs.statSync(finals.get(name)!).mtimeMs));
       return { project, target, meta, entries, latest, notReady };
     });
+}
+
+/** One review, as the app lists it: what a proof number would set. */
+export type ReviewItem = Omit<ProofItem, 'n' | 'config'> & {
+  group?: string;
+  compose: Target['compose'];
+  status: ReviewStatus;
+  note?: string;
+  /** The final PNG of each asset of the item, in order. */
+  files: { asset: string; file: string; at: number }[];
+};
+
+const WORST: ReviewStatus[] = ['rejected', 'pending', 'approved'];
+
+/** The reviews of a project with the given status, with no board drawn. The same list as `ukiyo proof --status`. */
+export function reviewItems(project: ProofProject, status: ReviewStatus | 'all' = 'pending'): { items: ReviewItem[]; notReady: string[] } {
+  const found = collect(project, project.config.root, { status });
+  const items = found.flatMap(({ target, meta, entries }) =>
+    entries.map(({ item }): ReviewItem => {
+      const states: { status?: ReviewStatus; note?: string }[] =
+        item.kind === 'lights' ? item.assets.map((name) => meta.assets[name]?.lightReview ?? {}) : item.kind === 'wind' ? item.assets.map((name) => meta.assets[name]?.effects ?? {}) : [...item.assets.map((name) => meta.assets[name] ?? {}), ...(item.plan ? [meta.plan ?? {}] : [])];
+      const shown = item.kind === 'multipart' ? assetNames(target).filter((name) => !meta.assets[name]?.missing) : item.assets;
+      return {
+        kind: item.kind,
+        target: item.target,
+        assets: item.assets,
+        ...(item.plan ? { plan: true } : {}),
+        sha: item.sha,
+        group: target.group,
+        compose: target.compose,
+        status: WORST.find((value) => states.some((state) => (state.status ?? 'pending') === value)) ?? 'pending',
+        note: states.find((state) => state.note)?.note,
+        files: shown.flatMap((asset) => {
+          const file = stagePath(project.config, target.target, 'final', asset);
+          try {
+            return [{ asset, file, at: Math.round(fs.statSync(file).mtimeMs) }];
+          } catch {
+            return [];
+          }
+        }),
+      };
+    }),
+  );
+  return { items, notReady: found.flatMap((entry) => entry.notReady) };
 }
 
 // ---- cards ----------------------------------------------------------------------------
@@ -185,6 +238,31 @@ async function onGrid(file: string, iso: IsoMeta, anchor: { x: number; y: number
     .composite([{ input: file, left, top }, { input: svg([...grid, ...mark]), left: 0, top: 0 }])
     .png()
     .toBuffer();
+}
+
+/** The frames of an effect in one row, in order. Its GIF shows the clip. */
+async function effectCard({ n, project: { config }, target, meta, item }: Numbered): Promise<Card> {
+  const files = item.assets.map((name) => stagePath(config, target.target, 'final', name));
+  const { width = 1, height = 1 } = await sharp(files[0]!).metadata();
+  const row = (paths: string[]) => sharp({ create: { width: width * paths.length, height, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(paths.map((input, i) => ({ input, left: i * width, top: 0 }))).png().toBuffer();
+  const light = target.compose === 'effect' && target.blend === 'add';
+  const fps = target.compose === 'effect' ? target.fps : 12;
+  const effect = meta.effect;
+  return {
+    n,
+    title: target.target,
+    status: item.assets.every((name) => meta.assets[name]?.status === 'approved') ? 'approved' : item.assets.some((name) => meta.assets[name]?.status === 'rejected') ? 'rejected' : 'pending',
+    // An effect that is drawn over the scene is pale too: it was drawn on black.
+    background: EFFECT_GROUND,
+    pictures: [{ image: await row(files), caption: `${files.length} frames` }],
+    maxZoom: 2,
+    small: [],
+    lines: [
+      { text: `${target.kind} · ${width}×${height} px each · ${fps} fps · ${light ? 'drawn as light' : 'drawn over the scene'}` },
+      ...(effect?.closure !== undefined ? [{ text: `loop: largest step ${effect.closure} times that of the image`, ...(effect.closure > 1.25 ? { color: COLORS.bad } : {}) }] : []),
+      ...problems(meta, meta.assets[item.assets[0]!]?.note),
+    ],
+  };
 }
 
 async function artCard({ n, project: { config }, target, meta, item }: Numbered): Promise<Card> {
@@ -383,7 +461,7 @@ async function detailCards({ config }: ProofProject, target: Target, meta: Targe
   const cards: Card[] = [];
   const raw = rawPath(config, target.target);
   const gate = blockingGate(meta);
-  const facts: Line[] = [...meta.warnings.map((text) => ({ text, color: COLORS.bad })), ...(gate ? [{ text: `gate "${gate.name}": ${gate.output.trim() || `exit code ${gate.code}`}`, color: COLORS.bad }] : [])];
+  const facts: Line[] = [...meta.warnings.map((text) => ({ text, color: COLORS.bad })), ...(gate ? [{ text: `gate "${gate.name}": ${gate.output.trim() || 'failed'}`, color: COLORS.bad }] : [])];
   if (fs.existsSync(raw)) {
     const found = meta.expected ? `found ${meta.detected ?? '?'} of ${meta.expected}` : 'generated image';
     cards.push({ title: 'raw.png and its cut boxes', background: '#e4e4e7', pictures: [{ image: await rawWithBoxes(raw, meta) }], lines: [{ text: found }, ...facts] });
@@ -508,7 +586,7 @@ function newProofDir(root: string): { id: number; dir: string } {
 export async function makeProof(projects: ProofProject[], options: ProofOptions = {}): Promise<ProofResult> {
   const main = projects[0]!.config;
   for (const name of options.targets ?? []) if (!projects.some((p) => p.manifest.some((t) => t.target === name))) throw new Error(`Unknown target "${name}"`);
-  for (const name of options.groups ?? []) if (!projects.some((p) => p.manifest.some((t) => t.game === name))) throw new Error(`Unknown group "${name}"`);
+  for (const name of options.groups ?? []) if (!projects.some((p) => p.manifest.some((t) => t.group === name))) throw new Error(`Unknown group "${name}"`);
   const found = projects.flatMap((project) => collect(project, main.root, options));
   const notReady = found.flatMap((f) => f.notReady);
   const limit = options.limit || Infinity;
@@ -543,7 +621,7 @@ export async function makeProof(projects: ProofProject[], options: ProofOptions 
           file,
           draw: async () => {
             const cards = await pool(part, 4, async (e) => {
-              const card = kind === 'art' ? await artCard(e) : kind === 'tiles' ? await tilesCard(e) : kind === 'multipart' ? await multipartCard(e, 350, artHeight - 40) : kind === 'lights' ? await lightsCard(e, 340, artHeight - 16) : windCard(e);
+              const card = kind === 'art' ? await (e.target.compose === 'effect' ? effectCard(e) : artCard(e)) : kind === 'tiles' ? await tilesCard(e) : kind === 'multipart' ? await multipartCard(e, 350, artHeight - 40) : kind === 'lights' ? await lightsCard(e, 340, artHeight - 16) : windCard(e);
               return { ...card, title: `${label(e.project)}${card.title}` };
             });
             await drawBoard({ title: `${title}: ${part[0]!.n}${part.length > 1 ? `–${part.at(-1)!.n}` : ''}`, subtitle: `${several ? 'ukiyo' : part[0]!.project.config.project.name} · proof ${id}${pages > 1 ? ` · page ${page + 1} of ${pages}` : ''}`, columns, artHeight, cards }, path.join(dir, file));
@@ -572,7 +650,26 @@ export async function makeProof(projects: ProofProject[], options: ProofOptions 
           const asset = e.meta.assets[frame]!;
           return fs.existsSync(file) && asset.width && asset.height ? [{ file, label: frame, width: asset.width, height: asset.height, anchor: asset.anchor ?? { x: 0.5, y: 1 } }] : [];
         });
-        if (frames.length > 1) write(`${name}.gif`, await renderStrip(frames, background));
+        if (frames.length > 1) write(`${name}.gif`, await renderStrip(frames, background, e.target.fps));
+      }
+      if (e.target.particles) {
+        const sprites = assetNames(e.target).map((asset) => stagePath(config, e.target.target, 'final', asset)).filter((file) => fs.existsSync(file));
+        const emitter = emitterOf({ ...e.target.particles, ...(e.target.particles.blend === undefined && e.target.compose === 'effect' ? { blend: e.target.blend } : {}) });
+        if (sprites.length) write(`${name}-particles.gif`, await renderParticles(emitter, sprites, emitter.blend === 'add' ? EFFECT_GROUND : background));
+      }
+      if (e.target.compose === 'texture' && e.target.animate) {
+        const file = stagePath(config, e.target.target, 'final', e.target.target);
+        if (fs.existsSync(file)) {
+          // The loop on 3 x 3 tiles, so a frame that does not repeat shows.
+          const tile = await readRaster(file);
+          const frames = await Promise.all(surfaceFrames(tile, e.target.animate).map((frame) => toSharp(frame).png().toBuffer()));
+          write(`${name}.gif`, await renderLoop(frames, background, (e.target.animate.frames * 1000) / e.target.animate.periodMs, 3));
+        }
+      }
+      if (e.target.compose === 'effect') {
+        const frames = assetNames(e.target).map((frame) => stagePath(config, e.target.target, 'final', frame)).filter((file) => fs.existsSync(file));
+        // Light shows on a dark ground. A clip that plays once is shown again and again.
+        if (frames.length > 1) write(`${name}.gif`, await renderLoop(frames, EFFECT_GROUND, e.target.fps));
       }
       if (isMultipart(e.target)) {
         const loaded = finalScene(config, manifest, e.target)!;
@@ -693,7 +790,7 @@ export function reviewProof(main: ResolvedConfig, id: string, change: { numbers:
         lines.push(...effects.map((line) => `  ${item.target}: ${line}`));
       }
     }
-    const what = item.kind === 'tiles' ? item.target : item.kind === 'multipart' ? `${item.target} (${parts.join(', ')})` : `${nameOf(target!, item.assets[0]!)}${item.kind === 'art' ? '' : item.kind === 'lights' ? ' (light points)' : ' (wind and light)'}`;
+    const what = item.kind === 'tiles' || target?.compose === 'effect' ? item.target : item.kind === 'multipart' ? `${item.target} (${parts.join(', ')})` : `${nameOf(target!, item.assets[0]!)}${item.kind === 'art' ? '' : item.kind === 'lights' ? ' (light points)' : ' (wind and light)'}`;
     lines.push(`${change.status.padEnd(8)} ${item.n}. ${what}`);
   }
   return lines;

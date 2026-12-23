@@ -4,6 +4,8 @@ import sharp from 'sharp';
 import { findConfigPath, loadConfig, type ResolvedConfig } from './config.js';
 import { loadManifest, type Manifest } from './manifest.js';
 import { createProvider } from './providers/index.js';
+import { runState } from './queue/run.js';
+import { readQueue } from './queue/store.js';
 import { skillInstallState } from './skill.js';
 import { checkViews, viewOf } from './view.js';
 
@@ -68,6 +70,15 @@ export async function runDoctor(configPath?: string): Promise<Check[]> {
       checks.push({ name: 'output', ok: true, details: [config.outDir] });
     } catch (error) {
       checks.push({ name: 'output', ok: false, details: [error instanceof Error ? error.message : String(error)] });
+    }
+    // queue
+    try {
+      const entries = readQueue(config).entries;
+      const count = (status: string) => entries.filter((e) => e.status === status).length;
+      const run = runState(config);
+      checks.push({ name: 'queue', ok: true, details: [`${count('queued')} queued, ${count('running')} running, ${count('failed') + count('refused') + count('stale')} failed, refused or stale`, run ? `the queue run ${run.pid} is ${run.state}` : 'no queue run is active'] });
+    } catch (error) {
+      checks.push({ name: 'queue', ok: false, details: [error instanceof Error ? error.message : String(error)] });
     }
     // provider
     try {

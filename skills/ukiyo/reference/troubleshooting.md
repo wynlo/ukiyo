@@ -15,8 +15,52 @@ If it repeats, set `provider.effort` to `medium` in `ukiyo.json`.
 
 ## Rate or usage limit
 
-The CLI waits (30 s, then 60 s, then 90 s) and retries three times, then stops
-the queue. Wait, then run the same command again. It only does missing work.
+The CLI waits and retries three times when the wait is 3 minutes or less. On a
+longer limit the command stops. Do not wait in the session. Add the work to
+the queue:
+
+```bash
+ukiyo queue add gen <targets...>
+ukiyo queue run       # as a background command of the session
+ukiyo queue status
+```
+
+`queue run` sleeps until the reset and then continues. It only does missing
+work: with `--force`, it keeps the images that the entry made before the limit.
+
+## Queue entry is `blocked`
+
+A queued `animate` needs the cut of the first frame, and a queued `edit` needs
+`cut/<asset>.png`. Run `ukiyo cut <target>`, then `ukiyo queue run`.
+
+## Queue entry is `refused`
+
+One image cannot give each frame `drawn` x 3 px, or the command has nothing to
+draw for the target. Do the fix in the message (`ukiyo size <target>` shows the
+numbers), then run `ukiyo queue retry <id>`. Do not use `--allow-small`.
+
+## Queue entry is `failed`
+
+The entry failed twice. The error is in `ukiyo queue status`, and the provider
+output is in `art/queue/run.log`. Fix the cause, then run
+`ukiyo queue retry <id>`. When three entries fail in sequence, `queue run`
+stops and the last entry stays queued: run `ukiyo doctor`.
+
+## Queue: `the queue runs already (pid <pid>)`
+
+One `queue run` for each project is correct. Do not start another. The run of
+the other session takes your entries. In the state `waiting`, it sleeps until
+the quota reset (`ukiyo queue status` shows the time).
+
+## Queue: entries stay `queued`
+
+`ukiyo queue status` shows `queue: not running`. No session runs the queue.
+Run `ukiyo queue run` as a background command of your session.
+
+## Queue: `queue run` hangs
+
+Stop the `ukiyo queue run` process of your session. Its entry goes back to the
+queue. Then run `ukiyo queue run` again.
 
 ## Detected N components, expected M
 
@@ -79,7 +123,7 @@ walking character, feet will move. Set the kind anchor to `bottom-center`.
 ## Atlas overflow
 
 `pack` reports `(overflow)` for frames that did not fit `atlas.maxSize`.
-Raise `maxSize` to 8192 or split the group with a different `game` value.
+Raise `maxSize` to 8192 or split the group with a different `group` value.
 
 ## Proof shows nothing
 

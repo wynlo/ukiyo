@@ -6,6 +6,7 @@ import { fileSha } from '../approved.js';
 import type { ResolvedConfig } from '../config.js';
 import type { Manifest, Target } from '../manifest.js';
 import { readMeta, targetDir, writeMeta } from '../meta.js';
+import { simulate, type Emitter } from '../ops/particles.js';
 import { luminance, parseHex, readRaster, type Raster, type Rgb } from '../ops/raster.js';
 import { sceneAt, sceneBounds, timeline, type Mesh } from './pose.js';
 import { finalScene, isMultipart, type SceneArt } from './scene.js';
@@ -134,7 +135,7 @@ async function loadTextures({ scene, art }: SceneArt<ArtSource>, scale: number):
 }
 
 /** Encodes RGB frames that are stacked top to bottom. */
-function encodeGif(frames: Buffer, width: number, height: number, count: number, stepMs: number): Promise<Buffer> {
+export function encodeGif(frames: Buffer, width: number, height: number, count: number, stepMs: number): Promise<Buffer> {
   return sharp(frames, { raw: { width, height: height * count, channels: 3, pageHeight: height }, limitInputPixels: false })
     .gif({ loop: 0, delay: Array.from({ length: count }, () => stepMs), dither: 0, effort: 7, interFrameMaxError: 2, keepDuplicateFrames: true })
     .toBuffer();
@@ -159,6 +160,29 @@ export async function renderStill({ scene: full, art }: SceneArt<ArtSource>, bac
   const root = scene.view.parts.find((part) => part.id === scene.view.root)!;
   const toPx = (x: number, y: number): [number, number] => place(x - root.x - root.joint.x, y - root.y - root.joint.y);
   return { png: await sharp(out, { raw: { width, height, channels: 3 } }).png().toBuffer(), width, height, scale, toPx };
+}
+
+/**
+ * One pose as a PNG at the size of the art. `only` is the index of a clip in the
+ * timeline and `ms` the time in it. With no `only`, `ms` is a time in the full timeline.
+ */
+export async function renderPose({ scene, art }: SceneArt<ArtSource>, background: string, only: number | undefined, ms: number): Promise<{ png: Buffer; width: number; height: number; label: string }> {
+  const all = timeline(scene);
+  let [item, at] = [only === undefined ? undefined : all[only], ms];
+  if (only === undefined) {
+    const total = all.reduce((sum, each) => sum + each.ms, 0);
+    at = total ? ms % total : 0;
+    item = all.find((each) => (at < each.ms ? true : ((at -= each.ms), false)));
+  }
+  // The bounds of the full timeline, so that every frame of one target has one size.
+  const bounds = sceneBounds(scene, all);
+  const [width, height] = [Math.max(1, Math.ceil(bounds.width)), Math.max(1, Math.ceil(bounds.height))];
+  const back = parseHex(background);
+  const out = Buffer.alloc(width * height * 3);
+  for (let i = 0; i < out.length; i += 3) out.set([back.r, back.g, back.b], i);
+  const textures = await loadTextures({ scene, art }, 1);
+  for (const mesh of sceneAt(scene, item, at)) drawMesh(out, width, height, width * 3, 0, mesh, textures[mesh.set].get(mesh.id)!, (x, y) => [x - bounds.x, y - bounds.y]);
+  return { png: await sharp(out, { raw: { width, height, channels: 3 } }).png().toBuffer(), width, height, label: item?.label ?? 'rest' };
 }
 
 export type StripFrame = { file: string; label: string; width: number; height: number; anchor: { x: number; y: number } };
@@ -194,9 +218,66 @@ export async function renderStrip(frames: StripFrame[], background: string, fps 
   return encodeGif(Buffer.concat(pages), width, height, frames.length, Math.round(1000 / fps));
 }
 
+/**
+ * A frame sequence as a loop at `fps`, with no labels. Every frame has the
+ * size of the first. `repeat` draws each frame that many times on x and y, to
+ * show that a surface loop tiles. The longer side is at most `maxSize` px.
+ */
+export async function renderLoop(frames: (string | Buffer)[], background: string, fps: number, repeat = 1, maxSize: number = QUALITY[0].size): Promise<Buffer> {
+  const first = await sharp(frames[0]!).metadata();
+  const [fw, fh] = [first.width ?? 1, first.height ?? 1];
+  const scale = Math.min(1, maxSize / (Math.max(fw, fh) * repeat));
+  const [w, h] = [Math.max(1, Math.round(fw * scale)), Math.max(1, Math.round(fh * scale))];
+  const margin = repeat > 1 ? 0 : MARGIN;
+  const [width, height] = [w * repeat + margin * 2, h * repeat + margin * 2];
+  const back = parseHex(background);
+  const pages: Buffer[] = [];
+  for (const frame of frames) {
+    const art = await sharp(frame).resize(w, h, { fit: 'fill' }).png().toBuffer();
+    const copies = Array.from({ length: repeat * repeat }, (_, i) => ({ input: art, left: margin + (i % repeat) * w, top: margin + Math.floor(i / repeat) * h }));
+    pages.push(await sharp({ create: { width, height, channels: 3, background: back } }).composite(copies).removeAlpha().raw().toBuffer());
+  }
+  return encodeGif(Buffer.concat(pages), width, height, frames.length, Math.round(1000 / fps));
+}
+
+/**
+ * An emitter as a GIF: its particles in a view of `width` x `height` CSS px,
+ * drawn at 2 px for each CSS px. The particles do not turn in the preview.
+ */
+export async function renderParticles(emitter: Emitter, sprites: (string | Buffer)[], background: string, width = 200, height = 150, fps = 15, seconds = 3): Promise<Buffer> {
+  const PX = 2;
+  const [w, h] = [width * PX, height * PX];
+  const side = Math.max(2, Math.round(emitter.size * PX));
+  const art = await Promise.all(sprites.map(async (sprite) => readRaster(await sharp(sprite).resize(side, side, { fit: 'inside' }).png().toBuffer())));
+  const frames = Math.round(fps * seconds);
+  const back = parseHex(background);
+  const out = Buffer.alloc(w * h * 3 * frames);
+  for (let i = 0; i < out.length; i += 3) out.set([back.r, back.g, back.b], i);
+  simulate(emitter, art.length, width, height, frames, 1000 / fps).forEach((particles, frame) => {
+    const start = frame * w * h * 3;
+    for (const particle of particles) {
+      const sprite = art[particle.sprite]!;
+      const [pw, ph] = [Math.max(1, Math.round(sprite.width * particle.scale)), Math.max(1, Math.round(sprite.height * particle.scale))];
+      const [left, top] = [Math.round(particle.x * PX - pw / 2), Math.round(particle.y * PX - ph / 2)];
+      for (let y = Math.max(0, top); y < Math.min(h, top + ph); y += 1) {
+        for (let x = Math.max(0, left); x < Math.min(w, left + pw); x += 1) {
+          const s = (Math.min(sprite.height - 1, Math.floor(((y - top) * sprite.height) / ph)) * sprite.width + Math.min(sprite.width - 1, Math.floor(((x - left) * sprite.width) / pw))) * 4;
+          const alpha = (sprite.data[s + 3]! / 255) * particle.alpha;
+          if (alpha <= 0) continue;
+          const o = start + (y * w + x) * 3;
+          for (let c = 0; c < 3; c += 1) out[o + c] = Math.min(255, Math.round(emitter.blend === 'add' ? out[o + c]! + sprite.data[s + c]! * alpha : out[o + c]! * (1 - alpha) + sprite.data[s + c]! * alpha));
+        }
+      }
+    }
+  });
+  return encodeGif(out, w, h, frames, Math.round(1000 / fps));
+}
+
 /** Renders every clip of the art. Nothing when the art has no motion. */
-export async function renderMotion({ scene, art }: SceneArt<ArtSource>, background: string, quality: readonly { size: number; stepMs: number }[] = QUALITY): Promise<MotionGif | undefined> {
-  const items = timeline(scene);
+export async function renderMotion({ scene, art }: SceneArt<ArtSource>, background: string, quality: readonly { size: number; stepMs: number }[] = QUALITY, only?: number): Promise<MotionGif | undefined> {
+  const all = timeline(scene);
+  // `only` is the index of one clip in the timeline.
+  const items = only === undefined ? all : all.slice(only, only + 1);
   if (!items.length) return undefined;
   const bounds = sceneBounds(scene, items);
   const back = parseHex(background);
